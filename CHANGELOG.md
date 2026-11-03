@@ -1,3 +1,22 @@
+## [2.0.11] - 2026-11-03
+
+### Added
+
+- **Resizable preview in the desktop app.** Drag the line between the form
+  and the PDF preview to make the preview wider or narrower, up to half the
+  window. The arrow keys move it too when it has focus. The width is
+  remembered and included in backups.
+
+### Fixed
+
+- **Desktop app: no more dark border.** The UI now fills the window instead
+  of floating as a card inside a dark margin.
+- **Narrow windows no longer cut off the app.** Below about 1160px the left
+  side was clipped and couldn't be scrolled to. The preview now shrinks to
+  make room, and the PDF refits to the new width.
+- **Header buttons no longer overlap the preview.** They move to their own
+  row when there isn't room next to the title.
+
 ## [2.0.10] - 2026-10-27
 
 ### Added
