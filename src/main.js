@@ -451,6 +451,7 @@ const I18N = {
     aria_buyer_select: 'Kundenprofil wählen',
     aria_history_period: 'Zeitraum',
     aria_preview_frame: 'Rechnungsvorschau',
+    aria_preview_resizer: 'Breite der Vorschau ändern',
     format_info_body: 'ZUGFeRD und Factur-X bezeichnen dasselbe hybride Format: eine PDF/A-3-Datei mit zusätzlich eingebettetem strukturierten XML nach EN 16931. Das PDF bleibt lesbar wie gewohnt, das XML erlaubt automatische Buchungsläufe beim Empfänger. Für B2B-Rechnungen in Deutschland ab 2025 (Empfang) bzw. 2027 (Versand) Pflicht.',
     format_info_link_label: 'Factur-X-Spezifikation (FNFE-MPE)',
     // Buttons
@@ -1008,6 +1009,7 @@ const I18N = {
     aria_buyer_select: 'Select customer profile',
     aria_history_period: 'Period',
     aria_preview_frame: 'Invoice preview',
+    aria_preview_resizer: 'Resize preview',
     format_info_body: 'ZUGFeRD and Factur-X are the same hybrid format: a PDF/A-3 file with structured XML (EN 16931) embedded inside. The PDF stays readable for humans; the XML lets the recipient post the invoice automatically. Mandatory for German B2B from 2025 (receiving) and 2027 (sending).',
     format_info_link_label: 'Factur-X specification (FNFE-MPE)',
     btn_save_template: 'save as template',
@@ -1553,6 +1555,7 @@ const I18N = {
     aria_buyer_select: 'Choisir un profil client',
     aria_history_period: 'Période',
     aria_preview_frame: 'Aperçu de la facture',
+    aria_preview_resizer: 'Redimensionner l’aperçu',
     format_info_body: 'ZUGFeRD et Factur-X désignent le même format hybride : un PDF/A-3 avec un XML structuré (EN 16931) intégré. Le PDF reste lisible normalement ; le XML permet le traitement automatique chez le destinataire. Obligatoire pour le B2B allemand à partir de 2025 (réception) et 2027 (émission).',
     format_info_link_label: 'Spécification Factur-X (FNFE-MPE)',
     btn_save_template: 'enregistrer comme modèle',
@@ -5602,6 +5605,7 @@ function toast(msg, kind = '') {
 
 // -------- Live preview --------
 const PREVIEW_ENABLED_KEY = 'erechnung:preview_enabled:v1';
+const PREVIEW_WIDTH_KEY = 'erechnung:preview_width:v1';
 
 // Side-by-side iframe preview of the rendered PDF, refreshed on a 300 ms
 // debounce after any form change. Re-renders are paused while the cursor
@@ -5615,6 +5619,7 @@ let previewInFlight = false;
 let previewPending = false;
 let previewHovering = false;
 let previewEnabled = true; // wired to a toolbar toggle in the next step
+let previewResizing = false;
 
 function isPreviewActive() {
   return previewEnabled && PREVIEW_MEDIA_QUERY.matches;
@@ -5690,6 +5695,20 @@ function setupPreviewListeners() {
   PREVIEW_MEDIA_QUERY.addEventListener('change', () => {
     if (isPreviewActive()) schedulePreviewRender();
   });
+  // WebKit's PDF viewer keeps the scale it loaded with, so a column that
+  // narrows clips the page. Only a real render refits it. Width 0 means hidden;
+  // coming back from that is covered by the media-query listener above.
+  if (pane) {
+    let lastWidth = 0;
+    new ResizeObserver(([entry]) => {
+      const width = Math.round(entry.contentRect.width);
+      if (!width || width === lastWidth) return;
+      // A drag renders once on release instead of reloading the PDF mid-drag.
+      if (lastWidth && !previewResizing) schedulePreviewRender();
+      lastWidth = width;
+      if (IS_DESKTOP) syncPreviewResizerAria();
+    }).observe(pane);
+  }
   const toggle = document.getElementById('previewToggle');
   if (toggle) toggle.addEventListener('click', () => setPreviewEnabled(!previewEnabled));
 }
@@ -5722,6 +5741,77 @@ async function setPreviewEnabled(v) {
     if (errEl) errEl.hidden = true;
     if (previewBlobUrl) { URL.revokeObjectURL(previewBlobUrl); previewBlobUrl = null; }
   }
+}
+
+// Desktop app: the divider between form and preview. The CSS limits (see
+// .preview-resizer in styles.css) are what actually constrain the column; the
+// clamp only keeps the stored value and the ARIA range inside them.
+const PREVIEW_MIN_WIDTH = 360;
+const FORM_MIN_WIDTH = 600;
+const PREVIEW_RESIZE_KEY_STEP = 20;
+
+function previewMaxWidth() {
+  const cardWidth = $('appCard').clientWidth;
+  return Math.max(PREVIEW_MIN_WIDTH, Math.min(cardWidth / 2, cardWidth - FORM_MIN_WIDTH));
+}
+
+function syncPreviewResizerAria() {
+  const handle = $('previewResizer');
+  handle.setAttribute('aria-valuemin', PREVIEW_MIN_WIDTH);
+  handle.setAttribute('aria-valuemax', Math.round(previewMaxWidth()));
+  handle.setAttribute('aria-valuenow', Math.round($('previewPane').getBoundingClientRect().width));
+}
+
+function setPreviewWidth(px) {
+  const width = Math.round(Math.min(Math.max(px, PREVIEW_MIN_WIDTH), previewMaxWidth()));
+  $('appCard').style.setProperty('--preview-width', width + 'px');
+  syncPreviewResizerAria();
+  return width;
+}
+
+async function setupPreviewResizer() {
+  const handle = $('previewResizer');
+  const pane = $('previewPane');
+  // Applied unclamped: a width saved in a large window comes back once the
+  // window is large enough again, and CSS limits it until then.
+  const saved = Number(await store.get(PREVIEW_WIDTH_KEY));
+  if (saved > 0) $('appCard').style.setProperty('--preview-width', saved + 'px');
+  syncPreviewResizerAria();
+
+  let startX = 0;
+  let startWidth = 0;
+  let width = 0;
+  handle.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    handle.setPointerCapture(e.pointerId);
+    startX = e.clientX;
+    startWidth = width = pane.getBoundingClientRect().width;
+    previewResizing = true;
+    document.documentElement.classList.add('preview-resizing');
+  });
+  handle.addEventListener('pointermove', (e) => {
+    if (previewResizing) width = setPreviewWidth(startWidth + startX - e.clientX);
+  });
+  const endDrag = () => {
+    if (!previewResizing) return;
+    previewResizing = false;
+    document.documentElement.classList.remove('preview-resizing');
+    if (width === startWidth) return;
+    store.set(PREVIEW_WIDTH_KEY, String(width));
+    // Not schedulePreviewRender: a release at a limit can leave the cursor
+    // over the pane, and the hover pause would keep the PDF at its old scale.
+    if (previewRenderTimer) { clearTimeout(previewRenderTimer); previewRenderTimer = null; }
+    renderPreviewNow();
+  };
+  handle.addEventListener('pointerup', endDrag);
+  handle.addEventListener('pointercancel', endDrag);
+  handle.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    const step = e.key === 'ArrowLeft' ? PREVIEW_RESIZE_KEY_STEP : -PREVIEW_RESIZE_KEY_STEP;
+    store.set(PREVIEW_WIDTH_KEY, String(setPreviewWidth(pane.getBoundingClientRect().width + step)));
+  });
 }
 
 function applyPreviewEnabledUI() {
@@ -6445,9 +6535,10 @@ async function exportData() {
   const fontKey = await store.get(FONT_KEY);
   const layoutKey = await store.get(LAYOUT_KEY);
   const numberPattern = await store.get(NUMBER_PATTERN_KEY);
+  const previewWidth = Number(await store.get(PREVIEW_WIDTH_KEY));
   const payload = {
     format: 'erechnung-backup',
-    version: 7,
+    version: 8,
     exported_at: new Date().toISOString(),
     seller: sellerJSON ? JSON.parse(sellerJSON) : null,
     boilerplate: boilerplateJSON ? JSON.parse(boilerplateJSON) : {},
@@ -6472,6 +6563,8 @@ async function exportData() {
     text_presets: state.textPresets,
     selected_presets: state.selectedPreset,
     due_days: state.dueDays,
+    // v8+
+    preview_width: previewWidth > 0 ? previewWidth : null,
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const ts = todayLocalISO();
@@ -6567,6 +6660,7 @@ function sanitizeBackupPayload(raw) {
   }
   if (typeof raw.history_enabled === 'boolean') clean.history_enabled = raw.history_enabled;
   if (typeof raw.preview_enabled === 'boolean') clean.preview_enabled = raw.preview_enabled;
+  if (isFiniteNum(raw.preview_width) && raw.preview_width > 0) clean.preview_width = raw.preview_width;
   // text_presets (v7): validated down to the known three-block shape.
   if (raw.text_presets !== undefined) {
     const presets = sanitizeTextPresets(raw.text_presets);
@@ -6792,6 +6886,12 @@ async function applyBackupPayload(payload, issues) {
     // section no longer exists, so that flag is ignored.)
     if (typeof payload.preview_enabled === 'boolean') {
       await setPreviewEnabled(payload.preview_enabled);
+    }
+    // Preview width (v8+). Only the desktop app has the divider; the browser
+    // just keeps the value so a later export doesn't lose it.
+    if (payload.preview_width) {
+      await store.set(PREVIEW_WIDTH_KEY, String(payload.preview_width));
+      if (IS_DESKTOP) setPreviewWidth(payload.preview_width);
     }
     toast(`${t('msg_backup_import_done')} ${sellerCount} ${t('msg_backup_seller')}, ${buyerCount} ${t('msg_backup_buyers')}, ${footnoteCount} ${t('msg_backup_footnotes')}.`, 'ok');
     if (issues.length) {
@@ -7855,6 +7955,7 @@ async function installPendingUpdate() {
 }
 
 function setupDesktopShell() {
+  setupPreviewResizer();
   const item = $('checkUpdates');
   item.hidden = false;
   item.addEventListener('click', () => {

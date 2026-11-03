@@ -16,6 +16,7 @@
     var pref = localStorage.getItem('erechnung:theme:v1') || localStorage.getItem('erechnung:theme');
     var isDark = pref === 'dark' || (!pref && window.matchMedia('(prefers-color-scheme: dark)').matches);
     if (isDark) document.documentElement.setAttribute('data-theme', 'dark');
+    if (window.__TAURI__) document.documentElement.classList.add('desktop');
   })();
 </script>
 </head>
@@ -542,6 +543,9 @@
 </div><!-- /.form-col -->
 
 <!-- ===== Right column: live PDF preview ===== -->
+<div class="preview-resizer" id="previewResizer" role="separator" aria-orientation="vertical"
+     tabindex="0" data-i18n-aria-label="aria_preview_resizer"></div>
+
 <aside class="preview-col" id="previewPane">
   <div class="preview-head">
     <span data-i18n="preview_title"></span>

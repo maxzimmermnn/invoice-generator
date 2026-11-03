@@ -23,9 +23,10 @@ This is a **single-file offline browser app**. The build inlines all JS/CSS/font
 
 ### Desktop app (`src-tauri/`)
 
-A thin Tauri v2 shell around the same bundle (macOS, Apple Silicon). The Rust side only registers plugins (dialog, fs, updater, process); all logic stays in `main.js`, in the "Desktop app" section, gated on `IS_DESKTOP` (`window.__TAURI__`, injected via `withGlobalTauri` — no `@tauri-apps/*` npm package is bundled). It does two things:
+A thin Tauri v2 shell around the same bundle (macOS, Apple Silicon). The Rust side only registers plugins (dialog, fs, updater, process); all logic stays in `main.js`, in the "Desktop app" section, gated on `IS_DESKTOP` (`window.__TAURI__`, injected via `withGlobalTauri` — no `@tauri-apps/*` npm package is bundled). An inline script in `index.html` also sets `html.desktop` before first paint for desktop-only CSS. It does three things:
 
 - `downloadBlob()` is async and routes to a native save panel on desktop (WKWebView ignores `<a download>`). It resolves `false` on cancel — callers must bail before recording the invoice number / history entry.
+- Preview divider: `#previewResizer` between form and preview, dragged or moved with the arrow keys (`setupPreviewResizer()`, `erechnung:preview_width:v1`). The preview is limited to 360px–50% of the window and the form to at least 600px; those limits live in CSS and are mirrored in `main.js`. WebKit's PDF viewer doesn't refit when its frame changes width, so width changes re-render the preview.
 - Self-update: `tauri-plugin-updater` polls `releases/latest/download/latest.json`; the update modal (`#updateModal`) shows the changelog section as notes. This is the **only** network call, desktop-only. The version comes from `package.json` (`"version": "../package.json"` in `tauri.conf.json`).
 
 The app has its own `localStorage` (separate from any browser), so onboarding offers "Import a backup…". The bundle identifier `cool.zimmermann.invoice-generator` scopes that storage — changing it orphans users' data. `dragDropEnabled: false` is required or Tauri swallows HTML5 file drops (PDF embed, backup).

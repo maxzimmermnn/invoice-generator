@@ -184,8 +184,9 @@ details > summary::-webkit-details-marker { display: none; }
 
 /* Full-viewport shell (handoff update #5): the page itself doesn't scroll —
    the card fills the window and its form/preview panels scroll internally.
-   Below the card's min-width the shell scrolls horizontally instead of
-   clipping content. */
+   The card has no min-width of its own: its columns' minimums (600 + 360)
+   fit inside the 1024px window at which the preview appears, so it never
+   overflows this centring flexbox, which would clip its left edge for good. */
 .app-shell {
   box-sizing: border-box;
   height: 100vh;
@@ -202,7 +203,6 @@ details > summary::-webkit-details-marker { display: none; }
   gap: 0;
   width: 100%;
   max-width: 2000px;
-  min-width: 1100px;
   min-height: 0;
   background: var(--card);
   border-radius: 14px;
@@ -213,7 +213,7 @@ details > summary::-webkit-details-marker { display: none; }
 
 .form-col {
   flex: 1;
-  min-width: 0;
+  min-width: 600px;               /* items table needs this; preview gives way first */
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -225,6 +225,16 @@ details > summary::-webkit-details-marker { display: none; }
 .preview-col { border-radius: 0 14px 14px 0; }
 .app-card.preview-off .form-col { border-right: none; border-radius: 14px; }
 
+/* Desktop app (class set in index.html before first paint): the window is
+   already the frame, so a floating card would only add a dark band around
+   the UI. Fill it edge to edge; the browser build keeps the card look. */
+html.desktop { scrollbar-gutter: auto; background: var(--card); }
+html.desktop body { background: var(--card); }
+html.desktop .app-shell { padding: 0; }
+html.desktop .app-card { max-width: none; border-radius: 0; box-shadow: none; }
+html.desktop .app-card .form-col,
+html.desktop .app-card .preview-col { border-radius: 0; }
+
 
 /* === 4. Header row ======================================================== */
 
@@ -233,11 +243,13 @@ details > summary::-webkit-details-marker { display: none; }
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
+  flex-wrap: wrap;                /* buttons drop below the title when narrow */
   gap: 16px;
 }
 
 .app-head h1 {
   margin: 0;
+  white-space: nowrap;
   font-family: var(--font-sans);
   font-size: 21px;
   font-weight: 700;
@@ -247,9 +259,9 @@ details > summary::-webkit-details-marker { display: none; }
 .head-actions {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
   position: relative;
-  flex-shrink: 0;
 }
 
 .btn-sm {
@@ -298,7 +310,7 @@ details > summary::-webkit-details-marker { display: none; }
 /* Overflow menu */
 .overflow-menu {
   position: absolute;
-  top: 42px;
+  top: calc(100% + 8px);
   right: 0;
   background: var(--card);
   border: 1px solid var(--border-strong);
@@ -1190,13 +1202,13 @@ summary.section-caption::after {
 /* === 13. Preview column =================================================== */
 
 .preview-col {
-  width: 500px;
+  flex: 0 1 var(--preview-width, 500px);
+  min-width: 360px;
   background: var(--panel);
   padding: 26px 28px;
   display: flex;
   flex-direction: column;
   gap: 16px;
-  flex-shrink: 0;
   min-height: 0;
 }
 
@@ -1249,6 +1261,43 @@ summary.section-caption::after {
 }
 
 .app-card.preview-off .preview-col { display: none; }
+
+/* Draggable divider, desktop app only. It takes no layout space: the grab
+   strip straddles the form column's border and reaches further into the
+   preview side, so it stays clear of the form's scrollbar. Width limits live
+   on the columns (form min-width, preview min/max-width), which also keeps
+   them correct while the window itself is resized. */
+html.desktop .preview-col { max-width: 50%; }
+html.desktop .preview-resizer {
+  display: block;
+  flex: 0 0 9px;
+  margin: 0 -6px 0 -3px;
+  position: relative;
+  z-index: 5;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+.preview-resizer { display: none; }
+.preview-resizer::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 2px;
+  width: 1px;
+}
+.preview-resizer:hover::after,
+.preview-resizer:focus-visible::after,
+html.preview-resizing .preview-resizer::after {
+  left: 1px;
+  width: 3px;
+  background: var(--accent-fg);
+}
+/* The PDF iframe would swallow pointer events and stall the drag. */
+html.preview-resizing { cursor: col-resize; -webkit-user-select: none; user-select: none; }
+html.preview-resizing .preview-frame { pointer-events: none; }
+html.desktop .app-card.preview-off .preview-resizer { display: none; }
 
 
 /* === 14. Modals =========================================================== */
@@ -1952,23 +2001,18 @@ input.invalid, textarea.invalid { border-color: var(--accent-fg) !important; }
 /* Preview pane hides below 1024px (matches PREVIEW_MEDIA_QUERY in main.js). */
 @media (max-width: 1023px) {
   .preview-col { display: none; }
-  .form-col { border-right: none; border-radius: 14px; }
-  /* The 1100px min-width only makes sense with the preview column present
-     (handoff's two-column layout); once it's hidden the form column alone
-     can shrink to fit narrower windows, e.g. split-screen at half a laptop
-     display's width. */
-  .app-card { min-width: 0; }
-  .app-head { flex-wrap: wrap; }
+  /* With the preview gone the form column alone can shrink to fit narrower
+     windows, e.g. split-screen at half a laptop display's width. */
+  .form-col { min-width: 0; border-right: none; border-radius: 14px; }
+  html.desktop .preview-resizer { display: none; }
 }
 
 @media (max-width: 720px) {
   /* On small screens the page scrolls as a whole — a viewport-locked card
      with inner scroll areas would trap the content. */
   .app-shell { padding: 12px 8px 60px; height: auto; overflow-y: visible; }
-  .app-card { min-width: 0; }
   .tab-panels { flex: none; overflow-y: visible; }
   .app-head, .seller-row, .tabs, .tab-panel, .action-bar { padding-left: 16px; padding-right: 16px; }
-  .app-head { flex-wrap: wrap; }
   .field-cols { flex-wrap: wrap; }
   .field-cols .col-1, .field-cols .col-2 { flex: 1 1 100%; }
   .items-head { display: none; }
