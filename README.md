@@ -306,7 +306,9 @@ in the monthly chart for each month one year earlier. If you only have
 history for the current year, a **Set previous year** button opens a
 small backfill form where you enter monthly totals manually for any
 past year and currency. The backfill values flow into both KPIs and
-the outline bars.
+the outline bars. They also count towards the Overview totals and chart
+for any period that includes those months, except the rolling 30 days.
+For any month with real invoices, the backfill value is ignored.
 
 Period filter on the Overview tab: this year, last 12 months, last 6
 months, last 3 months, last 30 days, all time, last year. The chart

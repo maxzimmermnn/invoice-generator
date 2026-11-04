@@ -1,3 +1,17 @@
+## [2.0.12] - 2026-11-04
+
+### Changed
+
+- **Statistics totals include your previous year references.** Monthly values
+  you entered manually now count towards the Overview totals and chart for any
+  period covering those months, except the rolling 30 days. For a month with
+  real invoices in that currency, the reference is ignored. The block header
+  shows how much of the total comes from references. VAT, the average per
+  invoice, the Quarters tab and CSV exports still use real invoices only.
+- **Buyer details follow the selected period.** Totals, dates, the invoice list
+  and the CSV export now match the period, and the period selector stays
+  visible so you can change it there.
+
 ## [2.0.11] - 2026-11-03
 
 ### Added

@@ -776,7 +776,7 @@ const I18N = {
     yoy_hint_no_data: 'Vorjahreswerte fehlen für den Vergleich.',
     yoy_hint_no_period: 'Vorjahresvergleich für diesen Zeitraum nicht verfügbar.',
     yoy_modal_title: 'Vorjahreswerte eintragen',
-    yoy_modal_intro: 'Brutto-Monatssummen aus dem Vorjahr für den Vergleich. Echte Rechnungen aus der Historie haben Vorrang.',
+    yoy_modal_intro: 'Brutto-Monatssummen aus dem Vorjahr. Sie zählen für den Vergleich und für die Summen der Statistik. Echte Rechnungen aus der Historie haben Vorrang.',
     yoy_field_year: 'Jahr',
     yoy_field_currency: 'Währung',
     yoy_month_jan: 'Januar',
@@ -831,6 +831,7 @@ const I18N = {
     stats_last_12_months: 'Letzte 12 Monate',
     stats_invoice: 'Rechnung',
     stats_invoices: 'Rechnungen',
+    stats_incl_references: 'inkl. {amount} aus Vorjahreswerten',
     buyer_history_hint_today: 'Letzte Rechnung an diesen Kunden: heute · {number} · {total}',
     buyer_history_hint_one_day: 'Letzte Rechnung an diesen Kunden: gestern · {number} · {total}',
     buyer_history_hint_n_days: 'Letzte Rechnung an diesen Kunden: vor {days} Tagen · {number} · {total}',
@@ -1322,7 +1323,7 @@ const I18N = {
     yoy_hint_no_data: 'Previous year values missing for comparison.',
     yoy_hint_no_period: 'Year-over-year not available for this period.',
     yoy_modal_title: 'Set previous year reference',
-    yoy_modal_intro: 'Monthly gross totals from a previous year, used as the comparison baseline. Real invoices from history take precedence.',
+    yoy_modal_intro: 'Monthly gross totals from a previous year. They count towards the comparison and the statistics totals. Real invoices from history take precedence.',
     yoy_field_year: 'Year',
     yoy_field_currency: 'Currency',
     yoy_month_jan: 'January',
@@ -1377,6 +1378,7 @@ const I18N = {
     stats_last_12_months: 'Last 12 months',
     stats_invoice: 'invoice',
     stats_invoices: 'invoices',
+    stats_incl_references: 'incl. {amount} from previous year references',
     buyer_history_hint_today: 'Last invoice to this buyer: today · {number} · {total}',
     buyer_history_hint_one_day: 'Last invoice to this buyer: yesterday · {number} · {total}',
     buyer_history_hint_n_days: 'Last invoice to this buyer: {days} days ago · {number} · {total}',
@@ -1868,7 +1870,7 @@ const I18N = {
     yoy_hint_no_data: 'Valeurs de l\'année précédente manquantes.',
     yoy_hint_no_period: 'Comparaison annuelle indisponible pour cette période.',
     yoy_modal_title: 'Valeurs de l\'année précédente',
-    yoy_modal_intro: 'Totaux mensuels bruts d\'une année précédente, utilisés comme référence. Les factures réelles ont la priorité.',
+    yoy_modal_intro: 'Totaux mensuels bruts d\'une année précédente. Ils comptent pour la comparaison et pour les totaux des statistiques. Les factures réelles ont la priorité.',
     yoy_field_year: 'Année',
     yoy_field_currency: 'Devise',
     yoy_month_jan: 'Janvier',
@@ -1923,6 +1925,7 @@ const I18N = {
     stats_last_12_months: '12 derniers mois',
     stats_invoice: 'facture',
     stats_invoices: 'factures',
+    stats_incl_references: 'dont {amount} de valeurs des années précédentes',
     buyer_history_hint_today: 'Dernière facture pour ce client : aujourd\'hui · {number} · {total}',
     buyer_history_hint_one_day: 'Dernière facture pour ce client : hier · {number} · {total}',
     buyer_history_hint_n_days: 'Dernière facture pour ce client : il y a {days} jours · {number} · {total}',
@@ -2952,14 +2955,15 @@ async function persistHistoryEnabled() {
 // -------- Year-over-Year backfill --------
 //
 // Stores monthly gross totals for years where the user didn't have the tool
-// yet, so the YoY arrows have something to compare against. Schema:
+// yet, so the YoY arrows have something to compare against and the overview
+// totals and chart cover those months (see referenceMonths). Schema:
 //   { EUR: { 2025: [12000, 8000, ...], 2024: [...] }, USD: { 2025: [...] } }
 // Each year array is exactly 12 entries (Jan..Dec), zero-filled where
 // missing. Numbers are gross (matches snapshot.total semantics).
 //
 // History always wins over backfill: if a real snapshot exists for a given
 // month, the backfill value for that same month is ignored when computing
-// YoY comparisons. That way the user can backfill a partial year and let
+// YoY comparisons and totals. That way the user can backfill a partial year and let
 // real data fill in over time without re-editing.
 
 async function loadYoY() {
@@ -3701,6 +3705,37 @@ function filterByWindow(snapshots, win) {
   });
 }
 
+// Manual previous-year references that count towards `period` for a currency:
+// [{ y, m, value }], m is 0-based. History wins per (year, month), as in
+// computeYoYBaseline. The rolling 30-day window gets none, since a monthly sum
+// can't be split across part of a month; every other window starts on the 1st.
+function referenceMonths(currency, period) {
+  const byYear = state.yoyData[currency];
+  if (!byYear || period === 'last_month') return [];
+  const win = periodWindow(period, 0);
+  const covered = new Set();
+  for (const s of state.history) {
+    if (!s.date || (s.currency || 'EUR') !== currency) continue;
+    const d = parseInvoiceDate(s.date);
+    if (!Number.isNaN(d.getTime())) covered.add(`${d.getFullYear()}-${d.getMonth()}`);
+  }
+  const out = [];
+  for (const [yStr, arr] of Object.entries(byYear)) {
+    if (!Array.isArray(arr) || arr.length !== 12) continue;
+    const y = Number(yStr);
+    arr.forEach((v, m) => {
+      const value = Number(v) || 0;
+      if (value <= 0 || covered.has(`${y}-${m}`)) return;
+      if (win) {
+        const start = new Date(y, m, 1).getTime();
+        if (start < win[0] || start > win[1]) return;
+      }
+      out.push({ y, m, value });
+    });
+  }
+  return out;
+}
+
 // Given a currency and a previous-year window, compute the previous-period
 // gross + net + tax KPIs. Combines real history snapshots and backfill
 // values; history wins per (year, month). Returns null when no comparable
@@ -3805,8 +3840,8 @@ function topBuyers(snapshots, n = 3) {
 //   else
 // Aligning ytd and last_year to the calendar year keeps the chart
 // consistent with the period-filtered KPIs and the user's mental model
-// of "this year" / "last year" as Jan-Dec.
-function monthlyTotals(snapshots, period = null) {
+// of "this year" / "last year" as Jan-Dec. `refs` are referenceMonths() entries.
+function monthlyTotals(snapshots, period = null, refs = []) {
   const buckets = new Map();
   const now = new Date();
   let firstY, firstM;
@@ -3837,6 +3872,10 @@ function monthlyTotals(snapshots, period = null) {
     const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
     const bucket = buckets.get(ym);
     if (bucket) bucket.total += Number(s.total) || 0;
+  }
+  for (const r of refs) {
+    const bucket = buckets.get(`${r.y}-${String(r.m + 1).padStart(2, '0')}`);
+    if (bucket) bucket.total += r.value;
   }
   return Array.from(buckets.values()).map(b => ({ ...b, total: round2(b.total) }));
 }
@@ -4115,7 +4154,7 @@ function renderStatisticsOverview() {
   const body = $('statsBody');
   if (!body) return;
 
-  if (state.history.length === 0) {
+  if (state.history.length === 0 && Object.keys(state.yoyData).length === 0) {
     body.innerHTML = `
       <div class="stats-empty-cta-wrap">
         <h3>${esc(t('stats_empty_title'))}</h3>
@@ -4124,14 +4163,29 @@ function renderStatisticsOverview() {
       </div>`;
     return;
   }
-  if (filtered.length === 0) {
+
+  // A currency can have references in this period but no invoices.
+  const groups = groupByCurrency(filtered);
+  for (const cur of Object.keys(state.yoyData)) {
+    if (!groups.has(cur) && referenceMonths(cur, period).length > 0) groups.set(cur, []);
+  }
+  if (groups.size === 0) {
     body.innerHTML = `<div class="stats-empty">${esc(t('stats_empty_period'))}</div>`;
     return;
   }
 
-  const groups = groupByCurrency(filtered);
   const ordered = Array.from(groups.entries())
-    .map(([cur, list]) => ({ cur, list, kpi: computeKPIs(list) }))
+    .map(([cur, list]) => {
+      const refs = referenceMonths(cur, period);
+      const refTotal = round2(refs.reduce((sum, r) => sum + r.value, 0));
+      // References are gross sums with no VAT or invoice count, so they go 1:1
+      // into total and net (as in computeYoYBaseline). Tax and the per-invoice
+      // average stay based on real invoices.
+      const kpi = computeKPIs(list);
+      kpi.total = round2(kpi.total + refTotal);
+      kpi.net = round2(kpi.net + refTotal);
+      return { cur, list, refs, refTotal, kpi };
+    })
     .sort((a, b) => b.kpi.total - a.kpi.total);
 
   // Compute YoY baselines per currency when enabled. Returns null when
@@ -4148,19 +4202,21 @@ function renderStatisticsOverview() {
   // Tax KPI gets no arrow when the previous-period tax is zero (typical
   // for a freelancer with mostly reverse-charge — the comparison is
   // statistically empty).
+  // A null value (average with no invoices) renders as a dash, without an arrow.
   const kpiCard = (labelKey, value, sym, prev) => {
     let arrowHTML = '';
-    if (state.yoyEnabled && prev !== undefined) {
+    if (state.yoyEnabled && prev !== undefined && value !== null) {
       const d = yoyDelta(value, prev);
       arrowHTML = `<span class="yoy-arrow yoy-${d.cls}">${esc(d.glyph)}${d.pct ? ` <span class="yoy-pct">${esc(d.pct)}</span>` : ''}</span>`;
     }
-    return `<div class="stats-kpi"><div class="stats-kpi-label">${esc(t(labelKey))}</div><div class="stats-kpi-value">${fmt(value)} ${esc(sym)}${arrowHTML}</div></div>`;
+    const shown = value === null ? '—' : `${fmt(value)} ${esc(sym)}`;
+    return `<div class="stats-kpi"><div class="stats-kpi-label">${esc(t(labelKey))}</div><div class="stats-kpi-value">${shown}${arrowHTML}</div></div>`;
   };
 
-  const blocks = ordered.map(({ cur, list, kpi }) => {
+  const blocks = ordered.map(({ cur, list, refs, refTotal, kpi }) => {
     const sym = currencySymbol(cur);
     const tops = topBuyers(list, 3);
-    const months = monthlyTotals(list, period);
+    const months = monthlyTotals(list, period, refs);
     const prev = yoyByCurrency[cur];
     const chartHeading = period === 'last_year'
       ? String(new Date().getFullYear() - 1)
@@ -4184,12 +4240,16 @@ function renderStatisticsOverview() {
         ${kpiCard('stats_kpi_total', kpi.total, sym, prev ? prev.total : undefined)}
         ${kpiCard('stats_kpi_net',   kpi.net,   sym, prev ? prev.net   : undefined)}
         ${kpiCard('stats_kpi_tax',   kpi.tax,   sym, prev ? prev.tax   : undefined)}
-        ${kpiCard('stats_kpi_avg',   kpi.avg,   sym, prev ? prev.avg   : undefined)}
+        ${kpiCard('stats_kpi_avg',   kpi.count > 0 ? kpi.avg : null, sym, prev ? prev.avg : undefined)}
       </div>`;
+
+    const refNote = refTotal > 0
+      ? ` · ${esc(t('stats_incl_references', { amount: `${fmt(refTotal)} ${sym}` }))}`
+      : '';
 
     return `
       <div class="stats-block">
-        <div class="stats-block-head">${esc(cur)} <span class="stats-block-count">· ${kpi.count} ${esc(t(kpi.count === 1 ? 'stats_invoice' : 'stats_invoices'))}</span></div>
+        <div class="stats-block-head">${esc(cur)} <span class="stats-block-count">· ${kpi.count} ${esc(t(kpi.count === 1 ? 'stats_invoice' : 'stats_invoices'))}${refNote}</span></div>
         ${kpisHTML}
         <div class="stats-chart-wrap">
           <div class="stats-subhead">${esc(chartHeading)}</div>
@@ -4324,23 +4384,31 @@ function renderStatisticsQuarters() {
   body.innerHTML = blocks;
 }
 
-// Render a single-buyer drill-down view: all invoices for `buyerName`, plus
-// per-buyer KPIs (count, total, avg, first/last invoice). Read-only — no
-// cloning from this view.
+// The buyer's invoices within the selected statistics period. Matches
+// case-insensitively, trimmed — same logic as updateBuyerHistoryHint.
+function buyerSnapshotsInPeriod(buyerName) {
+  const target = (buyerName || '').toLowerCase().trim();
+  return filterByPeriod(state.history, $('statsPeriod').value).filter(s =>
+    (s.buyerName || '').toLowerCase().trim() === target);
+}
+
+// Render a single-buyer drill-down view: the buyer's invoices in the selected
+// period, plus per-buyer KPIs (count, total, avg, first/last invoice).
+// Read-only — no cloning from this view.
 function renderStatisticsBuyer(buyerName) {
   const body = $('statsBody');
   if (!body) return;
 
-  // Match case-insensitively, trim — same logic as updateBuyerHistoryHint.
-  const target = (buyerName || '').toLowerCase().trim();
-  const matched = state.history.filter(s =>
-    (s.buyerName || '').toLowerCase().trim() === target);
+  const matched = buyerSnapshotsInPeriod(buyerName);
 
   if (matched.length === 0) {
     body.innerHTML = `
       <div class="stats-buyer-detail">
-        <button class="tiny-btn stats-back-btn" id="statsBackBtn" type="button" data-i18n="stats_back"></button>
-        <div class="stats-empty">${esc(t('stats_empty'))}</div>
+        <div class="stats-buyer-head">
+          <button class="tiny-btn stats-back-btn" id="statsBackBtn" type="button" data-i18n="stats_back"></button>
+          <h3 class="stats-buyer-title">${esc(buyerName)}</h3>
+        </div>
+        <div class="stats-empty">${esc(t('stats_empty_period'))}</div>
       </div>`;
     applyTranslations(body);
     return;
@@ -4421,9 +4489,7 @@ function updateStatsViewControls() {
   const yearWrap   = $('statsYearWrap');
   const overviewBtn = $('statsTabOverview');
   const quartersBtn = $('statsTabQuarters');
-  // Hide period/year selectors entirely while drilled into a buyer
-  const inDrillDown = statsView === 'overview' && statsBuyerDrillDown !== null;
-  if (periodWrap) periodWrap.style.display = (statsView === 'overview' && !inDrillDown) ? '' : 'none';
+  if (periodWrap) periodWrap.style.display = statsView === 'overview' ? '' : 'none';
   if (yearWrap)   yearWrap.style.display   = statsView === 'quarters' ? '' : 'none';
   if (overviewBtn) overviewBtn.classList.toggle('active', statsView === 'overview');
   if (quartersBtn) quartersBtn.classList.toggle('active', statsView === 'quarters');
@@ -4672,12 +4738,10 @@ async function exportQuartersCSV() {
   toast(t('msg_csv_exported'), 'ok');
 }
 
-// Export the buyer drill-down: all invoices for the currently-drilled buyer.
+// Export the buyer drill-down: the drilled buyer's invoices in the selected period.
 async function exportBuyerCSV() {
   if (!statsBuyerDrillDown) { toast(t('msg_csv_no_data'), 'err'); return; }
-  const target = statsBuyerDrillDown.toLowerCase().trim();
-  const matched = state.history.filter(s =>
-    (s.buyerName || '').toLowerCase().trim() === target);
+  const matched = buyerSnapshotsInPeriod(statsBuyerDrillDown);
   if (matched.length === 0) { toast(t('msg_csv_no_data'), 'err'); return; }
   const sorted = matched.slice().sort((a, b) => {
     const ta = a.date ? parseInvoiceDate(a.date).getTime() : a.ts;
