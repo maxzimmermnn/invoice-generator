@@ -29,7 +29,7 @@
 
 ### Buyers
 
-- `state.buyers` stays in insertion order, because the recent-customer chips (the last four, newest first) depend on it. The pickers sort by name for display, with each option keeping its original array index as its value.
+- Every saved buyer has a stable `id` (assigned on load, save and backup import, so older data is migrated in place). The picker, the chips and the past-invoice buyer select are keyed by it, never by array position. `state.buyers` stays in insertion order because the recent-customer chips (the last four, newest first) depend on it. The pickers sort by name for display only.
 
 ### "New invoice"
 

@@ -2085,6 +2085,25 @@ function clearBuyer() {
   $('b_siret').value = '';
   $('b_reference').value = '';
 }
+function ensureBuyerIds(buyers) {
+  const seen = new Set();
+  let changed = false;
+  for (const b of buyers) {
+    if (typeof b.id !== 'string' || !b.id || seen.has(b.id)) {
+      b.id = crypto.randomUUID();
+      changed = true;
+    }
+    seen.add(b.id);
+  }
+  return changed;
+}
+function buyerById(id) {
+  return id ? state.buyers.find(b => b.id === id) || null : null;
+}
+function buyerByName(name) {
+  const target = String(name || '').toLowerCase().trim();
+  return target ? state.buyers.find(b => (b.name || '').toLowerCase().trim() === target) || null : null;
+}
 async function loadBuyers() {
   try {
     const v = store.get(BUYERS_KEY);
@@ -2093,6 +2112,7 @@ async function loadBuyers() {
     console.warn('[erechnung] Failed to load buyers:', e?.message || e);
     state.buyers = [];
   }
+  if (ensureBuyerIds(state.buyers)) await persistBuyers();
   renderBuyerPicker();
 }
 async function persistBuyers() {
@@ -2101,17 +2121,16 @@ async function persistBuyers() {
 }
 function buyersByName() {
   return state.buyers
-    .map((b, i) => ({ b, i }))
-    .sort((x, y) => (x.b.name || '').localeCompare(y.b.name || '', undefined, { sensitivity: 'base', numeric: true }));
+    .slice()
+    .sort((x, y) => (x.name || '').localeCompare(y.name || '', undefined, { sensitivity: 'base', numeric: true }));
 }
-function renderBuyerPicker() {
+function renderBuyerPicker(selectedId = $('buyerPicker').value) {
   const picker = $('buyerPicker');
-  const current = picker.value;
   picker.innerHTML = `<option value="">${esc(t('f_buyer_picker'))}</option>` +
     buyersByName()
-      .map(({ b, i }) => `<option value="${i}">${esc(b.name || t('msg_buyer_unnamed'))}${b.city ? ' · ' + esc(b.city) : ''}</option>`)
+      .map(b => `<option value="${esc(b.id)}">${esc(b.name || t('msg_buyer_unnamed'))}${b.city ? ' · ' + esc(b.city) : ''}</option>`)
       .join('');
-  if (current && state.buyers[current]) picker.value = current;
+  picker.value = buyerById(selectedId) ? selectedId : '';
   renderRecentCustomerChips();
   updateBuyerActionUI();
 }
@@ -2125,16 +2144,15 @@ function renderRecentCustomerChips() {
   }
   const current = $('buyerPicker').value;
   row.innerHTML = state.buyers
-    .map((b, i) => ({ b, i }))
     .slice(-4)
     .reverse()
-    .map(({ b, i }) => `<button type="button" class="buyer-chip${String(i) === current ? ' active' : ''}" data-idx="${i}">${esc(b.name || t('msg_buyer_unnamed'))}</button>`)
+    .map(b => `<button type="button" class="buyer-chip${b.id === current ? ' active' : ''}" data-id="${esc(b.id)}">${esc(b.name || t('msg_buyer_unnamed'))}</button>`)
     .join('');
   row.querySelectorAll('.buyer-chip').forEach(btn => {
     btn.addEventListener('click', () => {
-      const idx = btn.dataset.idx;
+      const id = btn.dataset.id;
       const picker = $('buyerPicker');
-      picker.value = picker.value === idx ? '' : idx;
+      picker.value = picker.value === id ? '' : id;
       picker.dispatchEvent(new Event('change', { bubbles: true }));
     });
   });
@@ -2146,7 +2164,7 @@ function updateBuyerActionUI() {
   const delBtn = document.getElementById('deleteBuyer');
   const confirmRow = document.getElementById('buyerDeleteConfirm');
   if (!picker || !saveBtn || !delBtn) return;
-  const hasSelection = picker.value !== '' && state.buyers[picker.value];
+  const hasSelection = !!buyerById(picker.value);
   saveBtn.textContent = t(hasSelection ? 'btn_update_customer' : 'btn_save_customer');
   delBtn.hidden = !hasSelection || !confirmRow.hidden;
   if (!hasSelection && confirmRow) confirmRow.hidden = true;
@@ -2197,44 +2215,24 @@ function buyerAddressEmpty() {
 async function saveBuyer() {
   const data = collectBuyer();
   if (!data.name) { toast(t('msg_buyer_no_name'), 'err'); return; }
-  const picker = $('buyerPicker');
-  const idx = picker.value;
-  if (idx !== '' && state.buyers[idx]) {
-    state.buyers[idx] = data;
+  const target = buyerById($('buyerPicker').value) || buyerByName(data.name);
+  if (target) {
+    Object.assign(target, data);
     toast(`"${data.name}" ${t('msg_buyer_updated')}`, 'ok');
   } else {
-    const existing = state.buyers.findIndex(b => b.name.toLowerCase() === data.name.toLowerCase());
-    if (existing >= 0) {
-      state.buyers[existing] = data;
-      toast(`"${data.name}" ${t('msg_buyer_updated')}`, 'ok');
-      await persistBuyers();
-      renderBuyerPicker();
-      $('buyerPicker').value = existing;
-      renderRecentCustomerChips();
-      updateBuyerActionUI();
-      return;
-    }
-    state.buyers.push(data);
+    state.buyers.push({ id: crypto.randomUUID(), ...data });
     toast(`"${data.name}" ${t('msg_buyer_saved')}`, 'ok');
   }
   await persistBuyers();
-  renderBuyerPicker();
-  const newIdx = state.buyers.findIndex(b => b.name === data.name);
-  if (newIdx >= 0) $('buyerPicker').value = newIdx;
-  renderRecentCustomerChips();
-  updateBuyerActionUI();
+  renderBuyerPicker((target || state.buyers[state.buyers.length - 1]).id);
 }
 async function deleteBuyer() {
-  const picker = $('buyerPicker');
-  const idx = picker.value;
-  if (idx === '' || !state.buyers[idx]) { toast(t('msg_buyer_no_select'), 'err'); return; }
-  state.buyers.splice(idx, 1);
+  const buyer = buyerById($('buyerPicker').value);
+  if (!buyer) { toast(t('msg_buyer_no_select'), 'err'); return; }
+  state.buyers = state.buyers.filter(b => b !== buyer);
   await persistBuyers();
   renderBuyerPicker();
-  picker.value = '';
   clearBuyer();
-  renderRecentCustomerChips();
-  updateBuyerActionUI();
   toast(t('msg_deleted'), 'ok');
 }
 
@@ -2930,9 +2928,7 @@ async function applyHistorySnapshot(snap) {
   const f = snap.form || {};
 
   applyBuyer(f.buyer || {});
-  const loadedName = ((f.buyer && f.buyer.name) || '').toLowerCase().trim();
-  const matchIdx = state.buyers.findIndex(b => (b.name || '').toLowerCase().trim() === loadedName);
-  $('buyerPicker').value = matchIdx >= 0 ? String(matchIdx) : '';
+  $('buyerPicker').value = buyerByName(f.buyer && f.buyer.name)?.id || '';
 
   state.items = (f.items || []).map(it => ({
     id: crypto.randomUUID(),
@@ -3089,8 +3085,8 @@ function openPastInvoiceModal() {
   const buyerSel = $('past_buyer_select');
   const placeholder = t('past_field_buyer_select');
   const opts = [`<option value="">${esc(placeholder)}</option>`];
-  for (const { b, i } of buyersByName()) {
-    opts.push(`<option value="${i}">${esc(b.name || '—')}</option>`);
+  for (const b of buyersByName()) {
+    opts.push(`<option value="${esc(b.id)}">${esc(b.name || '—')}</option>`);
   }
   buyerSel.innerHTML = opts.join('');
   buyerSel.value = '';
@@ -3114,9 +3110,8 @@ function togglePastVatRateVisibility() {
 }
 
 function applyPastBuyerSelection() {
-  const idx = $('past_buyer_select').value;
-  if (idx === '' || !state.buyers[idx]) return;
-  $('past_buyer_text').value = state.buyers[idx].name || '';
+  const buyer = buyerById($('past_buyer_select').value);
+  if (buyer) $('past_buyer_text').value = buyer.name || '';
 }
 
 async function savePastInvoice() {
@@ -3138,10 +3133,9 @@ async function savePastInvoice() {
     ? round2(total / (1 + vatRate / 100))
     : round2(total);
 
-  const buyerIdx = $('past_buyer_select').value;
-  const buyerData = (buyerIdx !== '' && state.buyers[buyerIdx])
-    ? { ...state.buyers[buyerIdx], name: buyerName }
-    : { name: buyerName };
+  const picked = buyerById($('past_buyer_select').value);
+  const buyerData = picked ? { ...picked, name: buyerName } : { name: buyerName };
+  delete buyerData.id;
 
   const snap = {
     v: 1,
@@ -6129,6 +6123,7 @@ async function applyBackupPayload(payload, issues) {
     }
     if (Array.isArray(payload.buyers)) {
       state.buyers = payload.buyers;
+      ensureBuyerIds(state.buyers);
       store.set(BUYERS_KEY, JSON.stringify(state.buyers));
       renderBuyerPicker();
     }
@@ -7376,12 +7371,9 @@ document.getElementById('r_currency').addEventListener('change', () => {
 });
 
 $('buyerPicker').addEventListener('change', (e) => {
-  const idx = e.target.value;
-  if (idx === '') {
-    clearBuyer();
-  } else if (state.buyers[idx]) {
-    applyBuyer(state.buyers[idx]);
-  }
+  const buyer = buyerById(e.target.value);
+  if (buyer) applyBuyer(buyer);
+  else clearBuyer();
   const confirmRow = document.getElementById('buyerDeleteConfirm');
   if (confirmRow) confirmRow.hidden = true;
   renderRecentCustomerChips();
