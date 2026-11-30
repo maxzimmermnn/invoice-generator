@@ -1,0 +1,395 @@
+import { ensureBuyerIds, renderBuyerNamesMemory, renderBuyerPicker } from './buyers.js';
+import { downloadBlob, IS_DESKTOP } from './desktop.js';
+import { applyDueDays, LAYOUT_KEY, setInvoiceFont, setInvoiceLayout } from './details.js';
+import { FILENAME_KEY, migrateLegacyFilenameTokens, updateFilenamePreview } from './filename.js';
+import { FONT_KEY, FONT_OPTIONS } from './font-loader.js';
+import { $, esc, isFiniteNum, isPlainObject, todayLocalISO } from './helpers.js';
+import { persistHistory, persistHistoryEnabled, updateDuplicateLastVisibility } from './history.js';
+import { effectiveInvoiceLang, INVOICE_LANG_KEY, LANG_KEY, setInvoiceLang, setLang, t, THEME_KEY } from './i18n.js';
+import { updateItemsFreshHint } from './items.js';
+import { LAYOUTS } from './layouts.js';
+import { closeModal, openModal } from './modals.js';
+import { NUMBER_PATTERN_KEY, updateSuggestNumberChipPreview } from './numbering.js';
+import { openOnboarding } from './onboarding.js';
+import { PREVIEW_WIDTH_KEY, previewEnabled, setPreviewEnabled, setPreviewWidth } from './preview.js';
+import { isSellerConfigured, setSeller } from './seller.js';
+import { applyTheme, closeOverflowMenu } from './shell.js';
+import { BOILERPLATE_KEY, BUYERS_KEY, COUNTER_KEY, DUE_DAYS_KEY, FOOTNOTES_KEY, state, STORAGE_KEY } from './state.js';
+import { store } from './storage.js';
+import { I18N } from './strings.js';
+import { applyBoilerplate, loadBoilerplateForLang, persistTextPresets, renderTextPresetSelects, sanitizeTextPresets, TEXT_BLOCKS } from './texts.js';
+import { toast } from './toast.js';
+import { persistYoYData, persistYoYEnabled } from './yoy.js';
+
+async function exportData() {
+  const sellerJSON = store.get(STORAGE_KEY);
+  const boilerplateJSON = store.get(BOILERPLATE_KEY);
+  const buyersJSON = store.get(BUYERS_KEY);
+  const footnotesJSON = store.get(FOOTNOTES_KEY);
+  const lastInvoice = store.get(COUNTER_KEY);
+  const filenamePattern = store.get(FILENAME_KEY);
+  const fontKey = store.get(FONT_KEY);
+  const layoutKey = store.get(LAYOUT_KEY);
+  const numberPattern = store.get(NUMBER_PATTERN_KEY);
+  const previewWidth = Number(store.get(PREVIEW_WIDTH_KEY));
+  const payload = {
+    format: 'erechnung-backup',
+    version: 8,
+    exported_at: new Date().toISOString(),
+    seller: sellerJSON ? JSON.parse(sellerJSON) : null,
+    boilerplate: boilerplateJSON ? JSON.parse(boilerplateJSON) : {},
+    buyers: buyersJSON ? JSON.parse(buyersJSON) : [],
+    footnotes: footnotesJSON ? JSON.parse(footnotesJSON) : [],
+    last_invoice: lastInvoice || null,
+    filename_pattern: filenamePattern || null,
+    font: fontKey || null,
+    layout: layoutKey || null,
+    yoy_data: state.yoyData || {},
+    yoy_enabled: state.yoyEnabled,
+    history: Array.isArray(state.history) ? state.history : [],
+    history_enabled: state.historyEnabled,
+    number_pattern: numberPattern || null,
+    lang: store.get(LANG_KEY),
+    invoice_lang: store.get(INVOICE_LANG_KEY),
+    theme: store.get(THEME_KEY),
+    preview_enabled: previewEnabled,
+    text_presets: state.textPresets,
+    selected_presets: state.selectedPreset,
+    due_days: state.dueDays,
+    preview_width: previewWidth > 0 ? previewWidth : null,
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const ts = todayLocalISO();
+  if (!(await downloadBlob(blob, `erechnung-backup-${ts}.json`))) return;
+  toast(`${t('msg_backup_export')} 1 ${t('msg_backup_seller')}, ${payload.buyers.length} ${t('msg_backup_buyers')}, ${payload.footnotes.length} ${t('msg_backup_footnotes')}.`, 'ok');
+}
+
+function sanitizeBackupPayload(raw) {
+  const issues = [];
+  const clean = { format: raw.format };
+  if (isFiniteNum(raw.version)) clean.version = raw.version;
+  if (raw.exported_at !== undefined) clean.exported_at = raw.exported_at;
+  if (raw.seller !== undefined && raw.seller !== null) {
+    if (isPlainObject(raw.seller)) clean.seller = raw.seller;
+    else issues.push('seller');
+  }
+  if (raw.boilerplate !== undefined) {
+    if (isPlainObject(raw.boilerplate)) {
+      const out = {};
+      for (const [lang, body] of Object.entries(raw.boilerplate)) {
+        if (isPlainObject(body)) out[lang] = body;
+      }
+      clean.boilerplate = out;
+    } else issues.push('boilerplate');
+  }
+  if (raw.buyers !== undefined) {
+    if (Array.isArray(raw.buyers)) {
+      clean.buyers = raw.buyers.filter(b => isPlainObject(b) && typeof b.name === 'string');
+      if (clean.buyers.length !== raw.buyers.length) issues.push('buyers (partial)');
+    } else issues.push('buyers');
+  }
+  if (raw.footnotes !== undefined) {
+    if (Array.isArray(raw.footnotes)) {
+      clean.footnotes = raw.footnotes.filter(f =>
+        isPlainObject(f) && typeof f.name === 'string' && typeof f.text === 'string'
+      );
+      if (clean.footnotes.length !== raw.footnotes.length) issues.push('footnotes (partial)');
+    } else issues.push('footnotes');
+  }
+  if (raw.last_invoice !== undefined && raw.last_invoice !== null) {
+    if (typeof raw.last_invoice === 'string' || isFiniteNum(raw.last_invoice)) {
+      clean.last_invoice = String(raw.last_invoice);
+    } else issues.push('last_invoice');
+  }
+  if (raw.filename_pattern !== undefined && raw.filename_pattern !== null) {
+    if (typeof raw.filename_pattern === 'string') clean.filename_pattern = raw.filename_pattern;
+    else issues.push('filename_pattern');
+  }
+  if (raw.font !== undefined) clean.font = raw.font;
+  if (raw.layout !== undefined) clean.layout = raw.layout;
+  if (raw.yoy_data !== undefined) {
+    if (isPlainObject(raw.yoy_data)) {
+      const out = {};
+      let droppedAny = false;
+      for (const [cur, yearMap] of Object.entries(raw.yoy_data)) {
+        if (!isPlainObject(yearMap)) { droppedAny = true; continue; }
+        const years = {};
+        for (const [yr, vals] of Object.entries(yearMap)) {
+          if (Array.isArray(vals) && vals.length === 12 &&
+              vals.every(v => v == null || isFiniteNum(v))) {
+            years[yr] = vals.map(v => v == null ? 0 : v);
+          } else {
+            droppedAny = true;
+          }
+        }
+        if (Object.keys(years).length) out[cur] = years;
+      }
+      clean.yoy_data = out;
+      if (droppedAny) issues.push('yoy_data (partial)');
+    } else issues.push('yoy_data');
+  }
+  if (typeof raw.yoy_enabled === 'boolean') clean.yoy_enabled = raw.yoy_enabled;
+  if (raw.history !== undefined) {
+    if (Array.isArray(raw.history)) {
+      clean.history = raw.history.filter(h =>
+        isPlainObject(h) && isPlainObject(h.form) && isFiniteNum(h.ts)
+      );
+      if (clean.history.length !== raw.history.length) issues.push('history (partial)');
+    } else issues.push('history');
+  }
+  if (typeof raw.history_enabled === 'boolean') clean.history_enabled = raw.history_enabled;
+  if (typeof raw.preview_enabled === 'boolean') clean.preview_enabled = raw.preview_enabled;
+  if (isFiniteNum(raw.preview_width) && raw.preview_width > 0) clean.preview_width = raw.preview_width;
+  if (raw.text_presets !== undefined) {
+    const presets = sanitizeTextPresets(raw.text_presets);
+    if (presets) {
+      clean.text_presets = presets;
+      if (isPlainObject(raw.selected_presets)) clean.selected_presets = raw.selected_presets;
+    } else {
+      issues.push('text_presets');
+    }
+  }
+  if (raw.due_days !== undefined) {
+    if ([14, 30, 60, 90].includes(raw.due_days)) clean.due_days = raw.due_days;
+    else issues.push('due_days');
+  }
+  if (raw.number_pattern !== undefined && raw.number_pattern !== null) {
+    if (typeof raw.number_pattern === 'string') clean.number_pattern = raw.number_pattern;
+    else issues.push('number_pattern');
+  }
+  if (raw.lang !== undefined) clean.lang = raw.lang;
+  if (raw.invoice_lang !== undefined) clean.invoice_lang = raw.invoice_lang;
+  if (Object.prototype.hasOwnProperty.call(raw, 'theme')) clean.theme = raw.theme;
+  return { payload: clean, issues };
+}
+
+let _pendingBackup = null;
+
+async function stageBackupImport(file) {
+  const errBox = document.getElementById('backupImportError');
+  const pendingBox = document.getElementById('backupPending');
+  const dropLabel = document.getElementById('backupDropLabel');
+  try {
+    const text = await file.text();
+    const raw = JSON.parse(text);
+    if (!isPlainObject(raw) || raw.format !== 'erechnung-backup') {
+      throw new Error(t('msg_backup_invalid'));
+    }
+    const { payload, issues } = sanitizeBackupPayload(raw);
+    _pendingBackup = { payload, issues };
+    const summary = document.getElementById('backupPendingSummary');
+    if (summary) {
+      const sellerName = (payload.seller && payload.seller.name) || '—';
+      const buyerCount = Array.isArray(payload.buyers) ? payload.buyers.length : 0;
+      const historyCount = Array.isArray(payload.history) ? payload.history.length : 0;
+      summary.innerHTML = [
+        esc(t('backup_seller_line', { name: sellerName })),
+        esc(t('backup_buyers_line', { n: String(buyerCount) })),
+        esc(t('backup_history_line', { n: String(historyCount) })),
+      ].map(s => `<div>${s}</div>`).join('');
+    }
+    const warnBox = document.getElementById('backupPendingWarnings');
+    if (warnBox) {
+      warnBox.hidden = issues.length === 0;
+      warnBox.textContent = issues.join(' · ');
+    }
+    if (errBox) errBox.hidden = true;
+    if (pendingBox) pendingBox.hidden = false;
+    if (dropLabel) dropLabel.hidden = true;
+  } catch (e) {
+    _pendingBackup = null;
+    if (pendingBox) pendingBox.hidden = true;
+    if (dropLabel) dropLabel.hidden = false;
+    if (errBox) {
+      errBox.textContent = t('msg_backup_failed') + ' ' + e.message;
+      errBox.hidden = false;
+    }
+  }
+}
+
+function cancelBackupImport() {
+  _pendingBackup = null;
+  const pendingBox = document.getElementById('backupPending');
+  const dropLabel = document.getElementById('backupDropLabel');
+  const errBox = document.getElementById('backupImportError');
+  if (pendingBox) pendingBox.hidden = true;
+  if (dropLabel) dropLabel.hidden = false;
+  if (errBox) errBox.hidden = true;
+}
+
+async function confirmBackupImport() {
+  if (!_pendingBackup) return;
+  const { payload, issues } = _pendingBackup;
+  await applyBackupPayload(payload, issues);
+  cancelBackupImport();
+  updateBackupExportSummary();
+}
+
+async function applyBackupPayload(payload, issues) {
+  try {
+    const sellerCount = payload.seller ? 1 : 0;
+    const buyerCount = Array.isArray(payload.buyers) ? payload.buyers.length : 0;
+    const footnoteCount = Array.isArray(payload.footnotes) ? payload.footnotes.length : 0;
+
+    if (payload.seller) setSeller(payload.seller, { retuneItems: false });
+    if (payload.boilerplate && typeof payload.boilerplate === 'object') {
+      store.set(BOILERPLATE_KEY, JSON.stringify(payload.boilerplate));
+      await loadBoilerplateForLang(effectiveInvoiceLang());
+    } else if (payload.seller && (payload.seller.intro !== undefined || payload.seller.payment_note !== undefined)) {
+      const legacyBoilerplate = {
+        intro: payload.seller.intro,
+        payment_note: payload.seller.payment_note,
+        greeting: payload.seller.greeting,
+        signature: payload.seller.signature,
+        footnote: payload.seller.footnote,
+      };
+      store.set(BOILERPLATE_KEY, JSON.stringify({ [effectiveInvoiceLang()]: legacyBoilerplate }));
+      applyBoilerplate(legacyBoilerplate);
+    }
+    if (Array.isArray(payload.buyers)) {
+      state.buyers = payload.buyers;
+      ensureBuyerIds(state.buyers);
+      store.set(BUYERS_KEY, JSON.stringify(state.buyers));
+      renderBuyerPicker();
+    }
+    if (Array.isArray(payload.footnotes)) {
+      state.footnotes = payload.footnotes;
+      store.set(FOOTNOTES_KEY, JSON.stringify(state.footnotes));
+    }
+    if (payload.text_presets) {
+      state.textPresets = payload.text_presets;
+      if (isPlainObject(payload.selected_presets)) {
+        for (const key of TEXT_BLOCKS) {
+          if (typeof payload.selected_presets[key] === 'string') {
+            state.selectedPreset[key] = payload.selected_presets[key];
+          }
+        }
+      }
+      for (const key of TEXT_BLOCKS) {
+        if (!state.textPresets[key].some(p => p.id === state.selectedPreset[key])) {
+          state.selectedPreset[key] = state.textPresets[key][0]?.id || '';
+        }
+      }
+      await persistTextPresets();
+      renderTextPresetSelects();
+    }
+    if (typeof payload.due_days === 'number') {
+      state.dueDays = payload.due_days;
+      store.set(DUE_DAYS_KEY, String(state.dueDays));
+      applyDueDays();
+    }
+    if (payload.last_invoice) {
+      store.set(COUNTER_KEY, payload.last_invoice);
+    }
+    if (payload.filename_pattern) {
+      const migrated = migrateLegacyFilenameTokens(payload.filename_pattern);
+      store.set(FILENAME_KEY, migrated);
+      $('r_filename').value = migrated;
+      updateFilenamePreview();
+    }
+    if (payload.font && FONT_OPTIONS[payload.font]) setInvoiceFont(payload.font);
+    if (payload.layout && LAYOUTS[payload.layout]) setInvoiceLayout(payload.layout);
+    if (payload.yoy_data && typeof payload.yoy_data === 'object') {
+      state.yoyData = payload.yoy_data;
+      await persistYoYData();
+    }
+    if (typeof payload.yoy_enabled === 'boolean') {
+      state.yoyEnabled = payload.yoy_enabled;
+      await persistYoYEnabled();
+    }
+    if (Array.isArray(payload.history)) {
+      state.history = payload.history;
+      await persistHistory();
+      renderBuyerNamesMemory();
+  updateDuplicateLastVisibility();
+  updateItemsFreshHint();
+    }
+    if (typeof payload.history_enabled === 'boolean') {
+      state.historyEnabled = payload.history_enabled;
+      await persistHistoryEnabled();
+      const cb = document.getElementById('historyEnable');
+      if (cb) cb.checked = state.historyEnabled;
+    }
+    if (typeof payload.number_pattern === 'string' && payload.number_pattern) {
+      store.set(NUMBER_PATTERN_KEY, payload.number_pattern);
+      const inp = $('r_number_pattern');
+      if (inp) inp.value = payload.number_pattern;
+      await updateSuggestNumberChipPreview();
+    }
+    if (typeof payload.lang === 'string' && I18N[payload.lang]) {
+      setLang(payload.lang);
+    }
+    if (Object.prototype.hasOwnProperty.call(payload, 'invoice_lang')) {
+      const v = payload.invoice_lang;
+      setInvoiceLang((typeof v === 'string' && I18N[v]) ? v : '');
+    }
+    if (Object.prototype.hasOwnProperty.call(payload, 'theme')) {
+      if (payload.theme === null) {
+        store.del(THEME_KEY);
+        applyTheme(null);
+      } else if (typeof payload.theme === 'string') {
+        store.set(THEME_KEY, payload.theme);
+        applyTheme(payload.theme);
+      }
+    }
+    if (typeof payload.preview_enabled === 'boolean') {
+      await setPreviewEnabled(payload.preview_enabled);
+    }
+    if (payload.preview_width) {
+      store.set(PREVIEW_WIDTH_KEY, String(payload.preview_width));
+      if (IS_DESKTOP) setPreviewWidth(payload.preview_width);
+    }
+    toast(`${t('msg_backup_import_done')} ${sellerCount} ${t('msg_backup_seller')}, ${buyerCount} ${t('msg_backup_buyers')}, ${footnoteCount} ${t('msg_backup_footnotes')}.`, 'ok');
+    if (issues.length) {
+      console.warn('[erechnung] Backup import: malformed sections were skipped or partially loaded:', issues);
+    }
+  } catch (e) {
+    toast(t('msg_backup_failed') + ' ' + e.message, 'err');
+  }
+}
+
+let backupFromOnboarding = false;
+
+export function updateBackupExportSummary() {
+  const el = document.getElementById('backupExportSummary');
+  if (!el) return;
+  el.textContent = t('backup_export_body', {
+    buyers: String(state.buyers.length),
+    history: String(state.history.length),
+  });
+}
+export function openBackupModal({ fromOnboarding = false } = {}) {
+  backupFromOnboarding = fromOnboarding;
+  cancelBackupImport();
+  updateBackupExportSummary();
+  const modal = $('backupModal');
+  openModal(modal);
+}
+export function closeBackupModal() {
+  const modal = $('backupModal');
+  closeModal(modal);
+  if (backupFromOnboarding) {
+    backupFromOnboarding = false;
+    if (!isSellerConfigured()) openOnboarding();
+  }
+}
+
+export function setupBackup() {
+  document.getElementById('openBackup').addEventListener('click', () => {
+    closeOverflowMenu();
+    openBackupModal();
+  });
+  document.getElementById('backupClose').addEventListener('click', closeBackupModal);
+  $('backupModal').addEventListener('click', (e) => {
+    if (e.target === $('backupModal')) closeBackupModal();
+  });
+  $('btnExport').addEventListener('click', exportData);
+  $('importFile').addEventListener('change', (e) => {
+    if (e.target.files[0]) {
+      stageBackupImport(e.target.files[0]);
+      e.target.value = '';
+    }
+  });
+  document.getElementById('backupCancelImport').addEventListener('click', cancelBackupImport);
+  document.getElementById('backupConfirmImport').addEventListener('click', confirmBackupImport);
+}

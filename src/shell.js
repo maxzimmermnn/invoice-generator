@@ -1,0 +1,233 @@
+import { closeBackupModal } from './backup.js';
+import { closeValidatePopover, isValidatePopoverOpen } from './checklist.js';
+import { closeUpdateModal } from './desktop.js';
+import { closeEmbedModal } from './export.js';
+import { closeHelpModal, openHelpModal } from './help.js';
+import { $ } from './helpers.js';
+import { closeHistoryModal } from './history.js';
+import { THEME_KEY } from './i18n.js';
+import { duplicateLastInvoice, resetNewInvoiceConfirm } from './invoice.js';
+import { _removeConfirmBtn, resetRemoveConfirm } from './items.js';
+import { _tipOwner, hideTooltip, layer } from './layers.js';
+import { ElementMotion } from './motion.js';
+import { closeOnboarding } from './onboarding.js';
+import { closePastInvoiceModal } from './past-invoices.js';
+import { closeSellerMenu, isSellerMenuOpen } from './seller.js';
+import { closeStatsModal, setStatsBuyerDrillDown, statsBuyerDrillDown } from './stats-view.js';
+import { store } from './storage.js';
+import { closeYoYBackfillModal } from './yoy.js';
+
+const TAB_KEYS = ['buyer', 'items', 'details'];
+
+let _activeTabKey = null;
+let _tabIndicator = null;
+const _panelMotion = {};
+
+function tabIndicatorTarget() {
+  const btn = document.querySelector('#tabs .tab.active');
+  return btn ? { x: btn.offsetLeft, scaleX: btn.offsetWidth } : null;
+}
+function ensureTabIndicator() {
+  if (_tabIndicator) return _tabIndicator;
+  const tabs = document.getElementById('tabs');
+  const el = document.createElement('span');
+  el.className = 'tab-indicator';
+  el.setAttribute('aria-hidden', 'true');
+  tabs.appendChild(el);
+  tabs.classList.add('has-indicator');
+  _tabIndicator = new ElementMotion(el, 'fast');
+  new ResizeObserver(() => {
+    const to = tabIndicatorTarget();
+    if (to && !_tabIndicator.running) _tabIndicator.set(to);
+  }).observe(tabs);
+  document.querySelectorAll('#tabs .tab').forEach(btn => {
+    new ResizeObserver(() => {
+      const to = tabIndicatorTarget();
+      if (to && !_tabIndicator.running) _tabIndicator.set(to);
+    }).observe(btn);
+  });
+  return _tabIndicator;
+}
+
+export function setActiveTab(key, focusTab) {
+  const prev = _activeTabKey;
+  _activeTabKey = key;
+  document.querySelectorAll('#tabs .tab').forEach(btn => {
+    const active = btn.dataset.tab === key;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-selected', String(active));
+    btn.tabIndex = active ? 0 : -1;
+    if (active && focusTab) btn.focus();
+  });
+  TAB_KEYS.forEach(k => {
+    const panel = document.getElementById('tab-' + k);
+    if (panel) panel.hidden = k !== key;
+  });
+
+  const indicator = ensureTabIndicator();
+  const to = tabIndicatorTarget();
+  if (!to) return;
+  if (prev === null || prev === key) { if (!indicator.running) indicator.set(to); return; }
+  indicator.to(to);
+  const panel = document.getElementById('tab-' + key);
+  if (!panel) return;
+  const m = _panelMotion[key] ||= new ElementMotion(panel, 'fast');
+  const dir = TAB_KEYS.indexOf(key) > TAB_KEYS.indexOf(prev) ? 1 : -1;
+  m.set({ x: dir * 12, opacity: 0 });
+  m.to({ x: 0, opacity: 1 });
+}
+
+function isOverflowMenuOpen() {
+  return layer('overflowMenu').open;
+}
+export function closeOverflowMenu() {
+  layer('overflowMenu').hide();
+  document.getElementById('overflowToggle')?.setAttribute('aria-expanded', 'false');
+}
+
+export function applyTheme(pref, { animate = false } = {}) {
+  const isDark = pref === 'dark' || (pref === null && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  const root = document.documentElement;
+  const flip = () => {
+    if (isDark) root.setAttribute('data-theme', 'dark');
+    else root.removeAttribute('data-theme');
+  };
+  const changes = isDark !== (root.getAttribute('data-theme') === 'dark');
+  if (animate && changes && typeof document.startViewTransition === 'function') {
+    document.startViewTransition(flip);
+  } else {
+    flip();
+  }
+  const active = pref === 'dark' ? 'dark' : pref === 'light' ? 'light' : 'auto';
+  document.querySelectorAll('#themeSegment button').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.themePref === active);
+  });
+}
+
+export function setupShell() {
+  document.querySelectorAll('#tabs .tab').forEach(btn => {
+    btn.addEventListener('click', () => setActiveTab(btn.dataset.tab));
+  });
+  document.getElementById('tabs').addEventListener('keydown', (e) => {
+    const current = document.querySelector('#tabs .tab.active');
+    if (!current) return;
+    const i = TAB_KEYS.indexOf(current.dataset.tab);
+    let next = null;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = (i + 1) % TAB_KEYS.length;
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = (i - 1 + TAB_KEYS.length) % TAB_KEYS.length;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = TAB_KEYS.length - 1;
+    if (next === null) return;
+    e.preventDefault();
+    setActiveTab(TAB_KEYS[next], true);
+  });
+  (function setupScrollChrome() {
+    const col = document.querySelector('.form-col');
+    const panels = document.getElementById('tabPanels');
+    const bar = document.querySelector('.action-bar');
+    if (!col || !panels || !bar) return;
+    const narrow = window.matchMedia('(max-width: 720px)');
+    const update = () => {
+      let top, below;
+      if (narrow.matches) {
+        const doc = document.scrollingElement;
+        top = false;
+        below = doc.scrollHeight - doc.scrollTop - window.innerHeight > 1;
+      } else {
+        top = panels.scrollTop > 0;
+        below = panels.scrollHeight - panels.scrollTop - panels.clientHeight > 1;
+      }
+      col.classList.toggle('edge-top', top);
+      col.classList.toggle('edge-bottom', below);
+    };
+    const measure = () => {
+      panels.style.setProperty('--action-bar-h', bar.offsetHeight + 'px');
+      bar.style.setProperty('--scrollbar-w', (panels.offsetWidth - panels.clientWidth) + 'px');
+      update();
+    };
+    const ro = new ResizeObserver(measure);
+    ro.observe(bar);
+    ro.observe(panels);
+    panels.querySelectorAll('.tab-panel').forEach(p => ro.observe(p));
+    panels.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('scroll', update, { passive: true });
+    narrow.addEventListener('change', measure);
+  })();
+  document.getElementById('overflowToggle').addEventListener('click', () => {
+    const open = !layer('overflowMenu').open;
+    if (open) layer('overflowMenu').show(); else layer('overflowMenu').hide();
+    document.getElementById('overflowToggle').setAttribute('aria-expanded', String(open));
+    if (open) closeSellerMenu();
+  });
+  document.addEventListener('click', (e) => {
+    if (isOverflowMenuOpen() && !e.target.closest('#overflowMenu') && !e.target.closest('#overflowToggle')) {
+      closeOverflowMenu();
+    }
+    if (isSellerMenuOpen() && !e.target.closest('#sellerMenu') && !e.target.closest('#sellerChip')) {
+      closeSellerMenu();
+    }
+    if (isValidatePopoverOpen() && !e.target.closest('#validatePopover')
+        && !e.target.closest('#btnValidate') && !e.target.closest('#btnPDF') && !e.target.closest('#btnXML')) {
+      closeValidatePopover();
+    }
+  });
+  document.addEventListener('keydown', (e) => {
+    const tag = ((e.target && e.target.tagName) || '').toLowerCase();
+    const isTyping = tag === 'input' || tag === 'textarea' || tag === 'select';
+    const mod = e.metaKey || e.ctrlKey;
+
+    if (e.key === 'Escape') {
+      if (_tipOwner) { hideTooltip(); return; }
+      const isOpen = (id) => { const m = $(id); return m && m.classList.contains('open'); };
+      if (isOpen('embedModal')) { closeEmbedModal(); return; }
+      if (isValidatePopoverOpen()) { closeValidatePopover(); return; }
+      if (isOverflowMenuOpen()) { closeOverflowMenu(); return; }
+      if (isSellerMenuOpen()) { closeSellerMenu(); return; }
+      if (isOpen('onboardingModal')) { closeOnboarding(); return; }
+      if (isOpen('updateModal')) { closeUpdateModal(); return; }
+      if (isOpen('backupModal')) { closeBackupModal(); return; }
+      if (isOpen('yoyBackfillModal')) { closeYoYBackfillModal(); return; }
+      if (isOpen('pastInvoiceModal')) { closePastInvoiceModal(); return; }
+      if (isOpen('helpModal')) { closeHelpModal(); return; }
+      if (isOpen('statsModal')) {
+        if (statsBuyerDrillDown) { setStatsBuyerDrillDown(null); return; }
+        closeStatsModal();
+        return;
+      }
+      if (isOpen('historyModal')) { closeHistoryModal(); return; }
+      if (resetNewInvoiceConfirm()) { $('newInvoice').focus(); return; }
+      if (_removeConfirmBtn) resetRemoveConfirm();
+      return;
+    }
+    if (mod && e.key === 'Enter') {
+      e.preventDefault();
+      $('btnPDF').click();
+      return;
+    }
+    if (mod && (e.key === 'd' || e.key === 'D')) {
+      e.preventDefault();
+      duplicateLastInvoice();
+      return;
+    }
+    if (e.key === '?' && !isTyping) {
+      e.preventDefault();
+      openHelpModal();
+      return;
+    }
+    if (!isTyping && !mod && (e.key === '1' || e.key === '2' || e.key === '3')) {
+      const map = { 1: 'buyer', 2: 'items', 3: 'details' };
+      setActiveTab(map[e.key]);
+    }
+  });
+  document.querySelectorAll('#themeSegment button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const pref = btn.dataset.themePref === 'auto' ? null : btn.dataset.themePref;
+      if (pref === null) store.del(THEME_KEY);
+      else store.set(THEME_KEY, pref);
+      applyTheme(pref, { animate: true });
+    });
+  });
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+    if (!store.get(THEME_KEY)) applyTheme(null, { animate: true });
+  });
+}

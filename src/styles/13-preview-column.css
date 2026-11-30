@@ -1,0 +1,88 @@
+.preview-col {
+  flex: 0 1 500px;
+  min-width: 360px;
+  background: var(--panel);
+  padding: 26px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+}
+
+.preview-head {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  letter-spacing: var(--track-caps-sm);
+  text-transform: uppercase;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.preview-status { color: var(--text-faint); text-transform: none; letter-spacing: 0; }
+.preview-status-error { color: var(--warn-text); font-weight: 600; }
+
+.preview-card {
+  background: var(--card);
+  border-radius: 10px;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+  position: relative;
+}
+
+.preview-frame {
+  width: 100%;
+  height: 100%;
+  border: none;
+  flex: 1;
+}
+
+.preview-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.75rem;
+  color: var(--text-faint);
+  padding: 20px;
+  text-align: center;
+}
+
+.app-card.preview-off .preview-col { display: none; }
+
+html.desktop .preview-col { max-width: 50%; }
+html.desktop .preview-resizer {
+  display: block;
+  flex: 0 0 9px;
+  margin: 0 -6px 0 -3px;
+  position: relative;
+  z-index: 5;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+.preview-resizer { display: none; }
+.preview-resizer::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 2px;
+  width: 1px;
+}
+.preview-resizer:hover::after,
+.preview-resizer:focus-visible::after,
+html.preview-resizing .preview-resizer::after {
+  left: 1px;
+  width: 3px;
+  background: var(--accent-fg);
+}
+html.preview-resizing .form-col { min-width: 0; }
+html.preview-resizing.desktop .preview-col { min-width: 0; max-width: none; }
+html.preview-resizing { cursor: col-resize; -webkit-user-select: none; user-select: none; }
+html.preview-resizing .preview-frame { pointer-events: none; }
+html.desktop .app-card.preview-off .preview-resizer { display: none; }

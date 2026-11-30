@@ -27,7 +27,7 @@ Comments rot because nothing checks them. An excuse comment is worse than none, 
 
 ### What the ratchet still allows
 
-The top-level section banners stay for now: `// -------- Name --------` in `main.js`/`layouts.js` and `/* === N. Name === */` in `styles.css`. They are the only way to navigate a 7,700-line `main.js`, and CLAUDE.md points at them. They are an excuse for the file's size rather than a decision. The fix, splitting `main.js` along those sections into modules, is tracked in [#1](https://github.com/maxzimmermnn/invoice-generator/issues/1). Once that lands the banners go and the baseline drops to zero.
+At first the top-level section banners stayed (`// -------- Name --------` in `main.js`/`layouts.js`, `/* === N. Name === */` in `styles.css`), because they were the only way to navigate a 7,700-line `main.js`. They were an excuse for the file's size, not a decision. [#1](https://github.com/maxzimmermnn/invoice-generator/issues/1) split `main.js` into topic modules ([ADR 16](0016-modules-and-startup.md)), `layouts.js` into one file per renderer, and `styles.css` into `@import`ed section files. The banners went with them, and **the baseline is now empty**. When a file needs signposts to be navigable, split it instead.
 
 ## Consequences
 

@@ -1,0 +1,45 @@
+.app-shell {
+  box-sizing: border-box;
+  height: 100vh;
+  padding: 32px;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  overflow-y: hidden;
+  overflow-x: auto;
+}
+
+.app-card {
+  display: flex;
+  gap: 0;
+  width: 100%;
+  max-width: 2000px;
+  min-height: 0;
+  background: var(--card);
+  border-radius: 14px;
+  overflow: visible;
+  box-shadow: var(--shadow-card);
+  position: relative;
+}
+
+.form-col {
+  flex: 1;
+  min-width: 600px;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+  border-right: 1px solid var(--border);
+}
+.form-col > * { grid-column: 1; }
+
+.form-col { border-radius: 14px 0 0 14px; }
+.preview-col { border-radius: 0 14px 14px 0; }
+.app-card.preview-off .form-col { border-right: none; border-radius: 14px; }
+
+html.desktop { scrollbar-gutter: auto; background: var(--card); }
+html.desktop body { background: var(--card); }
+html.desktop .app-shell { padding: 0; }
+html.desktop .app-card { max-width: none; border-radius: 0; box-shadow: none; }
+html.desktop .app-card .form-col,
+html.desktop .app-card .preview-col { border-radius: 0; }
