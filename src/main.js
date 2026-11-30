@@ -7403,7 +7403,38 @@ function _applyInertLayers() {
   const shell = document.querySelector('.app-shell');
   if (shell) shell.toggleAttribute('inert', !!top);
   document.querySelectorAll('.modal').forEach(m => {
-    m.toggleAttribute('inert', !!top && m !== top);
+    // A modal on its way out stays on screen for its exit but must not take
+    // input any more.
+    m.toggleAttribute('inert', (!!top && m !== top) || m.classList.contains('closing'));
+  });
+}
+
+// Enter/exit (apple-design §7, §12): the backdrop (scrim and dialog
+// together) fades while the dialog box rises out of a slight scale, and
+// leaves along the same path. Both are springs, so Esc while a modal is
+// still opening reverses it from wherever it is. The page behind is pushed
+// back a little; under a stacked modal its parent dialog steps back too.
+const _modalMotion = new WeakMap();
+const MODAL_FROM = { scale: 0.96, y: 8 };
+let _shellMotion = null;
+function modalMotionOf(modal) {
+  let mm = _modalMotion.get(modal);
+  if (!mm) {
+    mm = { scrim: new ElementMotion(modal), box: new ElementMotion(_dialogBoxOf(modal)) };
+    _modalMotion.set(modal, mm);
+  }
+  return mm;
+}
+function pushBackLayers() {
+  const reduced = reducedMotion();
+  const depth = _modalStack.length;
+  const shell = document.querySelector('.app-shell');
+  if (shell) {
+    _shellMotion ||= new ElementMotion(shell);
+    _shellMotion.to({ scale: depth && !reduced ? 0.985 : 1 });
+  }
+  _modalStack.forEach((entry, i) => {
+    modalMotionOf(entry.modal).box.to({ scale: i < depth - 1 && !reduced ? 0.97 : 1 });
   });
 }
 
@@ -7423,9 +7454,20 @@ function openModal(modal) {
 
   _modalStack.push({ modal, box, opener: document.activeElement });
 
+  const resuming = modal.classList.contains('closing');
+  modal.classList.remove('closing');
   modal.classList.add('open');
   modal.removeAttribute('hidden');
   _applyInertLayers();
+
+  const mm = modalMotionOf(modal);
+  if (!resuming) {
+    mm.scrim.set({ opacity: 0 });
+    mm.box.set(MODAL_FROM);
+  }
+  mm.scrim.to({ opacity: 1 });
+  mm.box.to({ y: 0 });
+  pushBackLayers();
 
   // Focus the dialog box itself rather than guessing at a first control.
   // A screen reader then announces the dialog's name and contents, and focus
@@ -7441,9 +7483,21 @@ function closeModal(modal) {
   const entry = i >= 0 ? _modalStack[i] : null;
   if (i >= 0) _modalStack.splice(i, 1);
 
+  // `open` goes at once (it is what the Esc cascade checks); `hidden` waits
+  // for the exit to finish, and only if nothing reopened it meanwhile.
   modal.classList.remove('open');
-  modal.setAttribute('hidden', '');
+  modal.classList.add('closing');
   _applyInertLayers();
+  const mm = modalMotionOf(modal);
+  pushBackLayers();
+  Promise.all([mm.scrim.to({ opacity: 0 }), mm.box.to(MODAL_FROM)]).then(() => {
+    if (!modal.classList.contains('closing')) return;
+    modal.classList.remove('closing');
+    modal.setAttribute('hidden', '');
+    _applyInertLayers();
+    mm.scrim.set({ opacity: 1 });
+    mm.box.set({ scale: 1, y: 0 });
+  });
 
   // Hand focus back to whatever opened the modal, so closing does not dump
   // the user at the top of the document.

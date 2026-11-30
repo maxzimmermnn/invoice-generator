@@ -98,7 +98,7 @@ export class ElementMotion {
     this.kind = kind;
     this.s = {};
     for (const [key, v] of Object.entries(IDENTITY)) {
-      this.s[key] = new Spring(v, { precision: key === 'x' || key === 'y' ? 0.05 : 0.0005,
+      this.s[key] = new Spring(v, { precision: key === 'x' || key === 'y' ? 0.05 : 0.002,
         onUpdate: () => _dirty.add(this) });
     }
   }

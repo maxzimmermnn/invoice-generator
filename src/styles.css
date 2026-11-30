@@ -1403,7 +1403,8 @@ html.desktop .app-card.preview-off .preview-resizer { display: none; }
   z-index: 50;
   padding: 24px;
 }
-.modal.open { display: flex; }
+.modal.open, .modal.closing { display: flex; }
+.modal.closing { pointer-events: none; }
 
 .modal-content {
   background: var(--card);
