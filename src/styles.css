@@ -515,7 +515,6 @@ html.desktop .app-card .preview-col { border-radius: 0; }
 .tab-panel { padding: 24px 30px calc(24px + var(--action-bar-h, 74px)); }
 .tab-panels:focus, .tab-panel:focus { outline: none; }
 .panel-inner { display: flex; flex-direction: column; gap: 16px; }
-.narrow-panel { width: 100%; }
 
 
 /* === 7. Shared field styles ============================================== */

@@ -8,7 +8,7 @@
 ### Keys and migrations
 
 - Keys follow `erechnung:<name>:v1`, and the version suffix is the migration boundary. `migrateLocalStorageKey(old, new, transform?)` handles renames and schema bumps. It is idempotent (a no-op once the new key exists) and **synchronous**, because some of the keys it migrates (lang, invoice_lang, theme) are read synchronously at init.
-- Theme and language are read with `localStorage.getItem()` directly at init, not through the async `store`. They must be known before first paint to avoid showing the wrong theme or language. A missing theme key means "auto", which keeps older backups valid.
+- `store` is a **synchronous** wrapper around `localStorage` that swallows access errors (private mode, blocked storage). Being synchronous, it can answer before first paint, so theme and language go through it like every other key. Only `migrateLocalStorageKey()` and the pre-paint theme script in `index.html` touch `localStorage` directly. A missing theme key means "auto", which keeps older backups valid.
 - `store.set` failures are logged rather than thrown. The usual cause is `QuotaExceededError` as history, YoY data and buyers approach the ~5 MB limit.
 
 ### Seller data

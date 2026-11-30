@@ -43,8 +43,8 @@ const state = {
 
 // -------- Helpers --------
 const $ = (id) => document.getElementById(id);
-const nz = (v, d = '') => (v === undefined || v === null) ? d : String(v);
-const esc = (s) => nz(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+const nullishToString = (value, fallback = '') => (value === undefined || value === null) ? fallback : String(value);
+const esc = (s) => nullishToString(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
 const dateCompact = (iso) => iso ? iso.replace(/-/g, '') : '';
 function parseInvoiceDate(iso) {
   if (!iso) return new Date(NaN);
@@ -91,6 +91,22 @@ function isValidIBAN(s) {
   return remainder === 1;
 }
 
+// -------- Storage helpers --------
+const store = {
+  get(key) {
+    try { return localStorage.getItem(key); } catch (_) { return null; }
+  },
+  set(key, value) {
+    try { localStorage.setItem(key, value); return true; } catch (e) {
+      console.warn(`[erechnung] localStorage.setItem(${key}) failed:`, e?.message || e);
+      return false;
+    }
+  },
+  del(key) {
+    try { localStorage.removeItem(key); } catch (_) {}
+  },
+};
+
 // -------- Inline validation --------
 
 function validateIBANInline(value) {
@@ -136,6 +152,23 @@ function setFieldError(input, msgKey) {
   }
 }
 
+function checkDates() {
+  const date = $('r_date').value;
+  const due = $('r_due').value;
+  const dStart = $('r_delivery').value;
+  const dEnd = $('r_delivery_end').value;
+  let dateErr = null;
+  if (date) {
+    const d = parseInvoiceDate(date);
+    const horizon = new Date();
+    horizon.setFullYear(horizon.getFullYear() + 1);
+    if (d.getTime() > horizon.getTime()) dateErr = 'err_date_future';
+  }
+  setFieldError($('r_date'), dateErr);
+  setFieldError($('r_due'), (date && due && due < date) ? 'err_due_before_date' : null);
+  setFieldError($('r_delivery_end'), (dStart && dEnd && dEnd < dStart) ? 'err_delivery_end_order' : null);
+}
+
 function setupInlineValidation() {
   const wire = (inputId, validator) => {
     const el = document.getElementById(inputId);
@@ -162,22 +195,6 @@ function setupInlineValidation() {
   $('s_country')?.addEventListener('blur', (e) => collapseAlpha3(e.target));
   $('b_country')?.addEventListener('blur', (e) => collapseAlpha3(e.target));
 
-  function checkDates() {
-    const date = $('r_date').value;
-    const due = $('r_due').value;
-    const dStart = $('r_delivery').value;
-    const dEnd = $('r_delivery_end').value;
-    let dateErr = null;
-    if (date) {
-      const d = parseInvoiceDate(date);
-      const horizon = new Date();
-      horizon.setFullYear(horizon.getFullYear() + 1);
-      if (d.getTime() > horizon.getTime()) dateErr = 'err_date_future';
-    }
-    setFieldError($('r_date'), dateErr);
-    setFieldError($('r_due'), (date && due && due < date) ? 'err_due_before_date' : null);
-    setFieldError($('r_delivery_end'), (dStart && dEnd && dEnd < dStart) ? 'err_delivery_end_order' : null);
-  }
   ['r_date', 'r_due', 'r_delivery', 'r_delivery_end'].forEach(id => {
     const el = document.getElementById(id);
     if (!el) return;
@@ -201,20 +218,7 @@ function refreshInlineValidation() {
     if (id === 's_vat')  setFieldError(el, validateVatInline(el.value, $('s_country').value));
     if (id === 'b_vat')  setFieldError(el, validateVatInline(el.value, $('b_country').value));
   });
-  const date = $('r_date').value;
-  const due = $('r_due').value;
-  const dStart = $('r_delivery').value;
-  const dEnd = $('r_delivery_end').value;
-  let dateErr = null;
-  if (date) {
-    const d = parseInvoiceDate(date);
-    const horizon = new Date();
-    horizon.setFullYear(horizon.getFullYear() + 1);
-    if (d.getTime() > horizon.getTime()) dateErr = 'err_date_future';
-  }
-  setFieldError($('r_date'), dateErr);
-  setFieldError($('r_due'), (date && due && due < date) ? 'err_due_before_date' : null);
-  setFieldError($('r_delivery_end'), (dStart && dEnd && dEnd < dStart) ? 'err_delivery_end_order' : null);
+  checkDates();
 }
 
 // -------- i18n: language dictionary --------
@@ -1838,14 +1842,14 @@ let CURRENT_LANG = 'en';
 let INVOICE_LANG = null;
 
 function detectLang() {
-  const saved = localStorage.getItem(LANG_KEY);
+  const saved = store.get(LANG_KEY);
   if (saved && I18N[saved]) return saved;
   const nav = (navigator.language || 'de').slice(0, 2);
   return I18N[nav] ? nav : 'en';
 }
 
 function detectInvoiceLang() {
-  const saved = localStorage.getItem(INVOICE_LANG_KEY);
+  const saved = store.get(INVOICE_LANG_KEY);
   if (saved && I18N[saved]) return saved;
   return null;
 }
@@ -1904,7 +1908,7 @@ function applyTranslations(root) {
 function setLang(lang) {
   if (!I18N[lang]) lang = 'en';
   CURRENT_LANG = lang;
-  localStorage.setItem(LANG_KEY, lang);
+  store.set(LANG_KEY, lang);
   applyTranslations();
   if (typeof updateLangSegment === 'function') updateLangSegment();
   if (typeof refreshInlineValidation === 'function') refreshInlineValidation();
@@ -1916,10 +1920,10 @@ function setLang(lang) {
 function setInvoiceLang(lang) {
   if (lang && I18N[lang]) {
     INVOICE_LANG = lang;
-    localStorage.setItem(INVOICE_LANG_KEY, lang);
+    store.set(INVOICE_LANG_KEY, lang);
   } else {
     INVOICE_LANG = null;
-    localStorage.removeItem(INVOICE_LANG_KEY);
+    store.del(INVOICE_LANG_KEY);
   }
   if (typeof loadBoilerplateForLang === 'function') {
     loadBoilerplateForLang(effectiveInvoiceLang());
@@ -1929,39 +1933,10 @@ function setInvoiceLang(lang) {
 CURRENT_LANG = detectLang();
 INVOICE_LANG = detectInvoiceLang();
 
-// -------- Storage helpers --------
-const store = {
-  async get(key) {
-    try {
-      const v = localStorage.getItem(key);
-      if (v !== null) return v;
-    } catch (_) {}
-    if (typeof window !== 'undefined' && window.storage && window.storage.get) {
-      try { const r = await window.storage.get(key); return r ? r.value : null; } catch (_) {}
-    }
-    return null;
-  },
-  async set(key, value) {
-    try { localStorage.setItem(key, value); return true; } catch (e) {
-      console.warn(`[erechnung] localStorage.setItem(${key}) failed:`, e?.message || e);
-    }
-    if (typeof window !== 'undefined' && window.storage && window.storage.set) {
-      try { await window.storage.set(key, value); return true; } catch (_) {}
-    }
-    return false;
-  },
-  async del(key) {
-    try { localStorage.removeItem(key); } catch (_) {}
-    if (typeof window !== 'undefined' && window.storage && window.storage.delete) {
-      try { await window.storage.delete(key); } catch (_) {}
-    }
-  },
-};
-
 // -------- Seller profile (persisted) --------
 async function loadSeller() {
   try {
-    const v = await store.get(STORAGE_KEY);
+    const v = store.get(STORAGE_KEY);
     if (v) applySellerStammdaten(JSON.parse(v));
   } catch (e) { console.warn('[erechnung] Failed to load seller profile:', e?.message || e); }
   await loadBoilerplateForLang(effectiveInvoiceLang());
@@ -1970,16 +1945,16 @@ async function loadSeller() {
 async function saveSeller() {
   const stammdaten = collectSellerStammdaten();
   const boilerplate = collectBoilerplate();
-  const ok1 = await store.set(STORAGE_KEY, JSON.stringify(stammdaten));
+  const ok1 = store.set(STORAGE_KEY, JSON.stringify(stammdaten));
   let bMap = {};
   try {
-    const raw = await store.get(BOILERPLATE_KEY);
+    const raw = store.get(BOILERPLATE_KEY);
     if (raw) bMap = JSON.parse(raw) || {};
   } catch (e) {
     console.warn('[erechnung] Failed to read existing boilerplate map; current language will overwrite:', e?.message || e);
   }
   bMap[effectiveInvoiceLang()] = boilerplate;
-  const ok2 = await store.set(BOILERPLATE_KEY, JSON.stringify(bMap));
+  const ok2 = store.set(BOILERPLATE_KEY, JSON.stringify(bMap));
   if (ok1 && ok2) {
     toast(t('msg_seller_saved'), 'ok');
     updateSellerChip();
@@ -2017,28 +1992,28 @@ function collectSeller() {
   return { ...collectSellerStammdaten(), ...collectBoilerplate() };
 }
 function applySellerStammdaten(s) {
-  $('s_name').value = nz(s.name);
-  $('s_name2').value = nz(s.name2);
-  $('s_line1').value = nz(s.line1);
-  $('s_zip').value = nz(s.zip);
-  $('s_city').value = nz(s.city);
-  $('s_country').value = nz(s.country, 'DE');
-  $('s_vat').value = nz(s.vat);
-  $('s_siret').value = nz(s.siret);
-  $('s_email').value = nz(s.email);
-  $('s_phone').value = nz(s.phone);
-  $('s_iban').value = nz(s.iban);
-  $('s_bic').value = nz(s.bic);
-  $('s_bank').value = nz(s.bank);
+  $('s_name').value = nullishToString(s.name);
+  $('s_name2').value = nullishToString(s.name2);
+  $('s_line1').value = nullishToString(s.line1);
+  $('s_zip').value = nullishToString(s.zip);
+  $('s_city').value = nullishToString(s.city);
+  $('s_country').value = nullishToString(s.country, 'DE');
+  $('s_vat').value = nullishToString(s.vat);
+  $('s_siret').value = nullishToString(s.siret);
+  $('s_email').value = nullishToString(s.email);
+  $('s_phone').value = nullishToString(s.phone);
+  $('s_iban').value = nullishToString(s.iban);
+  $('s_bic').value = nullishToString(s.bic);
+  $('s_bank').value = nullishToString(s.bank);
   if (typeof refreshInlineValidation === 'function') refreshInlineValidation();
   if (typeof schedulePreviewRender === 'function') schedulePreviewRender();
 }
 function applyBoilerplate(b) {
-  $('r_intro').value = nz(b.intro);
-  $('r_payment_note').value = nz(b.payment_note);
-  $('r_greeting').value = nz(b.greeting);
-  $('r_signature').value = nz(b.signature);
-  $('r_footnote').value = nz(b.footnote);
+  $('r_intro').value = nullishToString(b.intro);
+  $('r_payment_note').value = nullishToString(b.payment_note);
+  $('r_greeting').value = nullishToString(b.greeting);
+  $('r_signature').value = nullishToString(b.signature);
+  $('r_footnote').value = nullishToString(b.footnote);
   if (typeof updateTextBlockDirtyUI === 'function') {
     TEXT_BLOCKS.forEach(updateTextBlockDirtyUI);
   }
@@ -2054,7 +2029,7 @@ function applySeller(s) {
 async function loadBoilerplateForLang(lang) {
   let bMap = {};
   try {
-    const raw = await store.get(BOILERPLATE_KEY);
+    const raw = store.get(BOILERPLATE_KEY);
     if (raw) bMap = JSON.parse(raw) || {};
   } catch (e) {
     console.warn('[erechnung] Failed to load boilerplate:', e?.message || e);
@@ -2083,17 +2058,17 @@ function collectBuyer() {
   };
 }
 function applyBuyer(b) {
-  $('b_name').value = nz(b.name);
-  $('b_name2').value = nz(b.name2);
-  $('b_line1').value = nz(b.line1);
-  $('b_zip').value = nz(b.zip);
-  $('b_city').value = nz(b.city);
-  $('b_country').value = nz(b.country, 'FR');
-  $('b_vat').value = nz(b.vat);
-  $('b_email').value = nz(b.email);
-  $('b_phone').value = nz(b.phone);
-  $('b_siret').value = nz(b.siret);
-  $('b_reference').value = nz(b.reference);
+  $('b_name').value = nullishToString(b.name);
+  $('b_name2').value = nullishToString(b.name2);
+  $('b_line1').value = nullishToString(b.line1);
+  $('b_zip').value = nullishToString(b.zip);
+  $('b_city').value = nullishToString(b.city);
+  $('b_country').value = nullishToString(b.country, 'FR');
+  $('b_vat').value = nullishToString(b.vat);
+  $('b_email').value = nullishToString(b.email);
+  $('b_phone').value = nullishToString(b.phone);
+  $('b_siret').value = nullishToString(b.siret);
+  $('b_reference').value = nullishToString(b.reference);
   if (typeof refreshInlineValidation === 'function') refreshInlineValidation();
   if (typeof schedulePreviewRender === 'function') schedulePreviewRender();
 }
@@ -2112,7 +2087,7 @@ function clearBuyer() {
 }
 async function loadBuyers() {
   try {
-    const v = await store.get(BUYERS_KEY);
+    const v = store.get(BUYERS_KEY);
     if (v) state.buyers = JSON.parse(v) || [];
   } catch (e) {
     console.warn('[erechnung] Failed to load buyers:', e?.message || e);
@@ -2121,7 +2096,7 @@ async function loadBuyers() {
   renderBuyerPicker();
 }
 async function persistBuyers() {
-  const ok = await store.set(BUYERS_KEY, JSON.stringify(state.buyers));
+  const ok = store.set(BUYERS_KEY, JSON.stringify(state.buyers));
   if (!ok) toast(t('msg_save_failed'), 'err');
 }
 function buyersByName() {
@@ -2268,7 +2243,7 @@ const NUMBER_PATTERN_KEY = 'erechnung:number_pattern:v1';
 const DEFAULT_NUMBER_PATTERN = '{yyyy}-{counter:5}';
 
 async function getCounterValue() {
-  const stored = await store.get(COUNTER_KEY);
+  const stored = store.get(COUNTER_KEY);
   if (!stored) return 0;
   const legacy = String(stored).match(/(\d+)\s*$/);
   if (legacy) return parseInt(legacy[1], 10);
@@ -2276,11 +2251,11 @@ async function getCounterValue() {
 }
 
 async function setCounterValue(n) {
-  await store.set(COUNTER_KEY, String(n));
+  store.set(COUNTER_KEY, String(n));
 }
 
 async function getNumberPattern() {
-  const v = await store.get(NUMBER_PATTERN_KEY);
+  const v = store.get(NUMBER_PATTERN_KEY);
   return v || DEFAULT_NUMBER_PATTERN;
 }
 
@@ -2367,7 +2342,7 @@ async function recordInvoiceNumber(num) {
 }
 
 async function saveNumberPattern(pattern) {
-  await store.set(NUMBER_PATTERN_KEY, pattern);
+  store.set(NUMBER_PATTERN_KEY, pattern);
 }
 
 // -------- Filename pattern --------
@@ -2407,7 +2382,7 @@ function updateFilenamePreview() {
 
 async function loadFilenamePattern() {
   try {
-    const v = await store.get(FILENAME_KEY);
+    const v = store.get(FILENAME_KEY);
     if (v) $('r_filename').value = migrateLegacyFilenameTokens(v);
   } catch (e) {
     console.warn('[erechnung] Failed to load filename pattern:', e?.message || e);
@@ -2488,7 +2463,7 @@ function sanitizeTextPresets(raw) {
 async function loadTextPresets() {
   let loaded = null;
   try {
-    const v = await store.get(TEXTPRESETS_KEY);
+    const v = store.get(TEXTPRESETS_KEY);
     if (v) {
       const parsed = JSON.parse(v);
       const presets = sanitizeTextPresets(parsed.presets);
@@ -2506,7 +2481,7 @@ async function loadTextPresets() {
   if (!loaded) {
     loaded = defaultTextPresets();
     try {
-      const legacy = await store.get(FOOTNOTES_KEY);
+      const legacy = store.get(FOOTNOTES_KEY);
       const list = legacy ? JSON.parse(legacy) : [];
       if (Array.isArray(list)) {
         for (const f of list) {
@@ -2532,7 +2507,7 @@ async function loadTextPresets() {
 }
 
 async function persistTextPresets() {
-  const ok = await store.set(TEXTPRESETS_KEY, JSON.stringify({
+  const ok = store.set(TEXTPRESETS_KEY, JSON.stringify({
     presets: state.textPresets,
     selected: state.selectedPreset,
   }));
@@ -2647,7 +2622,7 @@ function applyPresetTextsIfEmpty() {
 
 async function loadFootnotes() {
   try {
-    const v = await store.get(FOOTNOTES_KEY);
+    const v = store.get(FOOTNOTES_KEY);
     if (v) state.footnotes = JSON.parse(v) || [];
   } catch (e) {
     console.warn('[erechnung] Failed to load footnotes:', e?.message || e);
@@ -2662,11 +2637,11 @@ function scheduleBoilerplateSave() {
     _boilerplateSaveTimer = null;
     let bMap = {};
     try {
-      const raw = await store.get(BOILERPLATE_KEY);
+      const raw = store.get(BOILERPLATE_KEY);
       if (raw) bMap = JSON.parse(raw) || {};
     } catch (_) {}
     bMap[effectiveInvoiceLang()] = collectBoilerplate();
-    await store.set(BOILERPLATE_KEY, JSON.stringify(bMap));
+    store.set(BOILERPLATE_KEY, JSON.stringify(bMap));
   }, 800);
 }
 
@@ -2674,14 +2649,14 @@ function scheduleBoilerplateSave() {
 
 async function loadHistory() {
   try {
-    const v = await store.get(HISTORY_KEY);
+    const v = store.get(HISTORY_KEY);
     if (v) state.history = JSON.parse(v) || [];
   } catch (e) {
     console.warn('[erechnung] Failed to load history:', e?.message || e);
     state.history = [];
   }
   try {
-    const v = await store.get(HISTORY_ENABLED_KEY);
+    const v = store.get(HISTORY_ENABLED_KEY);
     state.historyEnabled = v === null || v === undefined ? true : v !== 'false';
   } catch (e) {
     console.warn('[erechnung] Failed to load history-enabled flag:', e?.message || e);
@@ -2693,13 +2668,13 @@ async function loadHistory() {
 }
 
 async function persistHistory() {
-  const ok = await store.set(HISTORY_KEY, JSON.stringify(state.history));
+  const ok = store.set(HISTORY_KEY, JSON.stringify(state.history));
   if (!ok) toast(t('msg_save_failed'), 'err');
   return ok;
 }
 
 async function persistHistoryEnabled() {
-  const ok = await store.set(HISTORY_ENABLED_KEY, String(state.historyEnabled));
+  const ok = store.set(HISTORY_ENABLED_KEY, String(state.historyEnabled));
   if (!ok) toast(t('msg_save_failed'), 'err');
   return ok;
 }
@@ -2708,14 +2683,14 @@ async function persistHistoryEnabled() {
 
 async function loadYoY() {
   try {
-    const v = await store.get(YOY_ENABLED_KEY);
+    const v = store.get(YOY_ENABLED_KEY);
     state.yoyEnabled = v === 'true';
   } catch (e) {
     console.warn('[erechnung] Failed to load YoY-enabled flag:', e?.message || e);
     state.yoyEnabled = false;
   }
   try {
-    const v = await store.get(YOY_DATA_KEY);
+    const v = store.get(YOY_DATA_KEY);
     state.yoyData = v ? (JSON.parse(v) || {}) : {};
   } catch (e) {
     console.warn('[erechnung] Failed to load YoY data:', e?.message || e);
@@ -2724,13 +2699,13 @@ async function loadYoY() {
 }
 
 async function persistYoYEnabled() {
-  const ok = await store.set(YOY_ENABLED_KEY, String(state.yoyEnabled));
+  const ok = store.set(YOY_ENABLED_KEY, String(state.yoyEnabled));
   if (!ok) toast(t('msg_save_failed'), 'err');
   return ok;
 }
 
 async function persistYoYData() {
-  const ok = await store.set(YOY_DATA_KEY, JSON.stringify(state.yoyData));
+  const ok = store.set(YOY_DATA_KEY, JSON.stringify(state.yoyData));
   if (!ok) toast(t('msg_save_failed'), 'err');
   return ok;
 }
@@ -2969,31 +2944,31 @@ async function applyHistorySnapshot(snap) {
   }));
   renderItems();
 
-  $('r_project').value = nz(f.project);
-  $('r_category').value = nz(f.category);
+  $('r_project').value = nullishToString(f.project);
+  $('r_category').value = nullishToString(f.category);
   if (f.taxmode) $('r_taxmode').value = f.taxmode;
   if (f.currency) $('r_currency').value = f.currency;
 
-  $('r_intro').value = nz(f.intro);
-  $('r_payment_note').value = nz(f.paymentNote);
-  $('r_greeting').value = nz(f.greeting);
-  $('r_signature').value = nz(f.signature);
-  $('r_footnote').value = nz(f.footnote);
+  $('r_intro').value = nullishToString(f.intro);
+  $('r_payment_note').value = nullishToString(f.paymentNote);
+  $('r_greeting').value = nullishToString(f.greeting);
+  $('r_signature').value = nullishToString(f.signature);
+  $('r_footnote').value = nullishToString(f.footnote);
 
   if (f.invoiceLang !== undefined) {
     const lang = (f.invoiceLang && I18N[f.invoiceLang]) ? f.invoiceLang : '';
     $('invoiceLangSelect').value = lang;
     INVOICE_LANG = lang || null;
-    if (lang) localStorage.setItem(INVOICE_LANG_KEY, lang);
-    else localStorage.removeItem(INVOICE_LANG_KEY);
+    if (lang) store.set(INVOICE_LANG_KEY, lang);
+    else store.del(INVOICE_LANG_KEY);
   }
   if (f.font && FONT_OPTIONS[f.font]) {
     $('invoiceFontSelect').value = f.font;
-    await store.set(FONT_KEY, f.font);
+    store.set(FONT_KEY, f.font);
   }
   if (f.layout && LAYOUTS[f.layout]) {
     $('invoiceLayoutSelect').value = f.layout;
-    await store.set(LAYOUT_KEY, f.layout);
+    store.set(LAYOUT_KEY, f.layout);
   }
 
   $('r_number').value = '';
@@ -5154,7 +5129,7 @@ function setupPreviewListeners() {
 
 async function loadPreviewEnabled() {
   try {
-    const v = await store.get(PREVIEW_ENABLED_KEY);
+    const v = store.get(PREVIEW_ENABLED_KEY);
     previewEnabled = v === null || v === undefined ? true : v !== 'false';
   } catch (e) {
     console.warn('[erechnung] Failed to load preview-enabled flag:', e?.message || e);
@@ -5165,7 +5140,7 @@ async function loadPreviewEnabled() {
 
 async function setPreviewEnabled(v) {
   previewEnabled = !!v;
-  try { await store.set(PREVIEW_ENABLED_KEY, String(previewEnabled)); } catch (_) {}
+  try { store.set(PREVIEW_ENABLED_KEY, String(previewEnabled)); } catch (_) {}
   applyPreviewEnabledUI();
   if (previewEnabled) {
     schedulePreviewRender();
@@ -5213,7 +5188,7 @@ const PREVIEW_RUBBER_DIMENSION = 120;
 async function setupPreviewResizer() {
   const handle = $('previewResizer');
   const pane = $('previewPane');
-  const saved = Number(await store.get(PREVIEW_WIDTH_KEY));
+  const saved = Number(store.get(PREVIEW_WIDTH_KEY));
   if (saved > 0) applyPreviewWidth(saved);
   syncPreviewResizerAria();
 
@@ -5478,7 +5453,7 @@ const FONT_KEY = 'erechnung:font:v1';
 const _fontDataCache = {};
 
 async function getCurrentFontKey() {
-  const v = await store.get(FONT_KEY);
+  const v = store.get(FONT_KEY);
   return v && FONT_OPTIONS[v] ? v : DEFAULT_FONT_KEY;
 }
 
@@ -5584,7 +5559,7 @@ const inflate = (compressed, originalLen) => {
 const LAYOUT_KEY = 'erechnung:layout:v1';
 
 async function getCurrentLayout() {
-  const v = await store.get(LAYOUT_KEY);
+  const v = store.get(LAYOUT_KEY);
   return v && LAYOUTS[v] ? v : DEFAULT_LAYOUT;
 }
 
@@ -5924,16 +5899,16 @@ function injectFacturXMP(pdfDoc, conformance, meta = {}) {
 
 // -------- Backup: export / import all persisted data --------
 async function exportData() {
-  const sellerJSON = await store.get(STORAGE_KEY);
-  const boilerplateJSON = await store.get(BOILERPLATE_KEY);
-  const buyersJSON = await store.get(BUYERS_KEY);
-  const footnotesJSON = await store.get(FOOTNOTES_KEY);
-  const lastInvoice = await store.get(COUNTER_KEY);
-  const filenamePattern = await store.get(FILENAME_KEY);
-  const fontKey = await store.get(FONT_KEY);
-  const layoutKey = await store.get(LAYOUT_KEY);
-  const numberPattern = await store.get(NUMBER_PATTERN_KEY);
-  const previewWidth = Number(await store.get(PREVIEW_WIDTH_KEY));
+  const sellerJSON = store.get(STORAGE_KEY);
+  const boilerplateJSON = store.get(BOILERPLATE_KEY);
+  const buyersJSON = store.get(BUYERS_KEY);
+  const footnotesJSON = store.get(FOOTNOTES_KEY);
+  const lastInvoice = store.get(COUNTER_KEY);
+  const filenamePattern = store.get(FILENAME_KEY);
+  const fontKey = store.get(FONT_KEY);
+  const layoutKey = store.get(LAYOUT_KEY);
+  const numberPattern = store.get(NUMBER_PATTERN_KEY);
+  const previewWidth = Number(store.get(PREVIEW_WIDTH_KEY));
   const payload = {
     format: 'erechnung-backup',
     version: 8,
@@ -5951,9 +5926,9 @@ async function exportData() {
     history: Array.isArray(state.history) ? state.history : [],
     history_enabled: state.historyEnabled,
     number_pattern: numberPattern || null,
-    lang: localStorage.getItem(LANG_KEY),
-    invoice_lang: localStorage.getItem(INVOICE_LANG_KEY),
-    theme: localStorage.getItem(THEME_KEY),
+    lang: store.get(LANG_KEY),
+    invoice_lang: store.get(INVOICE_LANG_KEY),
+    theme: store.get(THEME_KEY),
     preview_enabled: previewEnabled,
     text_presets: state.textPresets,
     selected_presets: state.selectedPreset,
@@ -6134,12 +6109,12 @@ async function applyBackupPayload(payload, issues) {
     const footnoteCount = Array.isArray(payload.footnotes) ? payload.footnotes.length : 0;
 
     if (payload.seller) {
-      await store.set(STORAGE_KEY, JSON.stringify(payload.seller));
+      store.set(STORAGE_KEY, JSON.stringify(payload.seller));
       applySellerStammdaten(payload.seller);
       updateSellerChip();
     }
     if (payload.boilerplate && typeof payload.boilerplate === 'object') {
-      await store.set(BOILERPLATE_KEY, JSON.stringify(payload.boilerplate));
+      store.set(BOILERPLATE_KEY, JSON.stringify(payload.boilerplate));
       await loadBoilerplateForLang(effectiveInvoiceLang());
     } else if (payload.seller && (payload.seller.intro !== undefined || payload.seller.payment_note !== undefined)) {
       const legacyBoilerplate = {
@@ -6149,17 +6124,17 @@ async function applyBackupPayload(payload, issues) {
         signature: payload.seller.signature,
         footnote: payload.seller.footnote,
       };
-      await store.set(BOILERPLATE_KEY, JSON.stringify({ [effectiveInvoiceLang()]: legacyBoilerplate }));
+      store.set(BOILERPLATE_KEY, JSON.stringify({ [effectiveInvoiceLang()]: legacyBoilerplate }));
       applyBoilerplate(legacyBoilerplate);
     }
     if (Array.isArray(payload.buyers)) {
       state.buyers = payload.buyers;
-      await store.set(BUYERS_KEY, JSON.stringify(state.buyers));
+      store.set(BUYERS_KEY, JSON.stringify(state.buyers));
       renderBuyerPicker();
     }
     if (Array.isArray(payload.footnotes)) {
       state.footnotes = payload.footnotes;
-      await store.set(FOOTNOTES_KEY, JSON.stringify(state.footnotes));
+      store.set(FOOTNOTES_KEY, JSON.stringify(state.footnotes));
     }
     if (payload.text_presets) {
       state.textPresets = payload.text_presets;
@@ -6180,24 +6155,24 @@ async function applyBackupPayload(payload, issues) {
     }
     if (typeof payload.due_days === 'number') {
       state.dueDays = payload.due_days;
-      await store.set(DUE_DAYS_KEY, String(state.dueDays));
+      store.set(DUE_DAYS_KEY, String(state.dueDays));
       if (typeof applyDueDays === 'function') applyDueDays();
     }
     if (payload.last_invoice) {
-      await store.set(COUNTER_KEY, payload.last_invoice);
+      store.set(COUNTER_KEY, payload.last_invoice);
     }
     if (payload.filename_pattern) {
       const migrated = migrateLegacyFilenameTokens(payload.filename_pattern);
-      await store.set(FILENAME_KEY, migrated);
+      store.set(FILENAME_KEY, migrated);
       $('r_filename').value = migrated;
       updateFilenamePreview();
     }
     if (payload.font && FONT_OPTIONS[payload.font]) {
-      await store.set(FONT_KEY, payload.font);
+      store.set(FONT_KEY, payload.font);
       $('invoiceFontSelect').value = payload.font;
     }
     if (payload.layout && LAYOUTS[payload.layout]) {
-      await store.set(LAYOUT_KEY, payload.layout);
+      store.set(LAYOUT_KEY, payload.layout);
       $('invoiceLayoutSelect').value = payload.layout;
     }
     if (payload.yoy_data && typeof payload.yoy_data === 'object') {
@@ -6222,7 +6197,7 @@ async function applyBackupPayload(payload, issues) {
       if (cb) cb.checked = state.historyEnabled;
     }
     if (typeof payload.number_pattern === 'string' && payload.number_pattern) {
-      await store.set(NUMBER_PATTERN_KEY, payload.number_pattern);
+      store.set(NUMBER_PATTERN_KEY, payload.number_pattern);
       const inp = $('r_number_pattern');
       if (inp) inp.value = payload.number_pattern;
       if (typeof updateSuggestNumberChipPreview === 'function') {
@@ -6240,10 +6215,10 @@ async function applyBackupPayload(payload, issues) {
     }
     if (Object.prototype.hasOwnProperty.call(payload, 'theme')) {
       if (payload.theme === null) {
-        localStorage.removeItem(THEME_KEY);
+        store.del(THEME_KEY);
         applyTheme(null);
       } else if (typeof payload.theme === 'string') {
-        localStorage.setItem(THEME_KEY, payload.theme);
+        store.set(THEME_KEY, payload.theme);
         applyTheme(payload.theme);
       }
     }
@@ -6251,7 +6226,7 @@ async function applyBackupPayload(payload, issues) {
       await setPreviewEnabled(payload.preview_enabled);
     }
     if (payload.preview_width) {
-      await store.set(PREVIEW_WIDTH_KEY, String(payload.preview_width));
+      store.set(PREVIEW_WIDTH_KEY, String(payload.preview_width));
       if (IS_DESKTOP) setPreviewWidth(payload.preview_width);
     }
     toast(`${t('msg_backup_import_done')} ${sellerCount} ${t('msg_backup_seller')}, ${buyerCount} ${t('msg_backup_buyers')}, ${footnoteCount} ${t('msg_backup_footnotes')}.`, 'ok');
@@ -6431,6 +6406,7 @@ function renderMarkdown(md) {
   const lines = md.split('\n');
   const out = [];
   let inList = false;
+  let item = null;
   let para = [];
 
   const flushPara = () => {
@@ -6439,7 +6415,11 @@ function renderMarkdown(md) {
       para = [];
     }
   };
+  const flushItem = () => {
+    if (item !== null) { out.push('<li>' + inlineMD(item) + '</li>'); item = null; }
+  };
   const closeList = () => {
+    flushItem();
     if (inList) { out.push('</ul>'); inList = false; }
   };
 
@@ -6448,6 +6428,10 @@ function renderMarkdown(md) {
     if (!line.trim()) {
       flushPara();
       closeList();
+      continue;
+    }
+    if (item !== null && /^\s{2,}\S/.test(line)) {
+      item += ' ' + line.trim();
       continue;
     }
     let m;
@@ -6462,8 +6446,9 @@ function renderMarkdown(md) {
       out.push('<h2 class="help-toptitle">' + esc(m[1]) + '</h2>');
     } else if ((m = line.match(/^[-*] (.+)$/))) {
       flushPara();
+      flushItem();
       if (!inList) { out.push('<ul>'); inList = true; }
-      out.push('<li>' + inlineMD(m[1]) + '</li>');
+      item = m[1];
     } else {
       closeList();
       para.push(line);
@@ -6991,7 +6976,7 @@ document.addEventListener('click', (e) => {
 
 async function loadDueDays() {
   try {
-    const v = await store.get(DUE_DAYS_KEY);
+    const v = store.get(DUE_DAYS_KEY);
     const n = parseInt(v, 10);
     if ([14, 30, 60, 90].includes(n)) state.dueDays = n;
   } catch (_) {}
@@ -7027,7 +7012,7 @@ function updateDueDateUI() {
 document.querySelectorAll('#dueChips button').forEach(btn => {
   btn.addEventListener('click', async () => {
     state.dueDays = parseInt(btn.dataset.days, 10);
-    try { await store.set(DUE_DAYS_KEY, String(state.dueDays)); } catch (_) {}
+    try { store.set(DUE_DAYS_KEY, String(state.dueDays)); } catch (_) {}
     applyDueDays();
   });
 });
@@ -7150,10 +7135,10 @@ document.getElementById('obFinish').addEventListener('click', async () => {
   if ($('ob_vat').value.trim())     $('s_vat').value = $('ob_vat').value.trim();
   if ($('ob_country').value.trim()) $('s_country').value = $('ob_country').value.trim().toUpperCase();
   if ($('ob_iban').value.trim())    $('s_iban').value = $('ob_iban').value.trim();
-  await store.set(STORAGE_KEY, JSON.stringify(collectSellerStammdaten()));
+  store.set(STORAGE_KEY, JSON.stringify(collectSellerStammdaten()));
 
   const pattern = ($('ob_pattern').value || '').trim() || DEFAULT_NUMBER_PATTERN;
-  await store.set(NUMBER_PATTERN_KEY, pattern);
+  store.set(NUMBER_PATTERN_KEY, pattern);
   await setCounterValue(start - 1);
   $('r_number_pattern').value = pattern;
   $('r_number').value = '';
@@ -7643,13 +7628,13 @@ function applyTheme(pref, { animate = false } = {}) {
 document.querySelectorAll('#themeSegment button').forEach(btn => {
   btn.addEventListener('click', () => {
     const pref = btn.dataset.themePref === 'auto' ? null : btn.dataset.themePref;
-    if (pref === null) localStorage.removeItem(THEME_KEY);
-    else localStorage.setItem(THEME_KEY, pref);
+    if (pref === null) store.del(THEME_KEY);
+    else store.set(THEME_KEY, pref);
     applyTheme(pref, { animate: true });
   });
 });
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
-  if (!localStorage.getItem(THEME_KEY)) applyTheme(null, { animate: true });
+  if (!store.get(THEME_KEY)) applyTheme(null, { animate: true });
 });
 
 function updateLangSegment() {
@@ -7667,11 +7652,11 @@ document.querySelectorAll('#langSegment button').forEach(btn => {
 $('invoiceLangSelect').addEventListener('change', (e) => setInvoiceLang(e.target.value));
 
 $('invoiceFontSelect').addEventListener('change', async (e) => {
-  await store.set(FONT_KEY, e.target.value);
+  store.set(FONT_KEY, e.target.value);
 });
 
 $('invoiceLayoutSelect').addEventListener('change', async (e) => {
-  await store.set(LAYOUT_KEY, e.target.value);
+  store.set(LAYOUT_KEY, e.target.value);
   updateFilenamePreview();
 });
 
@@ -7679,7 +7664,7 @@ $('invoiceLayoutSelect').addEventListener('change', async (e) => {
 // -------- Bootstrap --------
 async function init() {
   injectUIFontFaces();
-  applyTheme(localStorage.getItem(THEME_KEY));
+  applyTheme(store.get(THEME_KEY));
   updateLangSegment();
   $('invoiceLangSelect').value = INVOICE_LANG || '';
   applyTranslations();
