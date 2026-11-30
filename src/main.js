@@ -8377,10 +8377,22 @@ import { LAYOUTS, DEFAULT_LAYOUT } from './layouts.js';
 // Theme: Light / Dark / Auto segmented control in the overflow menu.
 // pref: null = auto, 'light', 'dark'. Stored preference stays the same
 // (absence of THEME_KEY = auto) so older backups keep working.
-function applyTheme(pref) {
+// With { animate: true } a real light/dark flip cross-fades through a view
+// transition instead of jumping in brightness (apple-design §14). Where the
+// API is missing the switch simply happens at once.
+function applyTheme(pref, { animate = false } = {}) {
   const isDark = pref === 'dark' || (pref === null && window.matchMedia('(prefers-color-scheme: dark)').matches);
-  if (isDark) document.documentElement.setAttribute('data-theme', 'dark');
-  else document.documentElement.removeAttribute('data-theme');
+  const root = document.documentElement;
+  const flip = () => {
+    if (isDark) root.setAttribute('data-theme', 'dark');
+    else root.removeAttribute('data-theme');
+  };
+  const changes = isDark !== (root.getAttribute('data-theme') === 'dark');
+  if (animate && changes && typeof document.startViewTransition === 'function') {
+    document.startViewTransition(flip);
+  } else {
+    flip();
+  }
   const active = pref === 'dark' ? 'dark' : pref === 'light' ? 'light' : 'auto';
   document.querySelectorAll('#themeSegment button').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.themePref === active);
@@ -8391,12 +8403,12 @@ document.querySelectorAll('#themeSegment button').forEach(btn => {
     const pref = btn.dataset.themePref === 'auto' ? null : btn.dataset.themePref;
     if (pref === null) localStorage.removeItem(THEME_KEY);
     else localStorage.setItem(THEME_KEY, pref);
-    applyTheme(pref);
+    applyTheme(pref, { animate: true });
   });
 });
 // Listen for system theme changes when in auto mode
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
-  if (!localStorage.getItem(THEME_KEY)) applyTheme(null);
+  if (!localStorage.getItem(THEME_KEY)) applyTheme(null, { animate: true });
 });
 
 // UI language: DE / EN / FR segmented control in the overflow menu.

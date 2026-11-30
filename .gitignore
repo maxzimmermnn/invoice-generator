@@ -6,3 +6,6 @@ dist-app/
 dist-release/
 src-tauri/target/
 src-tauri/gen/schemas/
+
+# Third-party Claude Code skills, installed locally (not ours to redistribute)
+.claude/skills/
