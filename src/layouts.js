@@ -94,7 +94,7 @@ function measureItemLines(item, font, size, maxWidth, wrapText) {
   return Math.max(1, lines.length);
 }
 
-function paginateItems(items, lineHeights, firstPageBudget, midPageBudget, lastPageReserve) {
+function paginateItems(items, lineHeights, firstPageBudget, midPageBudget, closingHeight) {
   const pages = [];
   let cursor = 0;
   let pageItems = [];
@@ -128,7 +128,7 @@ function paginateItems(items, lineHeights, firstPageBudget, midPageBudget, lastP
     const lastIsFirst = pages.length === 1;
     const lastBudget = lastIsFirst ? firstPageBudget : midPageBudget;
     const lastUsed = last.items.reduce((sum, _, i) => sum + lineHeights[last.indexFrom + i], 0);
-    if (lastUsed > lastBudget - lastPageReserve) {
+    if (lastUsed + closingHeight > lastBudget) {
       pages.push({ items: [], indexFrom: items.length, indexTo: items.length - 1, isTail: true });
     }
   } else {
@@ -142,7 +142,7 @@ function paginateItems(items, lineHeights, firstPageBudget, midPageBudget, lastP
 async function renderInvoiceDIN5008(pdfDoc, ctx) {
   const kit = makeDrawKit(pdfDoc, ctx.fonts);
   const { mono, monoBold, SOFT, PAGE_W, PAGE_H,
-          widthAt, wrapText, drawText, drawTextRight, drawTextCenter, drawRule, newPage } = kit;
+          widthAt, wrapText, drawText, drawTextRight, drawTextCenter, drawRule, newPage, measure } = kit;
   const { seller, buyer, items, totals, mode, number, date, delivery, deliveryEnd,
           currencySym, project, category, intro, paymentNote, greeting,
           signature, footnote, fmtDate, fmtMoney, countryName: cn, tInvoice: tI } = ctx;
@@ -215,34 +215,21 @@ async function renderInvoiceDIN5008(pdfDoc, ctx) {
   }
   if (category) { drawText(category, M_L, y, monoBold, SIZE); y -= LINE * 1.4; }
 
-  const descBudget = cPriceRight - widthAt('9999.99', mono, SIZE) - descX - mm(6);
-  const itemUnits = items.map(it => measureItemLines(it, mono, SIZE, descBudget, wrapText) * LINE);
+  const descWidthFor = (it) => cPriceRight - widthAt(fmtMoney(Number(it.price) || 0), mono, SIZE) - descX - mm(6);
+  const itemUnits = items.map(it => measureItemLines(it, mono, SIZE, descWidthFor(it), wrapText) * LINE);
 
   const FOOTER_TOP = mm(20) + LINE * 1.5;
   const PAGE_NUM_RESERVE = LINE * 0.7;
   const BOTTOM_LIMIT = FOOTER_TOP + PAGE_NUM_RESERVE;
-
-  const TABLE_HEADER_H = LINE * 1.6;
-  const TABLE_END_RULE = LINE * 1.2;
-
-  const firstPageBudget = (y - BOTTOM_LIMIT) - TABLE_HEADER_H - TABLE_END_RULE;
-
   const MINI_HEADER_TOP = PAGE_H - mm(30);
-  const MINI_HEADER_H = LINE * 3.2;
-  const midPageBudget = (MINI_HEADER_TOP - BOTTOM_LIMIT) - MINI_HEADER_H - TABLE_HEADER_H - TABLE_END_RULE;
 
-  let lastPageReserve = LINE * 5;
-  const extraVatGroupsDin = mode === 'S'
-    ? Math.max(0, Object.values(totals.groups || {}).filter(g => g.basis > 0).length - 1)
-    : 0;
-  lastPageReserve += extraVatGroupsDin * LINE;
-  if (mode !== 'S') lastPageReserve += LINE * 1.4;
-  if (footnote)    lastPageReserve += LINE_TIGHT * Math.max(1, wrapText(footnote, mono, SIZE - 1, contentW).length) + LINE * 0.6;
-  if (paymentNote) lastPageReserve += LINE * wrapText(paymentNote, mono, SIZE, contentW).length + LINE * 0.8;
-  if (greeting)    lastPageReserve += LINE * 1.4;
-  if (signature)   lastPageReserve += LINE;
+  const tableSpace = (top) => measure(() => drawTableEnd(drawTableHeader(top)) - top);
+  const firstPageBudget = y + tableSpace(y) - BOTTOM_LIMIT;
+  const midTop = measure(drawMiniHeader);
+  const midPageBudget = midTop + tableSpace(midTop) - BOTTOM_LIMIT;
+  const closingHeight = -measure(() => drawClosingBlock(0));
 
-  const pages = paginateItems(items, itemUnits, firstPageBudget, midPageBudget, lastPageReserve);
+  const pages = paginateItems(items, itemUnits, firstPageBudget, midPageBudget, closingHeight);
   const totalPages = pages.length;
 
   function drawTableHeader(yStart) {
@@ -264,9 +251,7 @@ async function renderInvoiceDIN5008(pdfDoc, ctx) {
       const qty = Number(it.qty) || 0;
       const price = Number(it.price) || 0;
       const lineTotal = round2(qty * price);
-      const priceStr = fmtMoney(price);
-      const itemDescBudget = cPriceRight - widthAt(priceStr, mono, SIZE) - descX - mm(6);
-      const descLines = wrapText(it.desc || '', mono, SIZE, itemDescBudget);
+      const descLines = wrapText(it.desc || '', mono, SIZE, descWidthFor(it));
       drawTextRight(String(indexFrom + i + 1), cPosRight, yy, mono, SIZE, SOFT);
       drawText(descLines[0] || '', descX, yy, mono, SIZE);
       drawTextRight(String(qty % 1 === 0 ? qty : fmt(qty)), cAmountRight, yy, mono, SIZE);
@@ -303,6 +288,11 @@ async function renderInvoiceDIN5008(pdfDoc, ctx) {
       const label = tI('pdf_page_of').replace('{n}', pageNum).replace('{total}', totalPages);
       drawTextCenter(label, mm(8), mono, SIZE_SMALL - 0.5, SOFT);
     }
+  }
+
+  function drawTableEnd(yStart) {
+    drawRule(yStart - LINE * 0.4, 0.4, M_L, colRight);
+    return yStart - LINE * 1.6;
   }
 
   function drawMiniHeader() {
@@ -363,12 +353,7 @@ async function renderInvoiceDIN5008(pdfDoc, ctx) {
   if (pages[0].items.length > 0) {
     pageY = drawItems(pages[0].items, pageY, pages[0].indexFrom);
   }
-  if (pages.length === 1) {
-    pageY -= LINE * 0.4;
-    drawRule(pageY, 0.4, M_L, colRight);
-    pageY -= LINE * 1.2;
-    pageY = drawClosingBlock(pageY);
-  }
+  if (pages.length === 1) drawClosingBlock(drawTableEnd(pageY));
   drawPageFooter(1);
 
   for (let pi = 1; pi < pages.length; pi++) {
@@ -378,12 +363,7 @@ async function renderInvoiceDIN5008(pdfDoc, ctx) {
     if (pages[pi].items.length > 0) {
       yy = drawItems(pages[pi].items, yy, pages[pi].indexFrom);
     }
-    if (pi === pages.length - 1) {
-      yy -= LINE * 0.4;
-      drawRule(yy, 0.4, M_L, colRight);
-      yy -= LINE * 1.2;
-      yy = drawClosingBlock(yy);
-    }
+    if (pi === pages.length - 1) drawClosingBlock(drawTableEnd(yy));
     drawPageFooter(pi + 1);
   }
 }
@@ -396,7 +376,7 @@ async function renderInvoiceDIN5008(pdfDoc, ctx) {
 async function renderInvoiceModern(pdfDoc, ctx) {
   const kit = makeDrawKit(pdfDoc, ctx.fonts);
   const { mono, monoBold, SOFT, PAGE_W, PAGE_H,
-          widthAt, wrapText, drawText, drawTextRight, drawTextCenter, drawRule, newPage } = kit;
+          widthAt, wrapText, drawText, drawTextRight, drawTextCenter, drawRule, newPage, measure } = kit;
   const { seller, buyer, items, totals, mode, number, date, delivery, deliveryEnd,
           currencySym, project, category, intro, paymentNote, greeting,
           signature, footnote, fmtDate, fmtMoney, countryName: cn, tInvoice: tI } = ctx;
@@ -490,28 +470,17 @@ async function renderInvoiceModern(pdfDoc, ctx) {
   }
 
   const itemUnits = items.map(it => measureItemLines(it, mono, SIZE_BODY, descColW, wrapText) * LINE);
-  const TABLE_HEADER_H = LINE * 1.7;
-  const TABLE_END_RULE = LINE * 1.4;
   const FOOTER_RESERVE_PAGE_NUM = LINE * 0.7;
   const FOOTER_RESERVE_BANK = LINE * 1.6;
   const BOTTOM_LIMIT = M_B + FOOTER_RESERVE_BANK + FOOTER_RESERVE_PAGE_NUM;
 
-  const firstPageBudget = (y - BOTTOM_LIMIT) - TABLE_HEADER_H - TABLE_END_RULE;
+  const tableSpace = (top) => measure(() => drawTableEnd(drawTableHeader(top)) - top);
+  const firstPageBudget = y + tableSpace(y) - BOTTOM_LIMIT;
+  const midTop = measure(drawMiniHeader);
+  const midPageBudget = midTop + tableSpace(midTop) - BOTTOM_LIMIT;
+  const closingHeight = -measure(() => drawClosingBlock(0));
 
-  const MINI_HEADER_H = LINE * 3.4;
-  const midPageBudget = (PAGE_H - M_T - BOTTOM_LIMIT) - MINI_HEADER_H - TABLE_HEADER_H - TABLE_END_RULE;
-
-  let lastPageReserve = LINE * 7;
-  const extraVatGroups = mode === 'S'
-    ? Math.max(0, Object.values(totals.groups || {}).filter(g => g.basis > 0).length - 1)
-    : 0;
-  lastPageReserve += extraVatGroups * LINE * 1.1;
-  if (footnote) lastPageReserve += LINE_TIGHT * Math.max(1, wrapText(footnote, mono, SIZE_BODY - 1.5, contentW).length) + LINE * 0.6;
-  if (paymentNote) lastPageReserve += LINE + LINE * wrapText(paymentNote, mono, SIZE_BODY, contentW).length + LINE * 0.4;
-  if (greeting)  lastPageReserve += LINE;
-  if (signature) lastPageReserve += LINE;
-
-  const pages = paginateItems(items, itemUnits, firstPageBudget, midPageBudget, lastPageReserve);
+  const pages = paginateItems(items, itemUnits, firstPageBudget, midPageBudget, closingHeight);
   const totalPages = pages.length;
 
   function drawTableHeader(yStart) {
@@ -563,6 +532,11 @@ async function renderInvoiceModern(pdfDoc, ctx) {
     }
   }
 
+  function drawTableEnd(yStart) {
+    drawRule(yStart - LINE * 0.4, 0.4, M_L, colRight);
+    return yStart - LINE * 1.8;
+  }
+
   function drawMiniHeader() {
     let yy = PAGE_H - M_T;
     const left = number ? `${tI('pdf_invoice_label')} ${number}` : tI('pdf_invoice_label');
@@ -584,12 +558,7 @@ async function renderInvoiceModern(pdfDoc, ctx) {
   if (pages[0].items.length > 0) {
     pageY = drawItems(pages[0].items, pageY, pages[0].indexFrom);
   }
-  if (pages.length === 1) {
-    pageY -= LINE * 0.4;
-    drawRule(pageY, 0.4, M_L, colRight);
-    pageY -= LINE * 1.4;
-    pageY = drawClosingBlock(pageY);
-  }
+  if (pages.length === 1) drawClosingBlock(drawTableEnd(pageY));
   drawPageFooter(1);
 
   for (let pi = 1; pi < pages.length; pi++) {
@@ -599,12 +568,7 @@ async function renderInvoiceModern(pdfDoc, ctx) {
     if (pages[pi].items.length > 0) {
       yy = drawItems(pages[pi].items, yy, pages[pi].indexFrom);
     }
-    if (pi === pages.length - 1) {
-      yy -= LINE * 0.4;
-      drawRule(yy, 0.4, M_L, colRight);
-      yy -= LINE * 1.4;
-      yy = drawClosingBlock(yy);
-    }
+    if (pi === pages.length - 1) drawClosingBlock(drawTableEnd(yy));
     drawPageFooter(pi + 1);
   }
 
@@ -665,7 +629,7 @@ async function renderInvoiceModern(pdfDoc, ctx) {
 async function renderInvoiceTypewriter(pdfDoc, ctx) {
   const kit = makeDrawKit(pdfDoc, ctx.fonts);
   const { mono, monoBold, SOFT, PAGE_W, PAGE_H,
-          widthAt, wrapText, drawText, drawTextRight, drawTextCenter, drawRule, newPage } = kit;
+          widthAt, wrapText, drawText, drawTextRight, drawTextCenter, drawRule, newPage, measure } = kit;
 
   const { seller, buyer, items, totals, mode, number, date, delivery, deliveryEnd,
           currencySym, project, category, intro, paymentNote, greeting,
@@ -749,35 +713,21 @@ async function renderInvoiceTypewriter(pdfDoc, ctx) {
   }
   if (category) { drawText(category, M_L, y, monoBold, SIZE_BODY); y -= LINE_H * 1.6; } else { y -= LINE_H * 0.5; }
 
-  const descBudget = cPriceRight - M_L - widthAt('9999.99', monoBold, SIZE_BODY) - 20;
-  const itemUnits = items.map(it => measureItemLines(it, monoBold, SIZE_BODY, descBudget, wrapText) * LINE_H);
+  const descWidthFor = (it) => cPriceRight - M_L - widthAt(fmtMoney(Number(it.price) || 0), monoBold, SIZE_BODY) - 20;
+  const itemUnits = items.map(it => measureItemLines(it, monoBold, SIZE_BODY, descWidthFor(it), wrapText) * LINE_H);
 
   const FOOTER_TOP = M_B + LINE_H + 6;
   const PAGE_NUM_RESERVE = LINE_H * 0.9;
   const BOTTOM_LIMIT = FOOTER_TOP + PAGE_NUM_RESERVE;
-
-  const TABLE_HEADER_H = LINE_H * 1.4;
-  const TABLE_END_RULE = LINE_H * 1.5;
-
-  const firstPageBudget = (y - BOTTOM_LIMIT) - TABLE_HEADER_H - TABLE_END_RULE;
-
   const MINI_HEADER_TOP = PAGE_H - M_T;
-  const MINI_HEADER_H = LINE_H * 3.0;
-  const midPageBudget = (MINI_HEADER_TOP - BOTTOM_LIMIT) - MINI_HEADER_H - TABLE_HEADER_H - TABLE_END_RULE;
 
-  let lastPageReserve = LINE_H * 5;
-  if (mode === 'S') {
-    const vatGroupCount = Object.values(totals.groups || {}).filter(g => g.basis > 0).length;
-    lastPageReserve += vatGroupCount * LINE_H * 1.4;
-  } else {
-    lastPageReserve += LINE_H * 1.8;
-  }
-  if (footnote)    lastPageReserve += LINE_TIGHT * Math.max(1, wrapText(footnote, mono, SIZE_BODY - 1, contentW).length) + LINE_H * 0.8;
-  if (paymentNote) lastPageReserve += LINE_H * wrapText(paymentNote, mono, SIZE_BODY, contentW).length + LINE_H * 0.8;
-  if (greeting)    lastPageReserve += LINE_H;
-  if (signature)   lastPageReserve += LINE_H;
+  const tableSpace = (top) => measure(() => drawTableEnd(drawTableHeader(top)) - top);
+  const firstPageBudget = y + tableSpace(y) - BOTTOM_LIMIT;
+  const midTop = measure(drawMiniHeader);
+  const midPageBudget = midTop + tableSpace(midTop) - BOTTOM_LIMIT;
+  const closingHeight = -measure(() => drawClosingBlock(0));
 
-  const pages = paginateItems(items, itemUnits, firstPageBudget, midPageBudget, lastPageReserve);
+  const pages = paginateItems(items, itemUnits, firstPageBudget, midPageBudget, closingHeight);
   const totalPages = pages.length;
 
   function drawTableHeader(yStart) {
@@ -793,8 +743,7 @@ async function renderInvoiceTypewriter(pdfDoc, ctx) {
       const qty = Number(it.qty) || 0;
       const price = Number(it.price) || 0;
       const lineTotal = round2(qty * price);
-      const descLines = wrapText(it.desc || '', monoBold, SIZE_BODY,
-        cPriceRight - M_L - widthAt(fmtMoney(price), monoBold, SIZE_BODY) - 20);
+      const descLines = wrapText(it.desc || '', monoBold, SIZE_BODY, descWidthFor(it));
       drawText(descLines[0] || '', M_L, yy, monoBold, SIZE_BODY);
       drawTextRight(fmtMoney(price), cPriceRight, yy, monoBold, SIZE_BODY);
       drawTextRight(String(qty % 1 === 0 ? qty : fmt(qty)), cAmountRight, yy, monoBold, SIZE_BODY);
@@ -821,6 +770,11 @@ async function renderInvoiceTypewriter(pdfDoc, ctx) {
       const label = tI('pdf_page_of').replace('{n}', pageNum).replace('{total}', totalPages);
       drawTextCenter(label, M_B - LINE_H * 1.8, mono, LABEL_SIZE - 0.5, SOFT);
     }
+  }
+
+  function drawTableEnd(yStart) {
+    drawRule(yStart, 0.8, M_L, colRight);
+    return yStart - LINE_H * 1.5;
   }
 
   function drawMiniHeader() {
@@ -891,11 +845,7 @@ async function renderInvoiceTypewriter(pdfDoc, ctx) {
   if (pages[0].items.length > 0) {
     pageY = drawItems(pages[0].items, pageY);
   }
-  if (pages.length === 1) {
-    drawRule(pageY, 0.8, M_L, colRight);
-    pageY -= LINE_H * 1.5;
-    pageY = drawClosingBlock(pageY);
-  }
+  if (pages.length === 1) drawClosingBlock(drawTableEnd(pageY));
   drawPageFooter(1);
 
   for (let pi = 1; pi < pages.length; pi++) {
@@ -905,11 +855,7 @@ async function renderInvoiceTypewriter(pdfDoc, ctx) {
     if (pages[pi].items.length > 0) {
       yy = drawItems(pages[pi].items, yy);
     }
-    if (pi === pages.length - 1) {
-      drawRule(yy, 0.8, M_L, colRight);
-      yy -= LINE_H * 1.5;
-      yy = drawClosingBlock(yy);
-    }
+    if (pi === pages.length - 1) drawClosingBlock(drawTableEnd(yy));
     drawPageFooter(pi + 1);
   }
 }

@@ -18,6 +18,8 @@
 
 Item heights are computed up front and grouped into pages, so a page never starts an item it can't finish. Page 1 reserves room for the full header, continuation pages have a mini-header, and the last page must leave room for the closing block (totals, payment note, greeting, signature, footnote). If it can't, a closing-only tail page is added. Zero items still produce one page. An item taller than a whole page is placed anyway rather than split. Page numbers ("X / Y") appear only when there is more than one page.
 
+**Every budget is measured, never estimated.** The draw kit's `measure(fn)` runs drawing code with painting switched off and returns its result, so the budgets come from the same functions that draw the page: the table header plus the table end (`drawTableEnd`), the continuation mini-header, and the whole closing block. Item heights use `descWidthFor(item)`, the same description width the row is drawn with, which depends on that row's formatted price. An invoice therefore gets a tail page only when its closing block really doesn't fit, and measuring and drawing can't disagree.
+
 ## Consequences
 
-The pagination budgets are estimates today; see [#12](https://github.com/maxzimmermnn/invoice-generator/issues/12).
+When a layout's drawing code changes, its pagination follows automatically. New spacing goes into the drawing functions, never into a separate reserve constant.

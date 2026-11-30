@@ -5602,6 +5602,7 @@ export function makeDrawKit(pdfDoc, fonts, opts = {}) {
   const PAGE_H = opts.pageH || 841.89;
 
   let page = pdfDoc.addPage([PAGE_W, PAGE_H]);
+  let dryRun = false;
 
   const widthAt = (text, font, size) => font.widthOfTextAtSize(String(text), size);
 
@@ -5628,7 +5629,7 @@ export function makeDrawKit(pdfDoc, fonts, opts = {}) {
   }
 
   function drawText(text, x, y, font, size, color = INK) {
-    if (text === undefined || text === null || text === '') return;
+    if (dryRun || text === undefined || text === null || text === '') return;
     page.drawText(String(text), { x, y, font, size, color });
     if (synthBold && font === monoBold) {
       page.drawText(String(text), { x: x + 0.35, y, font, size, color });
@@ -5645,6 +5646,7 @@ export function makeDrawKit(pdfDoc, fonts, opts = {}) {
     drawText(text, (PAGE_W - w) / 2, y, font, size, color);
   }
   function drawRule(y, thickness, x1, x2) {
+    if (dryRun) return;
     page.drawLine({ start: { x: x1, y }, end: { x: x2, y }, thickness, color: INK });
   }
 
@@ -5653,8 +5655,13 @@ export function makeDrawKit(pdfDoc, fonts, opts = {}) {
     return page;
   }
 
+  function measure(draw) {
+    dryRun = true;
+    try { return draw(); } finally { dryRun = false; }
+  }
+
   return { mono, monoBold, INK, SOFT, PAGE_W, PAGE_H, get page() { return page; },
-    widthAt, wrapText, drawText, drawTextRight, drawTextCenter, drawRule, newPage };
+    widthAt, wrapText, drawText, drawTextRight, drawTextCenter, drawRule, newPage, measure };
 }
 
 // -------- PDF/A: sRGB ICC profile (IEC61966-2.1, 588 bytes) --------
