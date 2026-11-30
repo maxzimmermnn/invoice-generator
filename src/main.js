@@ -41,6 +41,7 @@ const state = {
   yoyData: {},
   font: null,
   layout: null,
+  seller: null,
 };
 
 // -------- Helpers --------
@@ -156,7 +157,6 @@ function setFieldError(input, msgKey) {
 
 function checkDates() {
   const date = $('r_date').value;
-  const due = $('r_due').value;
   const dStart = $('r_delivery').value;
   const dEnd = $('r_delivery_end').value;
   let dateErr = null;
@@ -167,7 +167,6 @@ function checkDates() {
     if (d.getTime() > horizon.getTime()) dateErr = 'err_date_future';
   }
   setFieldError($('r_date'), dateErr);
-  setFieldError($('r_due'), (date && due && due < date) ? 'err_due_before_date' : null);
   setFieldError($('r_delivery_end'), (dStart && dEnd && dEnd < dStart) ? 'err_delivery_end_order' : null);
 }
 
@@ -185,8 +184,6 @@ function setupInlineValidation() {
   $('s_country')?.addEventListener('input', () => setFieldError($('s_vat'), validateVatInline($('s_vat').value, $('s_country').value)));
   $('b_country')?.addEventListener('input', () => setFieldError($('b_vat'), validateVatInline($('b_vat').value, $('b_country').value)));
 
-  $('s_country')?.addEventListener('input', applyCountryDefaultVat);
-
   const collapseAlpha3 = (el) => {
     const v = el.value.trim().toUpperCase();
     if (v.length === 3 && v in ISO_ALPHA3_TO_ALPHA2) {
@@ -197,7 +194,7 @@ function setupInlineValidation() {
   $('s_country')?.addEventListener('blur', (e) => collapseAlpha3(e.target));
   $('b_country')?.addEventListener('blur', (e) => collapseAlpha3(e.target));
 
-  ['r_date', 'r_due', 'r_delivery', 'r_delivery_end'].forEach(id => {
+  ['r_date', 'r_delivery', 'r_delivery_end'].forEach(id => {
     const el = document.getElementById(id);
     if (!el) return;
     el.addEventListener('input', checkDates);
@@ -206,7 +203,7 @@ function setupInlineValidation() {
 }
 
 function refreshInlineValidation() {
-  ['s_iban', 's_vat', 'b_vat', 'r_date', 'r_due', 'r_delivery', 'r_delivery_end'].forEach(id => {
+  ['s_iban', 's_vat', 'b_vat', 'r_date', 'r_delivery', 'r_delivery_end'].forEach(id => {
     const el = document.getElementById(id);
     if (!el) return;
     el.classList.remove('invalid');
@@ -586,7 +583,6 @@ const I18N = {
     err_vat_format_fr: 'Format: FR + 2 Zeichen + 9 Ziffern.',
     err_vat_format_generic: 'USt-IdNr.-Format ungültig (Länderkürzel + Ziffern/Buchstaben).',
     err_date_future: 'Rechnungsdatum liegt weit in der Zukunft.',
-    err_due_before_date: 'Fälligkeit liegt vor dem Rechnungsdatum.',
     err_delivery_end_order: 'Endedatum liegt vor dem Startdatum.',
     validate_xml_syntax_error: 'XML-Syntaxfehler: ',
     validate_missing_number: 'Rechnungsnummer (BT-1) fehlt',
@@ -1111,7 +1107,6 @@ const I18N = {
     err_vat_format_fr: 'Format: FR + 2 chars + 9 digits.',
     err_vat_format_generic: 'VAT ID format invalid (country prefix + digits/letters).',
     err_date_future: 'Invoice date is far in the future.',
-    err_due_before_date: 'Due date is before invoice date.',
     err_delivery_end_order: 'End date is before start date.',
     validate_xml_syntax_error: 'XML syntax error: ',
     validate_missing_number: 'Invoice number (BT-1) is missing',
@@ -1636,7 +1631,6 @@ const I18N = {
     err_vat_format_fr: 'Format : FR + 2 caractères + 9 chiffres.',
     err_vat_format_generic: 'Format numéro de TVA invalide (préfixe pays + chiffres/lettres).',
     err_date_future: 'Date de facture loin dans le futur.',
-    err_due_before_date: 'Échéance avant la date de facture.',
     err_delivery_end_order: 'Date de fin avant la date de début.',
     validate_xml_syntax_error: 'Erreur de syntaxe XML : ',
     validate_missing_number: 'Numéro de facture (BT-1) manquant',
@@ -1917,18 +1911,47 @@ CURRENT_LANG = detectLang();
 INVOICE_LANG = detectInvoiceLang();
 
 // -------- Seller profile (persisted) --------
+function normalizeSeller(s = {}) {
+  const text = (v) => nullishToString(v).trim();
+  return {
+    name: text(s.name),
+    name2: text(s.name2),
+    line1: text(s.line1),
+    zip: text(s.zip),
+    city: text(s.city),
+    country: nullishToString(s.country, 'DE').trim().toUpperCase(),
+    vat: text(s.vat),
+    siret: text(s.siret),
+    email: text(s.email),
+    phone: text(s.phone),
+    iban: nullishToString(s.iban).replace(/\s/g, ''),
+    bic: text(s.bic),
+    bank: text(s.bank),
+  };
+}
+state.seller = normalizeSeller();
+
+function setSeller(next, { retuneItems = true } = {}) {
+  const previousCountry = state.seller.country;
+  state.seller = normalizeSeller(next);
+  const ok = store.set(STORAGE_KEY, JSON.stringify(state.seller));
+  if (retuneItems && state.seller.country !== previousCountry) applyCountryDefaultVat();
+  updateSellerChip();
+  updateFilenamePreview();
+  schedulePreviewRender();
+  return ok;
+}
+
 async function loadSeller() {
   try {
     const v = store.get(STORAGE_KEY);
-    if (v) applySellerStammdaten(JSON.parse(v));
+    if (v) state.seller = normalizeSeller(JSON.parse(v));
   } catch (e) { console.warn('[erechnung] Failed to load seller profile:', e?.message || e); }
   await loadBoilerplateForLang(effectiveInvoiceLang());
   updateSellerChip();
 }
 async function saveSeller() {
-  const stammdaten = collectSellerStammdaten();
-  const boilerplate = collectBoilerplate();
-  const ok1 = store.set(STORAGE_KEY, JSON.stringify(stammdaten));
+  const ok1 = setSeller(readSellerForm());
   let bMap = {};
   try {
     const raw = store.get(BOILERPLATE_KEY);
@@ -1936,31 +1959,17 @@ async function saveSeller() {
   } catch (e) {
     console.warn('[erechnung] Failed to read existing boilerplate map; current language will overwrite:', e?.message || e);
   }
-  bMap[effectiveInvoiceLang()] = boilerplate;
+  bMap[effectiveInvoiceLang()] = collectBoilerplate();
   const ok2 = store.set(BOILERPLATE_KEY, JSON.stringify(bMap));
-  if (ok1 && ok2) {
-    toast(t('msg_seller_saved'), 'ok');
-    updateSellerChip();
-  } else {
-    toast(t('msg_save_failed'), 'err');
-  }
+  toast(t(ok1 && ok2 ? 'msg_seller_saved' : 'msg_save_failed'), ok1 && ok2 ? 'ok' : 'err');
 }
-function collectSellerStammdaten() {
-  return {
-    name: $('s_name').value.trim(),
-    name2: $('s_name2').value.trim(),
-    line1: $('s_line1').value.trim(),
-    zip: $('s_zip').value.trim(),
-    city: $('s_city').value.trim(),
-    country: $('s_country').value.trim().toUpperCase(),
-    vat: $('s_vat').value.trim(),
-    siret: $('s_siret').value.trim(),
-    email: $('s_email').value.trim(),
-    phone: $('s_phone').value.trim(),
-    iban: $('s_iban').value.replace(/\s/g, ''),
-    bic: $('s_bic').value.trim(),
-    bank: $('s_bank').value.trim(),
-  };
+function readSellerForm() {
+  return normalizeSeller(Object.fromEntries(
+    Object.keys(state.seller).map(k => [k, $('s_' + k).value])));
+}
+function fillSellerForm(seller) {
+  for (const [k, v] of Object.entries(seller)) $('s_' + k).value = v;
+  refreshInlineValidation();
 }
 function collectBoilerplate() {
   return {
@@ -1972,24 +1981,7 @@ function collectBoilerplate() {
   };
 }
 function collectSeller() {
-  return { ...collectSellerStammdaten(), ...collectBoilerplate() };
-}
-function applySellerStammdaten(s) {
-  $('s_name').value = nullishToString(s.name);
-  $('s_name2').value = nullishToString(s.name2);
-  $('s_line1').value = nullishToString(s.line1);
-  $('s_zip').value = nullishToString(s.zip);
-  $('s_city').value = nullishToString(s.city);
-  $('s_country').value = nullishToString(s.country, 'DE');
-  $('s_vat').value = nullishToString(s.vat);
-  $('s_siret').value = nullishToString(s.siret);
-  $('s_email').value = nullishToString(s.email);
-  $('s_phone').value = nullishToString(s.phone);
-  $('s_iban').value = nullishToString(s.iban);
-  $('s_bic').value = nullishToString(s.bic);
-  $('s_bank').value = nullishToString(s.bank);
-  if (typeof refreshInlineValidation === 'function') refreshInlineValidation();
-  if (typeof schedulePreviewRender === 'function') schedulePreviewRender();
+  return { ...state.seller, ...collectBoilerplate() };
 }
 function applyBoilerplate(b) {
   $('r_intro').value = nullishToString(b.intro);
@@ -1999,13 +1991,6 @@ function applyBoilerplate(b) {
   $('r_footnote').value = nullishToString(b.footnote);
   if (typeof updateTextBlockDirtyUI === 'function') {
     TEXT_BLOCKS.forEach(updateTextBlockDirtyUI);
-  }
-}
-function applySeller(s) {
-  applySellerStammdaten(s);
-  if (s.intro !== undefined || s.payment_note !== undefined || s.greeting !== undefined ||
-      s.signature !== undefined || s.footnote !== undefined) {
-    applyBoilerplate(s);
   }
 }
 
@@ -2326,6 +2311,39 @@ async function saveNumberPattern(pattern) {
   store.set(NUMBER_PATTERN_KEY, pattern);
 }
 
+function dueDateFor(dateISO) {
+  const [y, m, d] = (dateISO || todayLocalISO()).split('-').map(Number);
+  const due = new Date(y, m - 1, d);
+  due.setDate(due.getDate() + state.dueDays);
+  return todayLocalISO(due);
+}
+
+function collectInvoice() {
+  const mode = $('r_taxmode').value;
+  const date = $('r_date').value;
+  const items = state.items.map(it => ({ ...it }));
+  return {
+    seller: { ...state.seller },
+    buyer: collectBuyer(),
+    number: $('r_number').value.trim(),
+    date,
+    delivery: $('r_delivery').value,
+    deliveryEnd: $('r_delivery_end').value,
+    due: dueDateFor(date),
+    currency: $('r_currency').value || 'EUR',
+    mode,
+    note: $('r_note').value.trim(),
+    project: $('r_project').value.trim(),
+    category: $('r_category').value.trim(),
+    texts: collectBoilerplate(),
+    items,
+    totals: computeTotals(items, mode),
+    invoiceLang: INVOICE_LANG || '',
+    font: state.font,
+    layout: state.layout,
+  };
+}
+
 // -------- Filename pattern --------
 const FILENAME_KEY = 'erechnung:filename:v1';
 
@@ -2338,15 +2356,15 @@ function sanitizeFilename(s) {
     .trim();
 }
 
-function resolveFilenamePattern(pattern) {
+function resolveFilenamePattern(pattern, invoice = collectInvoice()) {
   const tokens = {
-    '{nr}':       $('r_number').value.trim(),
-    '{project}':  $('r_project').value.trim(),
-    '{buyer}':    $('b_name').value.trim(),
-    '{date}':     $('r_date').value ? $('r_date').value.replace(/-/g, '') : '',
-    '{category}': $('r_category').value.trim(),
-    '{seller}':   $('s_name').value.trim(),
-    '{layout}':   state.layout,
+    '{nr}':       invoice.number,
+    '{project}':  invoice.project,
+    '{buyer}':    invoice.buyer.name,
+    '{date}':     dateCompact(invoice.date),
+    '{category}': invoice.category,
+    '{seller}':   invoice.seller.name,
+    '{layout}':   invoice.layout,
   };
   let result = pattern || '{nr}';
   for (const [tok, val] of Object.entries(tokens)) {
@@ -2708,50 +2726,49 @@ async function saveYoYYear(currency, year, monthlyValues) {
   await persistYoYData();
 }
 
-function buildHistorySnapshot() {
-  const totals = calcTotals();
-  const currency = $('r_currency').value || 'EUR';
+function buildHistorySnapshot(invoice) {
+  const { texts, totals } = invoice;
   return {
     v: 1,
     ts: Date.now(),
-    number: $('r_number').value.trim(),
-    date: $('r_date').value,
+    number: invoice.number,
+    date: invoice.date,
     total: totals.grand,
     net: totals.net,
     tax: totals.tax,
-    currency,
-    buyerName: $('b_name').value.trim(),
+    currency: invoice.currency,
+    buyerName: invoice.buyer.name,
     form: {
-      seller: collectSeller(),
-      buyer: collectBuyer(),
-      items: state.items.map(it => ({
+      seller: { ...invoice.seller, ...texts },
+      buyer: invoice.buyer,
+      items: invoice.items.map(it => ({
         desc: it.desc, qty: it.qty, unit: it.unit,
         price: it.price, vat: it.vat,
       })),
-      number: $('r_number').value,
-      date: $('r_date').value,
-      delivery: $('r_delivery').value,
-      deliveryEnd: $('r_delivery_end').value,
-      due: $('r_due').value,
-      project: $('r_project').value,
-      category: $('r_category').value,
-      taxmode: $('r_taxmode').value,
-      currency,
-      intro: $('r_intro').value,
-      paymentNote: $('r_payment_note').value,
-      greeting: $('r_greeting').value,
-      signature: $('r_signature').value,
-      footnote: $('r_footnote').value,
-      invoiceLang: INVOICE_LANG || '',
-      font: state.font,
-      layout: state.layout,
+      number: invoice.number,
+      date: invoice.date,
+      delivery: invoice.delivery,
+      deliveryEnd: invoice.deliveryEnd,
+      due: invoice.due,
+      project: invoice.project,
+      category: invoice.category,
+      taxmode: invoice.mode,
+      currency: invoice.currency,
+      intro: texts.intro,
+      paymentNote: texts.payment_note,
+      greeting: texts.greeting,
+      signature: texts.signature,
+      footnote: texts.footnote,
+      invoiceLang: invoice.invoiceLang,
+      font: invoice.font,
+      layout: invoice.layout,
     },
   };
 }
 
-async function recordHistoryEntry(mode = 'exported') {
+async function recordHistoryEntry(invoice, mode = 'exported') {
   if (!state.historyEnabled) return;
-  const snap = buildHistorySnapshot();
+  const snap = buildHistorySnapshot(invoice);
   snap.status = mode;
   state.history.unshift(snap);
   if (state.history.length > HISTORY_LIMIT) {
@@ -3050,7 +3067,7 @@ function openPastInvoiceModal() {
   $('past_total').value = '';
   $('past_currency').value = $('r_currency').value || 'EUR';
   $('past_taxmode').value = $('r_taxmode').value || 'S';
-  $('past_vat_rate').value = String(defaultVatForCountry($('s_country').value));
+  $('past_vat_rate').value = String(defaultVatForCountry(state.seller.country));
   $('past_number').value = '';
   $('past_project').value = '';
   $('past_category').value = '';
@@ -4203,7 +4220,7 @@ function addItem(data = {}) {
     qty: itemAmount(data.qty, 1),
     unit: data.unit || 'C62',
     price: itemAmount(data.price, 0),
-    vat: data.vat ?? defaultVatForCountry($('s_country')?.value),
+    vat: data.vat ?? defaultVatForCountry(state.seller.country),
   };
   state.items.push(item);
   renderItems();
@@ -4216,7 +4233,7 @@ function addItemAfter(idx, data = {}) {
     qty: itemAmount(data.qty, 1),
     unit: data.unit || 'C62',
     price: itemAmount(data.price, 0),
-    vat: data.vat ?? defaultVatForCountry($('s_country')?.value),
+    vat: data.vat ?? defaultVatForCountry(state.seller.country),
   };
   state.items.splice(idx + 1, 0, item);
   renderItems();
@@ -4224,7 +4241,7 @@ function addItemAfter(idx, data = {}) {
 }
 
 function applyCountryDefaultVat() {
-  const rate = defaultVatForCountry($('s_country').value);
+  const rate = defaultVatForCountry(state.seller.country);
   if (!state.items.length) return;
   let changed = false;
   for (const it of state.items) {
@@ -4654,29 +4671,20 @@ function defaultVatForCountry(cc) {
 }
 
 // -------- XML generation (Factur-X EN 16931 / Comfort) --------
-function buildXML() {
-  const seller = collectSeller();
-  const buyer = collectBuyer();
-  const number = $('r_number').value.trim();
-  const date = $('r_date').value;
-  const delivery = $('r_delivery').value || date;
-  const deliveryEnd = $('r_delivery_end').value;
-  const due = $('r_due').value;
-  const currency = $('r_currency').value;
-  const mode = $('r_taxmode').value;
-  const note = $('r_note').value.trim();
+function buildXML(invoice = collectInvoice()) {
+  const { seller, buyer, number, date, deliveryEnd, due, currency, mode, note, totals } = invoice;
+  const delivery = invoice.delivery || date;
 
-  const blocking = collectInvoiceProblems().filter(p => p.blocking);
+  const blocking = collectInvoiceProblems(invoice).filter(p => p.blocking);
   if (blocking.length) throw new Error(blocking.map(problemText).join(' · '));
 
-  const totals = calcTotals();
   const taxGroups = totals.groups;
 
   const reverseChargeNote = mode === 'S' ? '' : tInvoice('rc_note' + (mode === 'AE' ? '' : '_' + mode));
 
   const guidelineID = 'urn:cen.eu:en16931:2017';
 
-  const itemsXML = state.items.map((it, i) => {
+  const itemsXML = invoice.items.map((it, i) => {
     const lineNet = round2((Number(it.qty) || 0) * (Number(it.price) || 0));
     const rate = mode === 'S' ? (Number(it.vat) || 0) : 0;
     return `
@@ -5226,8 +5234,8 @@ async function downloadBlob(blob, filename) {
   return true;
 }
 
-function exportPreflight(trigger) {
-  const blocking = collectInvoiceProblems().filter(p => p.blocking);
+function exportPreflight(trigger, invoice) {
+  const blocking = collectInvoiceProblems(invoice).filter(p => p.blocking);
   if (blocking.length === 0) {
     closeValidatePopover();
     return true;
@@ -5241,10 +5249,11 @@ function exportPreflight(trigger) {
 }
 
 $('btnXML').addEventListener('click', async () => {
-  if (!exportPreflight($('btnXML'))) return;
+  const invoice = collectInvoice();
+  if (!exportPreflight($('btnXML'), invoice)) return;
   try {
-    const xml = buildXML();
-    const number = $('r_number').value.trim() || 'rechnung';
+    const xml = buildXML(invoice);
+    const number = invoice.number || 'rechnung';
     if (!(await downloadBlob(new Blob([xml], { type: 'application/xml' }), `${number}.xml`))) return;
     toast(t('msg_xml_done'), 'ok');
   } catch (e) {
@@ -5295,8 +5304,7 @@ function revealField(id) {
   return true;
 }
 
-function countryProblem(field, missingKey) {
-  const value = $(field).value.trim();
+function countryProblem(value, field, missingKey) {
   if (!value) return { bad: true, key: missingKey, field, blocking: true };
   try {
     normalizeCountry(value);
@@ -5310,22 +5318,22 @@ function problemText(p) {
   return p.text || t(p.key, p.vars);
 }
 
-function collectInvoiceProblems() {
-  const mode = $('r_taxmode').value;
-  const nums = state.items.map(it => (Number(it.qty) || 0) * (Number(it.price) || 0));
-  const iban = $('s_iban').value.trim();
+function collectInvoiceProblems(invoice = collectInvoice()) {
+  const { mode, seller, buyer, items } = invoice;
+  const nums = items.map(it => (Number(it.qty) || 0) * (Number(it.price) || 0));
+  const iban = seller.iban;
   return [
-    { bad: !$('r_number').value.trim(), key: 'validate_missing_number', field: 'r_number', blocking: true },
-    { bad: !$('r_date').value, key: 'validate_missing_date', field: 'r_date', blocking: true },
-    { bad: !$('s_name').value.trim(), key: 'validate_missing_seller_name', field: 's_name', blocking: true },
-    { bad: !$('b_name').value.trim(), key: 'validate_missing_buyer_name', field: 'b_name', blocking: true },
-    countryProblem('s_country', 'validate_missing_seller_country'),
-    countryProblem('b_country', 'validate_missing_buyer_country'),
-    { bad: mode === 'AE' && !$('s_vat').value.trim(), key: 'validate_rc_seller_vat', field: 's_vat', blocking: true },
-    { bad: mode === 'AE' && !$('b_vat').value.trim(), key: 'validate_rc_buyer_vat', field: 'b_vat', blocking: true },
-    { bad: state.items.length === 0, key: 'validate_missing_items', tab: 'items', blocking: true },
-    { bad: mode === 'S' && !$('s_vat').value.trim(), key: 'validate_recommend_seller_vat', field: 's_vat' },
-    { bad: mode === 'O' && !!($('s_vat').value.trim() || $('b_vat').value.trim()), key: 'validate_o_vat_ids', field: 's_vat' },
+    { bad: !invoice.number, key: 'validate_missing_number', field: 'r_number', blocking: true },
+    { bad: !invoice.date, key: 'validate_missing_date', field: 'r_date', blocking: true },
+    { bad: !seller.name, key: 'validate_missing_seller_name', field: 's_name', blocking: true },
+    { bad: !buyer.name, key: 'validate_missing_buyer_name', field: 'b_name', blocking: true },
+    countryProblem(seller.country, 's_country', 'validate_missing_seller_country'),
+    countryProblem(buyer.country, 'b_country', 'validate_missing_buyer_country'),
+    { bad: mode === 'AE' && !seller.vat, key: 'validate_rc_seller_vat', field: 's_vat', blocking: true },
+    { bad: mode === 'AE' && !buyer.vat, key: 'validate_rc_buyer_vat', field: 'b_vat', blocking: true },
+    { bad: items.length === 0, key: 'validate_missing_items', tab: 'items', blocking: true },
+    { bad: mode === 'S' && !seller.vat, key: 'validate_recommend_seller_vat', field: 's_vat' },
+    { bad: mode === 'O' && !!(seller.vat || buyer.vat), key: 'validate_o_vat_ids', field: 's_vat' },
     { bad: !nums.every(x => x >= 0), key: 'validate_negative_amounts', tab: 'items' },
     { bad: !!iban && !isValidIBAN(iban), key: 'validate_invalid_iban', field: 's_iban' },
   ].filter(p => p.bad);
@@ -5371,7 +5379,8 @@ $('btnValidate').addEventListener('click', () => {
   if (!pop) return;
   if (layer('validatePopover').open) { closeValidatePopover(); return; }
 
-  const found = collectInvoiceProblems();
+  const invoice = collectInvoice();
+  const found = collectInvoiceProblems(invoice);
   const ibanProblems = found.filter(p => p.key === 'validate_invalid_iban');
   const fieldProblems = found.filter(p => p.key !== 'validate_invalid_iban');
   const blocked = found.some(p => p.blocking);
@@ -5380,7 +5389,7 @@ $('btnValidate').addEventListener('click', () => {
   const passes = [];
   if (!blocked) {
     try {
-      const xml = buildXML();
+      const xml = buildXML(invoice);
       const doc = new DOMParser().parseFromString(xml, 'application/xml');
       const errNode = doc.getElementsByTagName('parsererror')[0]
         || (doc.documentElement && doc.documentElement.tagName === 'parsererror' ? doc.documentElement : null);
@@ -5392,8 +5401,7 @@ $('btnValidate').addEventListener('click', () => {
   }
 
   if (fieldProblems.length === 0) passes.push(t('validate_pass_fields'));
-  const iban = $('s_iban').value.trim();
-  if (iban && ibanProblems.length === 0) passes.push(t('validate_pass_iban'));
+  if (invoice.seller.iban && ibanProblems.length === 0) passes.push(t('validate_pass_iban'));
 
   const problems = [...xmlProblems, ...fieldProblems, ...ibanProblems];
   renderValidatePopover(problems, passes,
@@ -5428,8 +5436,8 @@ function base64ToBytes(b64) {
   return out;
 }
 
-async function loadInvoiceFonts(pdfDoc) {
-  const key = FONT_OPTIONS[state.font] ? state.font : DEFAULT_FONT_KEY;
+async function loadInvoiceFonts(pdfDoc, fontKey) {
+  const key = FONT_OPTIONS[fontKey] ? fontKey : DEFAULT_FONT_KEY;
   if (!_fontDataCache[key]) {
     try {
       const data = (typeof FONT_DATA !== 'undefined') && FONT_DATA[key];
@@ -5540,10 +5548,10 @@ function loadInvoiceSettings() {
   $('invoiceLangSelect').value = INVOICE_LANG || '';
 }
 
-async function generateInvoicePDF() {
+async function generateInvoicePDF(invoice = collectInvoice()) {
   const pdfDoc = await PDFDocument.create();
-  const ctx = await buildInvoiceContext(pdfDoc);
-  const renderer = (LAYOUTS[state.layout] || LAYOUTS[DEFAULT_LAYOUT]).render;
+  const ctx = await buildInvoiceContext(pdfDoc, invoice);
+  const renderer = (LAYOUTS[invoice.layout] || LAYOUTS[DEFAULT_LAYOUT]).render;
   await renderer(pdfDoc, ctx);
   return pdfDoc;
 }
@@ -5553,26 +5561,16 @@ async function generatePreviewPDFBytes() {
   return pdfDoc.save({ useObjectStreams: false });
 }
 
-async function buildInvoiceContext(pdfDoc) {
-  const fonts = await loadInvoiceFonts(pdfDoc);
+async function buildInvoiceContext(pdfDoc, invoice) {
+  const fonts = await loadInvoiceFonts(pdfDoc, invoice.font);
 
-  const seller = collectSeller();
-  const buyer = collectBuyer();
-  const mode = $('r_taxmode').value;
-  const number = $('r_number').value.trim();
-  const date = $('r_date').value;
-  const delivery = $('r_delivery').value || date;
-  const deliveryEnd = $('r_delivery_end').value;
-  const due = $('r_due').value;
-  const currency = $('r_currency').value;
-  const project = $('r_project').value.trim();
-  const category = $('r_category').value.trim();
-  const intro = $('r_intro').value.trim();
-  const paymentNoteTpl = $('r_payment_note').value.trim();
-  const greeting = $('r_greeting').value.trim();
-  const signature = ($('r_signature').value.trim() || seller.name || '');
-  const footnote = $('r_footnote').value.trim();
-  const totals = calcTotals();
+  const { seller, buyer, mode, number, date, deliveryEnd, due, currency, project, category, texts, totals } = invoice;
+  const delivery = invoice.delivery || date;
+  const intro = texts.intro.trim();
+  const paymentNoteTpl = texts.payment_note.trim();
+  const greeting = texts.greeting.trim();
+  const signature = texts.signature.trim() || seller.name || '';
+  const footnote = texts.footnote.trim();
   const currencySym = currencySymbol(currency) || currency;
 
   const fmtDate = (iso) => {
@@ -5588,7 +5586,7 @@ async function buildInvoiceContext(pdfDoc) {
     seller, buyer,
     mode, number, date, delivery, deliveryEnd, due, currency, currencySym,
     project, category, intro, paymentNote, greeting, signature, footnote,
-    items: state.items,
+    items: invoice.items,
     totals,
     fmtDate, fmtMoney,
     countryName,
@@ -5709,7 +5707,7 @@ function setPDFTrailerID(pdfDoc) {
 }
 
 // -------- PDF: embed XML into given pdfDoc --------
-async function embedFacturXIntoPDF(pdfDoc, xml) {
+async function embedFacturXIntoPDF(pdfDoc, xml, invoice) {
   const xmlBytes = new TextEncoder().encode(xml);
   await pdfDoc.attach(xmlBytes, 'factur-x.xml', {
     mimeType: 'application/xml',
@@ -5720,8 +5718,8 @@ async function embedFacturXIntoPDF(pdfDoc, xml) {
   });
 
   const docTitleWord = tInvoice('pdf_doc_title');
-  const number = $('r_number').value.trim() || docTitleWord;
-  const sellerName = $('s_name').value.trim();
+  const number = invoice.number || docTitleWord;
+  const sellerName = invoice.seller.name;
   const producer = tInvoice('pdf_doc_producer');
   pdfDoc.setTitle(`${docTitleWord} ${number}`);
   pdfDoc.setAuthor(sellerName);
@@ -5743,25 +5741,26 @@ async function embedFacturXIntoPDF(pdfDoc, xml) {
 
 $('btnPDF').addEventListener('click', async () => {
   const btn = $('btnPDF');
-  if (!exportPreflight(btn)) return;
+  const invoice = collectInvoice();
+  if (!exportPreflight(btn, invoice)) return;
 
   try {
     btn.disabled = true;
     btn.textContent = t('btn_create_pdf_progress');
 
-    const xml = buildXML();
-    const outName = resolveFilenamePattern($('r_filename').value) + '.pdf';
-    const pdfDoc = await generateInvoicePDF();
+    const xml = buildXML(invoice);
+    const outName = resolveFilenamePattern($('r_filename').value, invoice) + '.pdf';
+    const pdfDoc = await generateInvoicePDF(invoice);
 
-    await embedFacturXIntoPDF(pdfDoc, xml);
+    await embedFacturXIntoPDF(pdfDoc, xml, invoice);
 
     setPDFTrailerID(pdfDoc);
 
     const outBytes = await pdfDoc.save({ useObjectStreams: false });
     const blob = new Blob([outBytes], { type: 'application/pdf' });
     if (!(await downloadBlob(blob, outName))) return;
-    await recordInvoiceNumber($('r_number').value);
-    await recordHistoryEntry();
+    await recordInvoiceNumber(invoice.number);
+    await recordHistoryEntry(invoice);
     toast(`${t('msg_pdf_done')} ${outName}\n${t('msg_pdf_done_2')}`, 'ok');
   } catch (e) {
     console.error(e);
@@ -6074,11 +6073,7 @@ async function applyBackupPayload(payload, issues) {
     const buyerCount = Array.isArray(payload.buyers) ? payload.buyers.length : 0;
     const footnoteCount = Array.isArray(payload.footnotes) ? payload.footnotes.length : 0;
 
-    if (payload.seller) {
-      store.set(STORAGE_KEY, JSON.stringify(payload.seller));
-      applySellerStammdaten(payload.seller);
-      updateSellerChip();
-    }
+    if (payload.seller) setSeller(payload.seller, { retuneItems: false });
     if (payload.boilerplate && typeof payload.boilerplate === 'object') {
       store.set(BOILERPLATE_KEY, JSON.stringify(payload.boilerplate));
       await loadBoilerplateForLang(effectiveInvoiceLang());
@@ -6200,7 +6195,7 @@ async function applyBackupPayload(payload, issues) {
 // -------- Seller configured check --------
 
 function isSellerConfigured() {
-  const s = collectSellerStammdaten();
+  const s = state.seller;
   return Boolean(s.name && (s.line1 || s.city || s.country));
 }
 
@@ -6673,18 +6668,19 @@ async function runEmbedXML() {
     btn.disabled = true;
     btn.textContent = t('btn_embed_progress');
 
-    const xml = buildXML();
+    const invoice = collectInvoice();
+    const xml = buildXML(invoice);
     const pdfBytes = await state.pdfFile.arrayBuffer();
     const pdfDoc = await PDFDocument.load(pdfBytes, { updateMetadata: false });
-    await embedFacturXIntoPDF(pdfDoc, xml);
+    await embedFacturXIntoPDF(pdfDoc, xml, invoice);
     setPDFTrailerID(pdfDoc);
 
-    const outName = resolveFilenamePattern($('r_filename').value) + '.pdf';
+    const outName = resolveFilenamePattern($('r_filename').value, invoice) + '.pdf';
     const finalBytes = await pdfDoc.save({ useObjectStreams: false });
     const blob = new Blob([finalBytes], { type: 'application/pdf' });
     if (!(await downloadBlob(blob, outName))) return;
 
-    await recordHistoryEntry();
+    await recordHistoryEntry(invoice);
     closeEmbedModal();
     toast(t('msg_embed_done'), 'ok');
   } catch (e) {
@@ -6855,7 +6851,7 @@ function sellerInitials(name) {
 }
 
 function updateSellerChip() {
-  const s = collectSellerStammdaten();
+  const s = state.seller;
   const initials = sellerInitials(s.name);
   const label = s.name
     ? [s.name, s.vat].filter(Boolean).join(' · ')
@@ -6892,16 +6888,13 @@ document.getElementById('sellerChip').addEventListener('click', () => {
   else closeSellerMenu();
 });
 
-let _sellerEditSnapshot = null;
 function startSellerEdit() {
-  _sellerEditSnapshot = collectSellerStammdaten();
+  fillSellerForm(state.seller);
   document.getElementById('sellerRead').hidden = true;
   document.getElementById('sellerEdit').hidden = false;
   $('s_name').focus();
 }
 function cancelSellerEdit() {
-  if (_sellerEditSnapshot) applySellerStammdaten(_sellerEditSnapshot);
-  _sellerEditSnapshot = null;
   document.getElementById('sellerEdit').hidden = true;
   document.getElementById('sellerRead').hidden = false;
   updateSellerChip();
@@ -6910,7 +6903,6 @@ document.getElementById('sellerEditBtn').addEventListener('click', startSellerEd
 document.getElementById('sellerCancelBtn').addEventListener('click', cancelSellerEdit);
 document.getElementById('saveSeller').addEventListener('click', async () => {
   await saveSeller();
-  _sellerEditSnapshot = null;
   document.getElementById('sellerEdit').hidden = true;
   document.getElementById('sellerRead').hidden = false;
   updateSellerChip();
@@ -6942,12 +6934,6 @@ async function loadDueDays() {
 }
 
 function applyDueDays() {
-  const baseStr = $('r_date').value || todayLocalISO();
-  const [y, m, d] = baseStr.split('-').map(Number);
-  const base = new Date(y, m - 1, d);
-  base.setDate(base.getDate() + state.dueDays);
-  const pad = (n) => String(n).padStart(2, '0');
-  $('r_due').value = `${base.getFullYear()}-${pad(base.getMonth() + 1)}-${pad(base.getDate())}`;
   updateDueDateUI();
   if (typeof schedulePreviewRender === 'function') schedulePreviewRender();
 }
@@ -6958,13 +6944,8 @@ function updateDueDateUI() {
   });
   const display = document.getElementById('dueDateDisplay');
   if (display) {
-    const due = $('r_due')?.value;
-    let text = '';
-    if (due) {
-      try { text = '→ ' + parseInvoiceDate(due).toLocaleDateString(CURRENT_LANG); }
-      catch { text = '→ ' + due; }
-    }
-    display.textContent = text;
+    const due = dueDateFor($('r_date').value);
+    display.textContent = '→ ' + parseInvoiceDate(due).toLocaleDateString(CURRENT_LANG);
   }
 }
 
@@ -7081,12 +7062,13 @@ document.getElementById('obFinish').addEventListener('click', async () => {
     toast(t('msg_number_setup_start_invalid'), 'err');
     return;
   }
-  if ($('ob_company').value.trim()) $('s_name').value = $('ob_company').value.trim();
-  if ($('ob_vat').value.trim())     $('s_vat').value = $('ob_vat').value.trim();
-  if ($('ob_country').value.trim()) $('s_country').value = $('ob_country').value.trim().toUpperCase();
-  if ($('ob_iban').value.trim())    $('s_iban').value = $('ob_iban').value.trim();
-  store.set(STORAGE_KEY, JSON.stringify(collectSellerStammdaten()));
-  applyCountryDefaultVat();
+  const entered = {
+    name: $('ob_company').value.trim(),
+    vat: $('ob_vat').value.trim(),
+    country: $('ob_country').value.trim(),
+    iban: $('ob_iban').value.trim(),
+  };
+  setSeller({ ...state.seller, ...Object.fromEntries(Object.entries(entered).filter(([, v]) => v)) });
 
   const pattern = ($('ob_pattern').value || '').trim() || DEFAULT_NUMBER_PATTERN;
   store.set(NUMBER_PATTERN_KEY, pattern);
@@ -7549,7 +7531,7 @@ $('r_filename').addEventListener('input', () => {
   updateFilenamePreview();
   scheduleFilenamePatternSave();
 });
-['r_number', 'r_project', 'b_name', 'r_date', 'r_category', 's_name'].forEach(id => {
+['r_number', 'r_project', 'b_name', 'r_date', 'r_category'].forEach(id => {
   $(id).addEventListener('input', updateFilenamePreview);
 });
 

@@ -17,7 +17,7 @@
 - `openModal`/`closeModal` are the only supported way to open or close a modal. They own the ARIA wiring, moving focus in, the Tab trap and restoring focus. Toggling `.open`/`hidden` by hand leaves keyboard users tabbing through the form behind.
 - Modals stack (stats → YoY backfill, history → past invoice). Everything below the top one gets `inert` (tab order, accessibility tree and pointer events in one attribute), and so does a modal that is animating out. `#toastHost` lives outside `.app-shell` so an error raised during a modal is still announced.
 - The dialog is named from its own heading, and **focus moves to the dialog box itself**, not to a guessed first control. A screen reader announces the dialog, and focus can't land on something invisible such as the `opacity:0` `#historyEnable` checkbox.
-- "Visible focusables" excludes 1×1 clipped helpers (visually-hidden file inputs, the mirrored `#r_due` and layout select), which a plain size test would let through.
+- "Visible focusables" excludes 1×1 clipped helpers (the visually hidden file inputs), which a plain size test would let through.
 - Tab wraps inside the dialog explicitly. `inert` already removes the page behind it, and this also stops Tab stepping out into the browser chrome. Closing returns focus to the opener.
 
 ### Tabs
