@@ -11,6 +11,7 @@ import fontkit from '@pdf-lib/fontkit';
 import pako from 'pako';
 import { FONT_DATA } from './fonts.js';
 import { fmt, fmtPDF, round2 } from './utils.js';
+import { Spring, springConfig, reducedMotion, rubberband, unrubberband } from './motion.js';
 
 // -------- State --------
 const STORAGE_KEY = 'erechnung:seller:v1';
@@ -5826,12 +5827,27 @@ function syncPreviewResizerAria() {
   handle.setAttribute('aria-valuenow', Math.round($('previewPane').getBoundingClientRect().width));
 }
 
+// The width is written as the pane's own flex-basis, not as a custom
+// property on #appCard: a property set there inherits into the whole form,
+// and changing it every frame of a drag recalculates style for all of it.
+function applyPreviewWidth(px) {
+  $('previewPane').style.flexBasis = px + 'px';
+}
+
 function setPreviewWidth(px) {
   const width = Math.round(Math.min(Math.max(px, PREVIEW_MIN_WIDTH), previewMaxWidth()));
-  $('appCard').style.setProperty('--preview-width', width + 'px');
+  applyPreviewWidth(width);
   syncPreviewResizerAria();
   return width;
 }
+
+// Past either limit the divider follows with growing resistance instead of
+// stopping dead (apple-design §9), and on release springs back to the limit
+// with the pointer's velocity — the one place in the app a spring may
+// bounce, because the gesture carried momentum. While the pointer or the
+// spring is moving, html.preview-resizing lifts the CSS width limits and
+// keeps the PDF from re-rendering; it renders once, after the settle.
+const PREVIEW_RUBBER_DIMENSION = 120;
 
 async function setupPreviewResizer() {
   const handle = $('previewResizer');
@@ -5839,42 +5855,100 @@ async function setupPreviewResizer() {
   // Applied unclamped: a width saved in a large window comes back once the
   // window is large enough again, and CSS limits it until then.
   const saved = Number(await store.get(PREVIEW_WIDTH_KEY));
-  if (saved > 0) $('appCard').style.setProperty('--preview-width', saved + 'px');
+  if (saved > 0) applyPreviewWidth(saved);
   syncPreviewResizerAria();
 
+  const spring = new Spring(0, { precision: 0.1, onUpdate: applyPreviewWidth });
+  let dragging = false;
   let startX = 0;
+  let startRaw = 0;
   let startWidth = 0;
-  let width = 0;
-  handle.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0) return;
-    e.preventDefault();
-    handle.setPointerCapture(e.pointerId);
-    startX = e.clientX;
-    startWidth = width = pane.getBoundingClientRect().width;
+  let history = [];  // recent { t, w } samples for the release velocity
+
+  const limits = () => [PREVIEW_MIN_WIDTH, previewMaxWidth()];
+  // Raw (pointer-driven) width -> on-screen width, rubber-banded past a limit.
+  const toVisual = (raw) => {
+    const [min, max] = limits();
+    if (raw < min) return min - rubberband(min - raw, PREVIEW_RUBBER_DIMENSION);
+    if (raw > max) return max + rubberband(raw - max, PREVIEW_RUBBER_DIMENSION);
+    return raw;
+  };
+  const toRaw = (visual) => {
+    const [min, max] = limits();
+    if (visual < min) return min - unrubberband(min - visual, PREVIEW_RUBBER_DIMENSION);
+    if (visual > max) return max + unrubberband(visual - max, PREVIEW_RUBBER_DIMENSION);
+    return visual;
+  };
+  const begin = () => {
     previewResizing = true;
     document.documentElement.classList.add('preview-resizing');
-  });
-  handle.addEventListener('pointermove', (e) => {
-    if (previewResizing) width = setPreviewWidth(startWidth + startX - e.clientX);
-  });
-  const endDrag = () => {
-    if (!previewResizing) return;
+  };
+  const finish = (width) => {
     previewResizing = false;
     document.documentElement.classList.remove('preview-resizing');
-    if (width === startWidth) return;
-    store.set(PREVIEW_WIDTH_KEY, String(width));
+    syncPreviewResizerAria();
+    if (Math.round(width) === Math.round(startWidth)) return;
+    store.set(PREVIEW_WIDTH_KEY, String(Math.round(width)));
     // Not schedulePreviewRender: a release at a limit can leave the cursor
     // over the pane, and the hover pause would keep the PDF at its old scale.
     if (previewRenderTimer) { clearTimeout(previewRenderTimer); previewRenderTimer = null; }
     renderPreviewNow();
+  };
+  // Spring to `target` (already a legal width); finish once it settles.
+  const settleTo = async (target, opts) => {
+    if (reducedMotion()) { spring.jump(target); finish(target); return; }
+    if (await spring.to(target, opts)) finish(target);
+  };
+
+  handle.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    handle.setPointerCapture(e.pointerId);
+    // Grabbing it mid-spring takes over from where it is on screen.
+    const current = pane.getBoundingClientRect().width;
+    if (!spring.running) startWidth = current;
+    spring.stop();
+    dragging = true;
+    startX = e.clientX;
+    startRaw = toRaw(current);
+    history = [{ t: e.timeStamp, w: current }];
+    begin();
+  });
+  handle.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    const w = toVisual(startRaw + startX - e.clientX);
+    applyPreviewWidth(w);
+    history.push({ t: e.timeStamp, w });
+    while (history.length > 2 && e.timeStamp - history[0].t > 100) history.shift();
+  });
+  const endDrag = (e) => {
+    if (!dragging) return;
+    dragging = false;
+    const w = pane.getBoundingClientRect().width;
+    const first = history[0];
+    const dt = (e.timeStamp - first.t) / 1000;
+    const velocity = dt > 0 ? (w - first.w) / dt : 0;
+    const [min, max] = limits();
+    const target = Math.min(Math.max(w, min), max);
+    spring.jump(w);
+    if (target === w) { finish(w); return; }
+    settleTo(target, { velocity, ...springConfig('bounce') });
   };
   handle.addEventListener('pointerup', endDrag);
   handle.addEventListener('pointercancel', endDrag);
   handle.addEventListener('keydown', (e) => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
     e.preventDefault();
-    const step = e.key === 'ArrowLeft' ? PREVIEW_RESIZE_KEY_STEP : -PREVIEW_RESIZE_KEY_STEP;
-    store.set(PREVIEW_WIDTH_KEY, String(setPreviewWidth(pane.getBoundingClientRect().width + step)));
+    const dir = e.key === 'ArrowLeft' ? 1 : -1;
+    const [min, max] = limits();
+    const from = spring.running ? spring.target : pane.getBoundingClientRect().width;
+    if (!spring.running) { startWidth = from; spring.jump(pane.getBoundingClientRect().width); }
+    const target = Math.min(Math.max(from + dir * PREVIEW_RESIZE_KEY_STEP, min), max);
+    begin();
+    // Already at the limit: a small push past it and back says "this is the
+    // end" instead of the key doing nothing at all.
+    if (Math.abs(target - from) < 0.5) settleTo(target, { velocity: dir * 420, ...springConfig('bounce') });
+    else settleTo(target, springConfig('fast'));
   });
 }
 

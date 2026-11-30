@@ -1271,7 +1271,7 @@ summary.section-caption::after {
 /* === 13. Preview column =================================================== */
 
 .preview-col {
-  flex: 0 1 var(--preview-width, 500px);
+  flex: 0 1 500px;                /* the resizer sets flex-basis inline */
   min-width: 360px;
   background: var(--panel);
   padding: 26px 28px;
@@ -1363,6 +1363,11 @@ html.preview-resizing .preview-resizer::after {
   width: 3px;
   background: var(--accent-fg);
 }
+/* While the divider is dragged or springing back, its limits are soft:
+   main.js rubber-bands past them and springs back, so the hard CSS limits
+   have to step aside until it settles. */
+html.preview-resizing .form-col { min-width: 0; }
+html.preview-resizing.desktop .preview-col { min-width: 0; max-width: none; }
 /* The PDF iframe would swallow pointer events and stall the drag. */
 html.preview-resizing { cursor: col-resize; -webkit-user-select: none; user-select: none; }
 html.preview-resizing .preview-frame { pointer-events: none; }
