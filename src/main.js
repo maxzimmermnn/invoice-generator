@@ -305,7 +305,7 @@ const I18N = {
     validate_pass_iban: 'IBAN-Prüfsumme gültig',
     validate_footer: 'Nicht blockierend — Export ist trotzdem möglich.',
     validate_footer_blocking: 'Diese Punkte verhindern den Export. Auf einen Punkt klicken, um zum Feld zu springen.',
-    msg_export_blocked: 'Export nicht möglich: {n} Pflichtangabe(n) fehlen.',
+    msg_export_blocked: 'Export nicht möglich: zuerst {n} Problem(e) beheben.',
     history_autosave: 'Auto-Speichern',
     history_count_label: '{n} / {limit} gespeichert',
     th_number: 'Nr.',
@@ -576,15 +576,8 @@ const I18N = {
     rc_note_O: 'Nicht im Anwendungsbereich der Umsatzsteuer.',
     xml_sepa_info: 'SEPA-Überweisung',
     xml_payable_by: 'Zahlbar bis {date}',
-    err_no_number: 'Rechnungsnummer fehlt.',
-    err_no_date: 'Rechnungsdatum fehlt.',
-    err_no_seller_name: 'Verkäufer-Name fehlt.',
-    err_no_buyer_name: 'Käufer-Name fehlt.',
-    err_no_items: 'Mindestens eine Position erforderlich.',
     err_country_required: 'Land ist erforderlich (ISO-Code wie DE, FR, GB).',
     err_country_unknown: 'Unbekanntes Land: "{input}". Bitte ISO 3166-1 alpha-2 verwenden (z.B. DE, FR, GB).',
-    err_rc_seller_vat: 'Reverse-Charge: Verkäufer benötigt eine USt-IdNr (BT-31). SIRET / Handelsregister-Nr. allein genügt nicht.',
-    err_rc_buyer_vat: 'Reverse-Charge: Käufer benötigt eine USt-IdNr (BT-48). SIRET / Handelsregister-Nr. allein genügt nicht.',
     err_iban_format: 'IBAN-Format ungültig (2 Buchstaben + Ziffern, 15-34 Zeichen).',
     err_iban_checksum: 'IBAN-Prüfsumme stimmt nicht.',
     err_vat_format_de: 'Format: DE + 9 Ziffern.',
@@ -837,7 +830,7 @@ const I18N = {
     validate_pass_iban: 'IBAN checksum valid',
     validate_footer: 'Non-blocking — you can still export.',
     validate_footer_blocking: 'These stop the export. Click one to jump to its field.',
-    msg_export_blocked: 'Cannot export: {n} required field(s) missing.',
+    msg_export_blocked: 'Cannot export: fix {n} problem(s) first.',
     history_autosave: 'Auto-save',
     history_count_label: '{n} / {limit} saved',
     th_number: 'No.',
@@ -1108,15 +1101,8 @@ const I18N = {
     rc_note_O: 'Out of scope of VAT.',
     xml_sepa_info: 'SEPA credit transfer',
     xml_payable_by: 'Payable by {date}',
-    err_no_number: 'Invoice number is missing.',
-    err_no_date: 'Invoice date is missing.',
-    err_no_seller_name: 'Seller name is missing.',
-    err_no_buyer_name: 'Buyer name is missing.',
-    err_no_items: 'At least one line item is required.',
     err_country_required: 'Country is required (use ISO code like DE, FR, GB).',
     err_country_unknown: 'Unknown country: "{input}". Use ISO 3166-1 alpha-2 (e.g. DE, FR, GB).',
-    err_rc_seller_vat: 'Reverse charge requires a Seller VAT ID (BT-31). SIRET / legal-registration ID alone is not sufficient.',
-    err_rc_buyer_vat: 'Reverse charge requires a Buyer VAT ID (BT-48). SIRET / legal-registration ID alone is not sufficient.',
     err_iban_format: 'IBAN format invalid (2 letters + digits, 15-34 chars).',
     err_iban_checksum: 'IBAN checksum mismatch.',
     err_vat_format_de: 'Format: DE + 9 digits.',
@@ -1369,7 +1355,7 @@ const I18N = {
     validate_pass_iban: 'Somme de contrôle IBAN valide',
     validate_footer: 'Non bloquant — l\'export reste possible.',
     validate_footer_blocking: 'Ces points bloquent l\'export. Cliquez sur un point pour aller au champ.',
-    msg_export_blocked: 'Export impossible : {n} champ(s) obligatoire(s) manquant(s).',
+    msg_export_blocked: 'Export impossible : corrigez d\'abord {n} problème(s).',
     history_autosave: 'Sauvegarde auto',
     history_count_label: '{n} / {limit} enregistrées',
     th_number: 'N°',
@@ -1640,15 +1626,8 @@ const I18N = {
     rc_note_O: 'Hors champ d\'application de la TVA.',
     xml_sepa_info: 'Virement SEPA',
     xml_payable_by: 'À régler avant le {date}',
-    err_no_number: 'Numéro de facture manquant.',
-    err_no_date: 'Date de facture manquante.',
-    err_no_seller_name: 'Nom du vendeur manquant.',
-    err_no_buyer_name: 'Nom de l\'acheteur manquant.',
-    err_no_items: 'Au moins une ligne est requise.',
     err_country_required: 'Pays requis (utilisez un code ISO tel que DE, FR, GB).',
     err_country_unknown: 'Pays inconnu : « {input} ». Utilisez ISO 3166-1 alpha-2 (ex. DE, FR, GB).',
-    err_rc_seller_vat: 'Autoliquidation : numéro de TVA vendeur requis (BT-31). Le SIRET seul ne suffit pas.',
-    err_rc_buyer_vat: 'Autoliquidation : numéro de TVA acheteur requis (BT-48). Le SIRET seul ne suffit pas.',
     err_iban_format: 'Format IBAN invalide (2 lettres + chiffres, 15-34 caractères).',
     err_iban_checksum: 'Somme de contrôle IBAN incorrecte.',
     err_vat_format_de: 'Format : DE + 9 chiffres.',
@@ -4682,18 +4661,6 @@ function defaultVatForCountry(cc) {
   return DEFAULT_VAT_BY_COUNTRY[k] ?? 20;
 }
 
-function validateInvoiceForReverseCharge(seller, buyer, itemsXML, taxBreakdownXML) {
-  const combined = String(itemsXML || '') + String(taxBreakdownXML || '');
-  const usesReverseCharge = /<ram:CategoryCode>AE<\/ram:CategoryCode>/.test(combined);
-  if (!usesReverseCharge) return;
-  if (!seller.vat) {
-    throw new Error(t('err_rc_seller_vat'));
-  }
-  if (!buyer.vat) {
-    throw new Error(t('err_rc_buyer_vat'));
-  }
-}
-
 // -------- XML generation (Factur-X EN 16931 / Comfort) --------
 function buildXML() {
   const seller = collectSeller();
@@ -4707,11 +4674,8 @@ function buildXML() {
   const mode = $('r_taxmode').value;
   const note = $('r_note').value.trim();
 
-  if (!number) throw new Error(t('err_no_number'));
-  if (!date) throw new Error(t('err_no_date'));
-  if (!seller.name) throw new Error(t('err_no_seller_name'));
-  if (!buyer.name) throw new Error(t('err_no_buyer_name'));
-  if (state.items.length === 0) throw new Error(t('err_no_items'));
+  const blocking = collectInvoiceProblems().filter(p => p.blocking);
+  if (blocking.length) throw new Error(blocking.map(problemText).join(' · '));
 
   const totals = calcTotals();
   const taxGroups = totals.groups;
@@ -4790,8 +4754,6 @@ function buildXML() {
       ${mode === 'AE' ? '<ram:SubjectCode>AAK</ram:SubjectCode>' : ''}
     </ram:IncludedNote>` : '';
 
-    validateInvoiceForReverseCharge(seller, buyer, itemsXML, taxBreakdownXML);
-  
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <rsm:CrossIndustryInvoice
   xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100"
@@ -5272,7 +5234,22 @@ async function downloadBlob(blob, filename) {
   return true;
 }
 
+function exportPreflight(trigger) {
+  const blocking = collectInvoiceProblems().filter(p => p.blocking);
+  if (blocking.length === 0) {
+    closeValidatePopover();
+    return true;
+  }
+  renderValidatePopover(blocking, [], 'validate_footer_blocking', trigger);
+  const first = blocking[0];
+  if (first.field) revealField(first.field);
+  else if (first.tab) setActiveTab(first.tab);
+  toast(t('msg_export_blocked', { n: blocking.length }), 'err');
+  return false;
+}
+
 $('btnXML').addEventListener('click', async () => {
+  if (!exportPreflight($('btnXML'))) return;
   try {
     const xml = buildXML();
     const number = $('r_number').value.trim() || 'rechnung';
@@ -5326,6 +5303,21 @@ function revealField(id) {
   return true;
 }
 
+function countryProblem(field, missingKey) {
+  const value = $(field).value.trim();
+  if (!value) return { bad: true, key: missingKey, field, blocking: true };
+  try {
+    normalizeCountry(value);
+    return { bad: false };
+  } catch (_) {
+    return { bad: true, key: 'err_country_unknown', vars: { input: value }, field, blocking: true };
+  }
+}
+
+function problemText(p) {
+  return p.text || t(p.key, p.vars);
+}
+
 function collectInvoiceProblems() {
   const mode = $('r_taxmode').value;
   const nums = state.items.map(it => (Number(it.qty) || 0) * (Number(it.price) || 0));
@@ -5335,8 +5327,8 @@ function collectInvoiceProblems() {
     { bad: !$('r_date').value, key: 'validate_missing_date', field: 'r_date', blocking: true },
     { bad: !$('s_name').value.trim(), key: 'validate_missing_seller_name', field: 's_name', blocking: true },
     { bad: !$('b_name').value.trim(), key: 'validate_missing_buyer_name', field: 'b_name', blocking: true },
-    { bad: !$('s_country').value.trim(), key: 'validate_missing_seller_country', field: 's_country', blocking: true },
-    { bad: !$('b_country').value.trim(), key: 'validate_missing_buyer_country', field: 'b_country', blocking: true },
+    countryProblem('s_country', 'validate_missing_seller_country'),
+    countryProblem('b_country', 'validate_missing_buyer_country'),
     { bad: mode === 'AE' && !$('s_vat').value.trim(), key: 'validate_rc_seller_vat', field: 's_vat', blocking: true },
     { bad: mode === 'AE' && !$('b_vat').value.trim(), key: 'validate_rc_buyer_vat', field: 'b_vat', blocking: true },
     { bad: state.items.length === 0, key: 'validate_missing_items', tab: 'items', blocking: true },
@@ -5353,7 +5345,7 @@ function renderValidatePopover(problems, passes, footKey, trigger = $('btnValida
   const rows = passes.map(msg => `<div class="v-ok">✓ ${esc(msg)}</div>`);
   for (const p of problems) {
     const cls = p.blocking ? 'v-warn v-blocking' : 'v-warn';
-    const label = esc(t(p.key));
+    const label = esc(problemText(p));
     rows.push(p.field || p.tab
       ? `<button type="button" class="${cls} v-jump" data-field="${esc(p.field || '')}"`
         + ` data-tab="${esc(p.tab || '')}">⚠ ${label}</button>`
@@ -5390,19 +5382,20 @@ $('btnValidate').addEventListener('click', () => {
   const found = collectInvoiceProblems();
   const ibanProblems = found.filter(p => p.key === 'validate_invalid_iban');
   const fieldProblems = found.filter(p => p.key !== 'validate_invalid_iban');
+  const blocked = found.some(p => p.blocking);
 
   const xmlProblems = [];
   const passes = [];
-  try {
-    const xml = buildXML();
-    const doc = new DOMParser().parseFromString(xml, 'application/xml');
-    const errNode = doc.getElementsByTagName('parsererror')[0]
-      || (doc.documentElement && doc.documentElement.tagName === 'parsererror' ? doc.documentElement : null);
-    if (errNode) xmlProblems.push({ key: 'validate_xml_syntax_error', blocking: true });
-    else passes.push(t('validate_pass_xml'));
-  } catch (e) {
-    if (!fieldProblems.some(p => p.blocking)) {
-      xmlProblems.push({ key: 'msg_error', blocking: true });
+  if (!blocked) {
+    try {
+      const xml = buildXML();
+      const doc = new DOMParser().parseFromString(xml, 'application/xml');
+      const errNode = doc.getElementsByTagName('parsererror')[0]
+        || (doc.documentElement && doc.documentElement.tagName === 'parsererror' ? doc.documentElement : null);
+      if (errNode) xmlProblems.push({ key: 'validate_xml_syntax_error', blocking: true });
+      else passes.push(t('validate_pass_xml'));
+    } catch (e) {
+      xmlProblems.push({ text: `${t('msg_error')} ${e.message}`, blocking: true });
     }
   }
 
@@ -5410,8 +5403,9 @@ $('btnValidate').addEventListener('click', () => {
   const iban = $('s_iban').value.trim();
   if (iban && ibanProblems.length === 0) passes.push(t('validate_pass_iban'));
 
-  renderValidatePopover([...xmlProblems, ...fieldProblems, ...ibanProblems],
-    passes, 'validate_footer');
+  const problems = [...xmlProblems, ...fieldProblems, ...ibanProblems];
+  renderValidatePopover(problems, passes,
+    problems.some(p => p.blocking) ? 'validate_footer_blocking' : 'validate_footer');
   pop.focus();
 });
 
@@ -5743,17 +5737,7 @@ async function embedFacturXIntoPDF(pdfDoc, xml) {
 
 $('btnPDF').addEventListener('click', async () => {
   const btn = $('btnPDF');
-
-  const blocking = collectInvoiceProblems().filter(p => p.blocking);
-  if (blocking.length > 0) {
-    renderValidatePopover(blocking, [], 'validate_footer_blocking', $('btnPDF'));
-    const first = blocking[0];
-    if (first.field) revealField(first.field);
-    else if (first.tab) setActiveTab(first.tab);
-    toast(t('msg_export_blocked', { n: blocking.length }), 'err');
-    return;
-  }
-  closeValidatePopover();
+  if (!exportPreflight(btn)) return;
 
   try {
     btn.disabled = true;
@@ -6946,7 +6930,7 @@ document.addEventListener('click', (e) => {
     closeSellerMenu();
   }
   if (isValidatePopoverOpen() && !e.target.closest('#validatePopover')
-      && !e.target.closest('#btnValidate') && !e.target.closest('#btnPDF')) {
+      && !e.target.closest('#btnValidate') && !e.target.closest('#btnPDF') && !e.target.closest('#btnXML')) {
     closeValidatePopover();
   }
 });
