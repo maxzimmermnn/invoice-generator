@@ -252,10 +252,17 @@ details > summary::-webkit-details-marker { display: none; }
   flex: 1;
   min-width: 600px;               /* items table needs this; preview gives way first */
   min-height: 0;
-  display: flex;
-  flex-direction: column;
+  /* Grid, not flex column: the tab panels span the last two rows and the
+     action bar sits in the last one, on top of them, so content scrolls
+     underneath the bar's translucent material (apple-design §12). */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
   border-right: 1px solid var(--border);
 }
+/* Explicit column: grid never overlaps auto-placed items, it would open an
+   implicit second column for the bar instead. */
+.form-col > * { grid-column: 1; }
 
 /* Round the outer corners manually since overflow stays visible. */
 .form-col { border-radius: 14px 0 0 14px; }
@@ -352,7 +359,9 @@ html.desktop .app-card .preview-col { border-radius: 0; }
   position: absolute;
   top: calc(100% + 8px);
   right: 0;
-  background: var(--card);
+  background: var(--material-menu);
+  -webkit-backdrop-filter: var(--material-filter-menu);
+  backdrop-filter: var(--material-filter-menu);
   border: 1px solid var(--border-strong);
   border-radius: 10px;
   box-shadow: var(--shadow-menu);
@@ -463,7 +472,9 @@ html.desktop .app-card .preview-col { border-radius: 0; }
   position: absolute;
   top: 52px;
   left: 30px;
-  background: var(--card);
+  background: var(--material-menu);
+  -webkit-backdrop-filter: var(--material-filter-menu);
+  backdrop-filter: var(--material-filter-menu);
   border: 1px solid var(--border-strong);
   border-radius: 10px;
   box-shadow: var(--shadow-menu);
@@ -586,8 +597,10 @@ html.desktop .app-card .preview-col { border-radius: 0; }
 /* The tab area flexes to fill the viewport-height card and scrolls
    internally only when content genuinely exceeds the available height
    (handoff updates #4 + #5) — the card height stays constant across tabs. */
-.tab-panels { flex: 1; min-height: 0; overflow-y: auto; }
-.tab-panel { padding: 24px 30px; }
+.tab-panels { grid-row: 4 / 6; min-height: 0; overflow-y: auto; }
+/* --action-bar-h is measured in main.js; the panel's own bottom padding
+   lets the last field scroll clear of the floating bar. */
+.tab-panel { padding: 24px 30px calc(24px + var(--action-bar-h, 74px)); }
 /* tabindex=0 makes the panel reachable after the tablist (ARIA tabs pattern)
    and is the skip link's target — neither should paint a focus ring. */
 .tab-panels:focus, .tab-panel:focus { outline: none; }
@@ -1100,19 +1113,57 @@ summary.section-caption::after {
 /* === 11. Action bar + validate popover =================================== */
 
 .action-bar {
+  grid-row: 5;
+  align-self: end;
+  z-index: 2;
   display: flex;
   gap: 10px;
   padding: 18px 30px;
-  border-top: 1px solid var(--border);
   position: relative;
   flex-wrap: wrap;
+  /* Floating material over the scrolling panel. It stops short of the
+     panel's scrollbar (--scrollbar-w, 0 for overlay scrollbars) so the
+     thumb never slides under it. */
+  margin-right: var(--scrollbar-w, 0px);
+  background: var(--material-bar);
+  -webkit-backdrop-filter: var(--material-filter);
+  backdrop-filter: var(--material-filter);
+  border-radius: 0 0 0 14px;      /* the card's corner; the bar now paints it */
 }
+.app-card.preview-off .action-bar { border-radius: 0 0 14px 14px; }
+html.desktop .action-bar { border-radius: 0; }
+/* Colour belongs on a solid layer, not on the material: the outline
+   buttons get the card behind their label so contrast never depends on
+   whatever is scrolling underneath. */
+.action-bar .btn-outline { background: var(--card); }
+
+/* Scroll edges instead of hard dividers: a soft shade appears where
+   content actually runs under the chrome, and only then. main.js toggles
+   .edge-top / .edge-bottom on .form-col from the panel's scroll state. */
+.tabs { z-index: 1; }
+.tabs::after,
+.action-bar::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 10px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+.tabs::after { top: 100%; margin-top: 1px; background: linear-gradient(var(--scroll-edge), transparent); }
+.action-bar::before { bottom: 100%; background: linear-gradient(transparent, var(--scroll-edge)); }
+.form-col.edge-top .tabs::after,
+.form-col.edge-bottom .action-bar::before { opacity: 1; }
 
 .validate-popover {
   position: absolute;
   bottom: 64px;
   left: 30px;
-  background: var(--card);
+  background: var(--material-menu);
+  -webkit-backdrop-filter: var(--material-filter-menu);
+  backdrop-filter: var(--material-filter-menu);
   border: 1px solid var(--border-strong);
   border-radius: 10px;
   box-shadow: var(--shadow-menu);
@@ -2112,6 +2163,7 @@ input.invalid, textarea.invalid { border-color: var(--accent-fg) !important; }
   /* With the preview gone the form column alone can shrink to fit narrower
      windows, e.g. split-screen at half a laptop display's width. */
   .form-col { min-width: 0; border-right: none; border-radius: 14px; }
+  .action-bar { border-radius: 0 0 14px 14px; }
   html.desktop .preview-resizer { display: none; }
 }
 
@@ -2119,7 +2171,11 @@ input.invalid, textarea.invalid { border-color: var(--accent-fg) !important; }
   /* On small screens the page scrolls as a whole — a viewport-locked card
      with inner scroll areas would trap the content. */
   .app-shell { padding: 12px 8px 60px; height: auto; overflow-y: visible; }
-  .tab-panels { flex: none; overflow-y: visible; }
+  .tab-panels { grid-row: 4; overflow-y: visible; }
+  .tab-panel { padding-bottom: 24px; }
+  /* The page scrolls here, so the bar sticks to the viewport bottom and the
+     page content passes under it. */
+  .action-bar { position: sticky; bottom: 0; margin-right: 0; border-radius: 0 0 14px 14px; }
   .app-head, .seller-row, .tabs, .tab-panel, .action-bar { padding-left: 16px; padding-right: 16px; }
   .field-cols { flex-wrap: wrap; }
   .field-cols .col-1, .field-cols .col-2 { flex: 1 1 100%; }
@@ -2209,6 +2265,14 @@ input.invalid, textarea.invalid { border-color: var(--accent-fg) !important; }
     --material-filter: none;
     --material-filter-menu: none;
   }
+}
+
+@media (prefers-contrast: more) {
+  .action-bar { border-top: 1px solid var(--border-strong); }
+  .tabs::after, .action-bar::before { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tabs::after, .action-bar::before { transition: none; }
 }
 
 /* Theme switch: applyTheme() wraps the change in a view transition, so light

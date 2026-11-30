@@ -7779,6 +7779,46 @@ document.getElementById('tabs').addEventListener('keydown', (e) => {
   setActiveTab(TAB_KEYS[next], true);
 });
 
+// --- Floating action bar + scroll edges (apple-design §12) ---
+// The action bar floats over the tab panels. This keeps three things in
+// step with the layout: the panel's bottom padding (bar height), the bar's
+// right inset (the panel's scrollbar, 0 for overlay scrollbars) and the
+// scroll-edge shades, which show only where content really runs under the
+// chrome. At <=720px the page scrolls instead of the panel, so the window
+// is what gets measured there.
+(function setupScrollChrome() {
+  const col = document.querySelector('.form-col');
+  const panels = document.getElementById('tabPanels');
+  const bar = document.querySelector('.action-bar');
+  if (!col || !panels || !bar) return;
+  const narrow = window.matchMedia('(max-width: 720px)');
+  const update = () => {
+    let top, below;
+    if (narrow.matches) {
+      const doc = document.scrollingElement;
+      top = false;
+      below = doc.scrollHeight - doc.scrollTop - window.innerHeight > 1;
+    } else {
+      top = panels.scrollTop > 0;
+      below = panels.scrollHeight - panels.scrollTop - panels.clientHeight > 1;
+    }
+    col.classList.toggle('edge-top', top);
+    col.classList.toggle('edge-bottom', below);
+  };
+  const measure = () => {
+    panels.style.setProperty('--action-bar-h', bar.offsetHeight + 'px');
+    bar.style.setProperty('--scrollbar-w', (panels.offsetWidth - panels.clientWidth) + 'px');
+    update();
+  };
+  const ro = new ResizeObserver(measure);
+  ro.observe(bar);
+  ro.observe(panels);
+  panels.querySelectorAll('.tab-panel').forEach(p => ro.observe(p));
+  panels.addEventListener('scroll', update, { passive: true });
+  window.addEventListener('scroll', update, { passive: true });
+  narrow.addEventListener('change', measure);
+})();
+
 // --- Overflow menu (⋯) ---
 function isOverflowMenuOpen() {
   return layer('overflowMenu').open;
