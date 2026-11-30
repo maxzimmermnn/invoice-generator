@@ -14,7 +14,7 @@
 ### Seller data
 
 - The seller's master data ("Stammdaten") lives in one key. The five default texts (intro, payment note, greeting, signature, footnote) live in a **per-invoice-language** map and autosave as the user types (debounced).
-- `collectSeller()` still produces the old merged shape (master data + texts) for backup export, so older app versions can read new backups. On import, a legacy backup whose seller object carries the texts is migrated into the effective invoice language.
+- History snapshots store the seller in the old merged shape (master data + the five texts, `collectSeller()` / `buildHistorySnapshot()`), so older app versions can still read history from new backups. Backup export itself writes the stored keys as they are. On import, a legacy backup whose seller object carries the texts is migrated into the effective invoice language.
 
 ### Invoice settings
 
