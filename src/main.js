@@ -39,6 +39,8 @@ const state = {
   historyEnabled: true,
   yoyEnabled: false,
   yoyData: {},
+  font: null,
+  layout: null,
 };
 
 // -------- Helpers --------
@@ -1896,7 +1898,7 @@ function setLang(lang) {
   }
 }
 
-function setInvoiceLang(lang) {
+function setInvoiceLang(lang, { reloadBoilerplate = true } = {}) {
   if (lang && I18N[lang]) {
     INVOICE_LANG = lang;
     store.set(INVOICE_LANG_KEY, lang);
@@ -1904,7 +1906,9 @@ function setInvoiceLang(lang) {
     INVOICE_LANG = null;
     store.del(INVOICE_LANG_KEY);
   }
-  if (typeof loadBoilerplateForLang === 'function') {
+  const select = document.getElementById('invoiceLangSelect');
+  if (select) select.value = INVOICE_LANG || '';
+  if (reloadBoilerplate && typeof loadBoilerplateForLang === 'function') {
     loadBoilerplateForLang(effectiveInvoiceLang());
   }
 }
@@ -2342,7 +2346,7 @@ function resolveFilenamePattern(pattern) {
     '{date}':     $('r_date').value ? $('r_date').value.replace(/-/g, '') : '',
     '{category}': $('r_category').value.trim(),
     '{seller}':   $('s_name').value.trim(),
-    '{layout}':   $('invoiceLayoutSelect').value,
+    '{layout}':   state.layout,
   };
   let result = pattern || '{nr}';
   for (const [tok, val] of Object.entries(tokens)) {
@@ -2738,9 +2742,9 @@ function buildHistorySnapshot() {
       greeting: $('r_greeting').value,
       signature: $('r_signature').value,
       footnote: $('r_footnote').value,
-      invoiceLang: $('invoiceLangSelect').value,
-      font: $('invoiceFontSelect').value,
-      layout: $('invoiceLayoutSelect').value,
+      invoiceLang: INVOICE_LANG || '',
+      font: state.font,
+      layout: state.layout,
     },
   };
 }
@@ -2932,21 +2936,9 @@ async function applyHistorySnapshot(snap) {
   $('r_signature').value = nullishToString(f.signature);
   $('r_footnote').value = nullishToString(f.footnote);
 
-  if (f.invoiceLang !== undefined) {
-    const lang = (f.invoiceLang && I18N[f.invoiceLang]) ? f.invoiceLang : '';
-    $('invoiceLangSelect').value = lang;
-    INVOICE_LANG = lang || null;
-    if (lang) store.set(INVOICE_LANG_KEY, lang);
-    else store.del(INVOICE_LANG_KEY);
-  }
-  if (f.font && FONT_OPTIONS[f.font]) {
-    $('invoiceFontSelect').value = f.font;
-    store.set(FONT_KEY, f.font);
-  }
-  if (f.layout && LAYOUTS[f.layout]) {
-    $('invoiceLayoutSelect').value = f.layout;
-    store.set(LAYOUT_KEY, f.layout);
-  }
+  if (f.invoiceLang !== undefined) setInvoiceLang(f.invoiceLang, { reloadBoilerplate: false });
+  if (f.font && FONT_OPTIONS[f.font]) setInvoiceFont(f.font);
+  if (f.layout && LAYOUTS[f.layout]) setInvoiceLayout(f.layout);
 
   $('r_number').value = '';
   $('r_date').value = todayLocalISO();
@@ -5422,9 +5414,11 @@ const FONT_KEY = 'erechnung:font:v1';
 
 const _fontDataCache = {};
 
-async function getCurrentFontKey() {
-  const v = store.get(FONT_KEY);
-  return v && FONT_OPTIONS[v] ? v : DEFAULT_FONT_KEY;
+function setInvoiceFont(key) {
+  state.font = FONT_OPTIONS[key] ? key : DEFAULT_FONT_KEY;
+  store.set(FONT_KEY, state.font);
+  $('invoiceFontSelect').value = state.font;
+  schedulePreviewRender();
 }
 
 function base64ToBytes(b64) {
@@ -5435,7 +5429,7 @@ function base64ToBytes(b64) {
 }
 
 async function loadInvoiceFonts(pdfDoc) {
-  const key = await getCurrentFontKey();
+  const key = FONT_OPTIONS[state.font] ? state.font : DEFAULT_FONT_KEY;
   if (!_fontDataCache[key]) {
     try {
       const data = (typeof FONT_DATA !== 'undefined') && FONT_DATA[key];
@@ -5528,16 +5522,28 @@ const inflate = (compressed, originalLen) => {
 
 const LAYOUT_KEY = 'erechnung:layout:v1';
 
-async function getCurrentLayout() {
-  const v = store.get(LAYOUT_KEY);
-  return v && LAYOUTS[v] ? v : DEFAULT_LAYOUT;
+function setInvoiceLayout(key) {
+  state.layout = LAYOUTS[key] ? key : DEFAULT_LAYOUT;
+  store.set(LAYOUT_KEY, state.layout);
+  renderLayoutSegment();
+  updateSummaryValues();
+  updateFilenamePreview();
+  schedulePreviewRender();
+}
+
+function loadInvoiceSettings() {
+  const font = store.get(FONT_KEY);
+  const layout = store.get(LAYOUT_KEY);
+  state.font = FONT_OPTIONS[font] ? font : DEFAULT_FONT_KEY;
+  state.layout = LAYOUTS[layout] ? layout : DEFAULT_LAYOUT;
+  $('invoiceFontSelect').value = state.font;
+  $('invoiceLangSelect').value = INVOICE_LANG || '';
 }
 
 async function generateInvoicePDF() {
   const pdfDoc = await PDFDocument.create();
   const ctx = await buildInvoiceContext(pdfDoc);
-  const layoutKey = await getCurrentLayout();
-  const renderer = (LAYOUTS[layoutKey] || LAYOUTS[DEFAULT_LAYOUT]).render;
+  const renderer = (LAYOUTS[state.layout] || LAYOUTS[DEFAULT_LAYOUT]).render;
   await renderer(pdfDoc, ctx);
   return pdfDoc;
 }
@@ -6128,14 +6134,8 @@ async function applyBackupPayload(payload, issues) {
       $('r_filename').value = migrated;
       updateFilenamePreview();
     }
-    if (payload.font && FONT_OPTIONS[payload.font]) {
-      store.set(FONT_KEY, payload.font);
-      $('invoiceFontSelect').value = payload.font;
-    }
-    if (payload.layout && LAYOUTS[payload.layout]) {
-      store.set(LAYOUT_KEY, payload.layout);
-      $('invoiceLayoutSelect').value = payload.layout;
-    }
+    if (payload.font && FONT_OPTIONS[payload.font]) setInvoiceFont(payload.font);
+    if (payload.layout && LAYOUTS[payload.layout]) setInvoiceLayout(payload.layout);
     if (payload.yoy_data && typeof payload.yoy_data === 'object') {
       state.yoyData = payload.yoy_data;
       await persistYoYData();
@@ -6170,9 +6170,7 @@ async function applyBackupPayload(payload, issues) {
     }
     if (Object.prototype.hasOwnProperty.call(payload, 'invoice_lang')) {
       const v = payload.invoice_lang;
-      const next = (typeof v === 'string' && I18N[v]) ? v : '';
-      $('invoiceLangSelect').value = next;
-      setInvoiceLang(next);
+      setInvoiceLang((typeof v === 'string' && I18N[v]) ? v : '');
     }
     if (Object.prototype.hasOwnProperty.call(payload, 'theme')) {
       if (payload.theme === null) {
@@ -7005,27 +7003,18 @@ function updateSummaryValues() {
   if (cur) cur.textContent = $('r_currency').value;
   const lay = document.getElementById('layoutSummary');
   if (lay) {
-    const key = $('invoiceLayoutSelect').value;
-    lay.textContent = (LAYOUTS[key] && LAYOUTS[key].label) || key;
+    lay.textContent = (LAYOUTS[state.layout] && LAYOUTS[state.layout].label) || state.layout;
   }
 }
 
 function renderLayoutSegment() {
   const host = document.getElementById('layoutSegment');
   if (!host) return;
-  const current = $('invoiceLayoutSelect').value;
   host.innerHTML = Object.entries(LAYOUTS)
-    .map(([k, v]) => `<button type="button" data-layout="${esc(k)}"${k === current ? ' class="active"' : ''}>${esc(v.label)}</button>`)
+    .map(([k, v]) => `<button type="button" data-layout="${esc(k)}"${k === state.layout ? ' class="active"' : ''}>${esc(v.label)}</button>`)
     .join('');
   host.querySelectorAll('button').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const sel = $('invoiceLayoutSelect');
-      sel.value = btn.dataset.layout;
-      sel.dispatchEvent(new Event('change', { bubbles: true }));
-      renderLayoutSegment();
-      updateSummaryValues();
-      if (typeof schedulePreviewRender === 'function') schedulePreviewRender();
-    });
+    btn.addEventListener('click', () => setInvoiceLayout(btn.dataset.layout));
   });
 }
 
@@ -7610,14 +7599,7 @@ document.querySelectorAll('#langSegment button').forEach(btn => {
 
 $('invoiceLangSelect').addEventListener('change', (e) => setInvoiceLang(e.target.value));
 
-$('invoiceFontSelect').addEventListener('change', async (e) => {
-  store.set(FONT_KEY, e.target.value);
-});
-
-$('invoiceLayoutSelect').addEventListener('change', async (e) => {
-  store.set(LAYOUT_KEY, e.target.value);
-  updateFilenamePreview();
-});
+$('invoiceFontSelect').addEventListener('change', (e) => setInvoiceFont(e.target.value));
 
 
 // -------- Bootstrap --------
@@ -7625,16 +7607,11 @@ async function init() {
   injectUIFontFaces();
   applyTheme(store.get(THEME_KEY));
   updateLangSegment();
-  $('invoiceLangSelect').value = INVOICE_LANG || '';
+  loadInvoiceSettings();
   applyTranslations();
 
   $('r_date').value = todayLocalISO();
   setActiveTab('buyer');
-
-  const layoutSel = $('invoiceLayoutSelect');
-  layoutSel.innerHTML = Object.entries(LAYOUTS)
-    .map(([k, v]) => `<option value="${esc(k)}">${esc(v.label)}</option>`)
-    .join('');
 
   await Promise.all([
     loadSeller(),
@@ -7646,8 +7623,6 @@ async function init() {
     loadDueDays(),
     loadFilenamePattern(),
     updateSuggestNumberChipPreview(),
-    (async () => { $('invoiceFontSelect').value = await getCurrentFontKey(); })(),
-    (async () => { layoutSel.value = await getCurrentLayout(); })(),
   ]);
 
   addItem({ desc: '', qty: 1, price: 0 });

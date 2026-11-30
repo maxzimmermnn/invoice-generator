@@ -16,6 +16,10 @@
 - The seller's master data ("Stammdaten") lives in one key. The five default texts (intro, payment note, greeting, signature, footnote) live in a **per-invoice-language** map and autosave as the user types (debounced).
 - `collectSeller()` still produces the old merged shape (master data + texts) for backup export, so older app versions can read new backups. On import, a legacy backup whose seller object carries the texts is migrated into the effective invoice language.
 
+### Invoice settings
+
+Invoice font, layout and invoice language each have exactly one copy (`state.font`, `state.layout`, `INVOICE_LANG`) and one setter (`setInvoiceFont`, `setInvoiceLayout`, `setInvoiceLang`). The setter validates, persists and syncs every control that shows the value: the font select, the layout segmented control and summary, the filename preview, the language select. PDF and XML generation read the state, never a `<select>`. A history clone calls `setInvoiceLang(lang, { reloadBoilerplate: false })`, because reloading the per-language texts would overwrite the snapshot's. At startup `loadInvoiceSettings()` reads the stored values without writing defaults back, so a backup only carries settings the user actually chose.
+
 ### Text-block presets
 
 - Intro, payment note and footnote each have a named preset list plus a selected id. The textarea holds the live value. When it differs from the selected preset's text the block is "dirty" and offers "Save as new preset…".
