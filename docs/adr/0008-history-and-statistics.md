@@ -7,11 +7,11 @@
 
 ### History snapshots
 
-- Each entry is a full form snapshot (schema v1) plus a few denormalised display fields. The **seller is snapshotted too**, so later master-data changes can't silently rewrite past invoices. Entries are capped at `HISTORY_LIMIT` (1000), newest first, and the oldest is dropped.
+- Each entry is a full form snapshot (schema v1) plus denormalised fields: `total` (gross) and, since 2.2, `net` and `tax` straight from `computeTotals()`, the same EN 16931 per-rate-group computation as the invoice itself. Statistics, the quarterly breakdown and the CSV all read them through `snapshotNetTax()`, which falls back to recomputing from `form.items` (or gross-as-net when there are no items) for snapshots saved before 2.2. The **seller is snapshotted too**, so later master-data changes can't silently rewrite past invoices. Entries are capped at `HISTORY_LIMIT` (1000), newest first, and the oldest is dropped.
 - With history disabled, new invoices aren't recorded but existing entries stay accessible.
 - Status is `'exported'` (generate path and embed path) or `'draft'` (manual past-invoice entries). The legacy `imported` flag is still read as a fallback, and the schema leaves room for later stages (e.g. `'paid'`).
 - **Cloning a snapshot** overwrites the whole form, including the buyer. The issue date resets to today, delivery stays empty for explicit entry, the due date recomputes from the chip, and the number is auto-assigned.
-- **Past invoices** (created outside the tool) can be added so statistics cover the full year. They carry `imported: true` and only the minimal fields statistics and a partial clone need.
+- **Past invoices** (created outside the tool) can be added so statistics cover the full year. They carry `imported: true`, the gross total and the `net`/`tax` split derived from the entered VAT rate (tax = gross − net, so the two always add up), and **no line items**. Cloning one restores buyer, project and texts but leaves the items empty.
 
 ### Statistics
 

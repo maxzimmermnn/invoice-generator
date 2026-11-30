@@ -2734,6 +2734,8 @@ function buildHistorySnapshot() {
     number: $('r_number').value.trim(),
     date: $('r_date').value,
     total: totals.grand,
+    net: totals.net,
+    tax: totals.tax,
     currency,
     buyerName: $('b_name').value.trim(),
     form: {
@@ -3129,12 +3131,11 @@ async function savePastInvoice() {
   if (!buyerName)    { toast(t('past_err_no_buyer'), 'err'); return; }
   if (!Number.isFinite(total) || total <= 0) { toast(t('past_err_no_total'), 'err'); return; }
 
-  const net = taxmode === 'S' && vatRate > 0
-    ? round2(total / (1 + vatRate / 100))
-    : round2(total);
+  const gross = round2(total);
+  const net = taxmode === 'S' && vatRate > 0 ? round2(gross / (1 + vatRate / 100)) : gross;
 
   const picked = buyerById($('past_buyer_select').value);
-  const buyerData = picked ? { ...picked, name: buyerName } : { name: buyerName };
+  const buyerData = picked ? { ...structuredClone(picked), name: buyerName } : { name: buyerName };
   delete buyerData.id;
 
   const snap = {
@@ -3144,19 +3145,15 @@ async function savePastInvoice() {
     status: 'draft',
     number: number || '',
     date,
-    total: round2(total),
+    total: gross,
+    net,
+    tax: round2(gross - net),
     currency,
     buyerName,
     form: {
       seller: collectSeller(),
       buyer: buyerData,
-      items: [{
-        desc: project || category || buyerName,
-        qty: 1,
-        unit: 'C62',
-        price: net,
-        vat: vatRate,
-      }],
+      items: [],
       number,
       date,
       delivery: '',
@@ -3225,20 +3222,21 @@ function groupByCurrency(snapshots) {
   return m;
 }
 
+function snapshotNetTax(s) {
+  if (isFiniteNum(s.net) && isFiniteNum(s.tax)) return { net: s.net, tax: s.tax };
+  const items = s.form && Array.isArray(s.form.items) ? s.form.items : [];
+  if (items.length === 0) return { net: round2(Number(s.total) || 0), tax: 0 };
+  const { net, tax } = computeTotals(items, s.form && s.form.taxmode);
+  return { net, tax };
+}
+
 function computeKPIs(snapshots) {
   let total = 0, net = 0, tax = 0;
   for (const s of snapshots) {
     total += Number(s.total) || 0;
-    const items = s.form && Array.isArray(s.form.items) ? s.form.items : [];
-    const mode = s.form && s.form.taxmode;
-    let sNet = 0, sTax = 0;
-    for (const it of items) {
-      const line = (Number(it.qty) || 0) * (Number(it.price) || 0);
-      sNet += line;
-      if (mode === 'S') sTax += line * (Number(it.vat) || 0) / 100;
-    }
-    net += sNet;
-    tax += sTax;
+    const nt = snapshotNetTax(s);
+    net += nt.net;
+    tax += nt.tax;
   }
   const count = snapshots.length;
   const avg = count > 0 ? total / count : 0;
@@ -3610,14 +3608,7 @@ function computeQuarterlyBreakdown(snapshots, year) {
     const q = Math.floor(d.getMonth() / 3);
     const mode = (s.form && s.form.taxmode) || 'S';
 
-    const items = s.form && Array.isArray(s.form.items) ? s.form.items : [];
-    let net = 0, tax = 0;
-    for (const it of items) {
-      const line = (Number(it.qty) || 0) * (Number(it.price) || 0);
-      net += line;
-      if (mode === 'S') tax += line * (Number(it.vat) || 0) / 100;
-    }
-    if (net === 0) net = Number(s.total) || 0;
+    const { net, tax } = snapshotNetTax(s);
 
     const target = quarters[q][mode] || quarters[q].O;
     target.net += net;
@@ -4096,19 +4087,6 @@ function buildCSV(headers, rows) {
   return '\ufeff' + lines.join('\r\n') + '\r\n';
 }
 
-function snapshotNetTax(s) {
-  const items = s.form && Array.isArray(s.form.items) ? s.form.items : [];
-  const mode = s.form && s.form.taxmode;
-  let net = 0, tax = 0;
-  for (const it of items) {
-    const line = (Number(it.qty) || 0) * (Number(it.price) || 0);
-    net += line;
-    if (mode === 'S') tax += line * (Number(it.vat) || 0) / 100;
-  }
-  if (net === 0) net = Number(s.total) || 0;
-  return { net: round2(net), tax: round2(tax) };
-}
-
 function csvNum(n) {
   return (Math.round((Number(n) || 0) * 100) / 100).toFixed(2);
 }
@@ -4480,11 +4458,10 @@ function announceTotal(text) {
   }, TOTAL_ANNOUNCE_DELAY_MS);
 }
 
-function calcTotals() {
-  const mode = $('r_taxmode').value;
+function computeTotals(items, mode) {
   const groups = {};
   let net = 0;
-  for (const it of state.items) {
+  for (const it of items) {
     const qty = Number(it.qty) || 0;
     const price = Number(it.price) || 0;
     const rate = mode === 'S' ? (Number(it.vat) || 0) : 0;
@@ -4499,7 +4476,12 @@ function calcTotals() {
     g.amount = round2(g.basis * g.rate / 100);
     tax = round2(tax + g.amount);
   }
-  const grand = round2(net + tax);
+  return { net, tax, grand: round2(net + tax), groups };
+}
+
+function calcTotals() {
+  const mode = $('r_taxmode').value;
+  const { net, tax, grand, groups } = computeTotals(state.items, mode);
 
   const sym = currencySymbol($('r_currency')?.value || 'EUR');
 
