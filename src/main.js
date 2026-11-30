@@ -7136,6 +7136,7 @@ document.getElementById('obFinish').addEventListener('click', async () => {
   if ($('ob_country').value.trim()) $('s_country').value = $('ob_country').value.trim().toUpperCase();
   if ($('ob_iban').value.trim())    $('s_iban').value = $('ob_iban').value.trim();
   store.set(STORAGE_KEY, JSON.stringify(collectSellerStammdaten()));
+  applyCountryDefaultVat();
 
   const pattern = ($('ob_pattern').value || '').trim() || DEFAULT_NUMBER_PATTERN;
   store.set(NUMBER_PATTERN_KEY, pattern);
@@ -7670,7 +7671,6 @@ async function init() {
   applyTranslations();
 
   $('r_date').value = todayLocalISO();
-  addItem({ desc: '', qty: 1, price: 0 });
   setActiveTab('buyer');
 
   const layoutSel = $('invoiceLayoutSelect');
@@ -7692,7 +7692,7 @@ async function init() {
     (async () => { layoutSel.value = await getCurrentLayout(); })(),
   ]);
 
-  applyCountryDefaultVat();
+  addItem({ desc: '', qty: 1, price: 0 });
 
   await applyNextInvoiceNumber();
   updateFilenamePreview();

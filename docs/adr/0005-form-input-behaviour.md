@@ -24,7 +24,7 @@
 ### Country and VAT defaults
 
 - Defaults are deliberately asymmetric: seller country **DE**, buyer country **FR**. The app was first built for a German seller billing French clients, and users elsewhere overwrite both on first use.
-- Changing the seller country **overwrites every item's VAT rate** with that country's standard rate (`DEFAULT_VAT_BY_COUNTRY`, fallback 20 %, the most common EU rate). Switching country is an explicit signal, and a per-line rate is cheap to re-edit. This runs only on real user input: programmatic changes from `loadSeller` fire no `input` event, so persisted items aren't clobbered.
+- Changing the seller country **overwrites every item's VAT rate** with that country's standard rate (`DEFAULT_VAT_BY_COUNTRY`, fallback 20 %, the most common EU rate). Switching country is an explicit signal, and a per-line rate is cheap to re-edit. This runs on real user input and when onboarding sets the country. Programmatic changes from `loadSeller` fire no `input` event, so persisted items aren't clobbered. The initial empty line item is added only after persisted state has loaded, so it starts with the seller country's rate rather than being patched afterwards.
 - The per-line VAT select offers 0/7/19/20/21. A rate outside that list (a history clone, a country default like 5.5 %) gets an extra option, so the select still shows the real value.
 
 ### Buyers
