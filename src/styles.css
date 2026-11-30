@@ -348,6 +348,7 @@ html.desktop .app-card .preview-col { border-radius: 0; }
 
 /* Overflow menu */
 .overflow-menu {
+  transform-origin: top right;    /* grows out of the ⋯ button */
   position: absolute;
   top: calc(100% + 8px);
   right: 0;
@@ -458,6 +459,7 @@ html.desktop .app-card .preview-col { border-radius: 0; }
 .seller-chip .caret { font-size: 0.6875rem; color: var(--text-faint); }
 
 .seller-menu {
+  transform-origin: 30px 0;       /* grows out of the seller chip */
   position: absolute;
   top: 52px;
   left: 30px;
@@ -564,6 +566,21 @@ html.desktop .app-card .preview-col { border-radius: 0; }
 .tab.active {
   border-bottom-color: var(--accent-fg);
   color: var(--text);
+}
+/* With JS, one sliding underline replaces the per-tab border. It is a 1px
+   wide bar stretched by scaleX to the active tab's width, so moving it is
+   transform only. Sits on the tablist's bottom border like the old one. */
+.tabs { position: relative; }
+.tabs.has-indicator .tab.active { border-bottom-color: transparent; }
+.tab-indicator {
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  width: 1px;
+  height: 2px;
+  background: var(--accent-fg);
+  transform-origin: 0 50%;
+  pointer-events: none;
 }
 
 /* The tab area flexes to fill the viewport-height card and scrolls
@@ -2058,13 +2075,9 @@ html.desktop .app-card.preview-off .preview-resizer { display: none; }
   color: var(--text-muted);
   box-shadow: var(--shadow-menu);
   border: 1px solid var(--border-strong);
-  opacity: 0;
-  transform: translateY(-4px);
-  transition: opacity 0.18s ease, transform 0.18s ease;
   white-space: pre-line;
 }
-.toast--visible { opacity: 1; transform: translateY(0); }
-.toast--leaving { opacity: 0; }
+/* Enter, exit and the stack's reflow are springs in main.js (toast()). */
 .toast.ok  { background: var(--success-bg); color: var(--success-text); border-color: transparent; }
 .toast.err { background: var(--warn-bg); color: var(--warn-text); border-color: transparent; }
 

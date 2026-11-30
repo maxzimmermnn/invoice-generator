@@ -11,7 +11,7 @@ import fontkit from '@pdf-lib/fontkit';
 import pako from 'pako';
 import { FONT_DATA } from './fonts.js';
 import { fmt, fmtPDF, round2 } from './utils.js';
-import { Spring, springConfig, reducedMotion, rubberband, unrubberband } from './motion.js';
+import { Spring, ElementMotion, springConfig, reducedMotion, presence, rubberband, unrubberband } from './motion.js';
 
 // -------- State --------
 const STORAGE_KEY = 'erechnung:seller:v1';
@@ -5592,6 +5592,22 @@ function buildXML() {
   return xml;
 }
 
+// -------- Floating layers: spring presence --------
+// Menus, popovers and the tooltip grow out of their trigger and shrink back
+// into it along the same path (apple-design §7). transform-origin points at
+// the trigger: fixed in CSS for the two menus, measured for the rest. Each
+// layer's `open` is its logical state; `hidden` lags until the exit ends.
+const _layers = {};
+function layer(id) {
+  const from = {
+    overflowMenu:    { scale: 0.96, y: -4, opacity: 0 },
+    sellerMenu:      { scale: 0.96, y: -4, opacity: 0 },
+    validatePopover: { scale: 0.96, y: 4, opacity: 0 },
+    tooltipPopover:  { scale: 0.96, y: -2, opacity: 0 },
+  }[id];
+  return _layers[id] ||= presence(document.getElementById(id), from);
+}
+
 // -------- Field tooltips --------
 // Single shared popover positioned next to whichever .tooltip-btn was clicked.
 // Closes on Esc, outside-click, or re-click of the same button.
@@ -5601,7 +5617,11 @@ function showTooltip(btn) {
   if (!pop) return;
   const key = btn.getAttribute('data-tip-key');
   pop.textContent = t(key);
-  pop.hidden = false;
+  // show() unhides at once (scale doesn't affect offsetWidth/Height), so the
+  // measurements below are of the real box.
+  const tip = layer('tooltipPopover');
+  const wasOpen = tip.open;
+  tip.show();
   // Position after layout so we have measured dimensions.
   const rect = btn.getBoundingClientRect();
   const popW = pop.offsetWidth;
@@ -5612,15 +5632,22 @@ function showTooltip(btn) {
   const margin = 8;
   if (left + popW > window.innerWidth - margin) left = window.innerWidth - popW - margin;
   if (left < margin) left = margin;
-  if (top + popH > window.innerHeight - margin) top = rect.top - popH - 6;
+  const flipped = top + popH > window.innerHeight - margin;
+  if (flipped) top = rect.top - popH - 6;
   pop.style.left = left + 'px';
   pop.style.top = top + 'px';
+  // Grow out of the "?" itself; re-aimed only for a fresh open, so moving
+  // between two tooltips doesn't swing the origin mid-flight.
+  if (!wasOpen) {
+    pop.style.transformOrigin = `${rect.left + rect.width / 2 - left}px ${flipped ? '100%' : '0'}`;
+    tip.motion.set({ y: flipped ? 2 : -2 });
+    tip.show();
+  }
   btn.setAttribute('aria-expanded', 'true');
   _tipOwner = btn;
 }
 function hideTooltip() {
-  const pop = document.getElementById('tooltipPopover');
-  if (pop) pop.hidden = true;
+  if (_tipOwner || layer('tooltipPopover').open) layer('tooltipPopover').hide();
   if (_tipOwner) _tipOwner.setAttribute('aria-expanded', 'false');
   _tipOwner = null;
 }
@@ -5646,26 +5673,55 @@ document.addEventListener('click', (e) => {
 // is evicted when full.
 const TOAST_MAX_VISIBLE = 4;
 const TOAST_DURATION = { ok: 2000, err: 5000, '': 2500 };
+const TOAST_FROM = { y: -8, opacity: 0 };
+const _toastMotion = new WeakMap();
+
+// FLIP for the stack: whatever `mutate` does to the host, the toasts that
+// stay slide from where they were to where they now are instead of jumping.
+function flipToasts(host, mutate) {
+  const stay = [...host.children].filter(el => !el.dataset.leaving);
+  const before = new Map(stay.map(el => [el, el.offsetTop]));
+  mutate();
+  for (const [el, top] of before) {
+    const delta = top - el.offsetTop;
+    const m = _toastMotion.get(el);
+    if (!delta || !m || el.dataset.leaving || reducedMotion()) continue;
+    m.set({ y: m.get('y') + delta });
+    m.to({ y: 0 });
+  }
+}
+
+// Leaves the way it came in (up and out). It is taken out of the flow at
+// once, so the rest of the stack closes the gap while it fades.
+function dismissToast(el) {
+  if (!el.isConnected || el.dataset.leaving) return;
+  const host = el.parentElement;
+  flipToasts(host, () => {
+    const top = el.offsetTop;
+    const width = el.offsetWidth;
+    el.dataset.leaving = '1';
+    Object.assign(el.style, { position: 'absolute', top: top + 'px', right: '0', width: width + 'px' });
+  });
+  _toastMotion.get(el).to(TOAST_FROM).then(() => el.remove());
+}
+
 function toast(msg, kind = '') {
   const host = document.getElementById('toastHost');
   if (!host) return;
-  // Evict oldest if at capacity (newest is prepended, so oldest is last child).
-  while (host.children.length >= TOAST_MAX_VISIBLE) {
-    host.lastElementChild?.remove();
-  }
+  // Evict the oldest when full (newest is prepended, so oldest is last).
+  const live = [...host.children].filter(el => !el.dataset.leaving);
+  for (let i = TOAST_MAX_VISIBLE - 1; i < live.length; i++) dismissToast(live[i]);
   const el = document.createElement('div');
   el.className = 'toast' + (kind ? ' ' + kind : '');
   el.setAttribute('role', kind === 'err' ? 'alert' : 'status');
   el.textContent = msg;
-  host.prepend(el);
-  // Enter on next frame so the transition runs.
-  requestAnimationFrame(() => el.classList.add('toast--visible'));
+  const m = new ElementMotion(el, 'fast');
+  _toastMotion.set(el, m);
+  m.set(TOAST_FROM);
+  flipToasts(host, () => host.prepend(el));
+  m.to({ y: 0, opacity: 1 });
   const dismissAfter = TOAST_DURATION[kind] ?? TOAST_DURATION[''];
-  setTimeout(() => {
-    el.classList.add('toast--leaving');
-    el.classList.remove('toast--visible');
-    setTimeout(() => el.remove(), 220);
-  }, dismissAfter);
+  setTimeout(() => dismissToast(el), dismissAfter);
 }
 
 // -------- Live preview --------
@@ -5991,16 +6047,15 @@ $('btnXML').addEventListener('click', async () => {
 // invoice" — the checklist and the export must never disagree.
 function closeValidatePopover() {
   const pop = document.getElementById('validatePopover');
-  if (!pop || pop.hidden) return;
+  if (!pop || !layer('validatePopover').open) return;
   const hadFocus = pop.contains(document.activeElement);
-  pop.hidden = true;
+  layer('validatePopover').hide();
   // Only reclaim focus if it was actually inside — closing on an outside
   // click must not yank the caret out of whatever the user just clicked.
   if (hadFocus) document.getElementById('btnValidate')?.focus();
 }
 function isValidatePopoverOpen() {
-  const pop = document.getElementById('validatePopover');
-  return pop && !pop.hidden;
+  return layer('validatePopover').open;
 }
 
 // Where each field lives, so a problem can point at something reachable.
@@ -6009,12 +6064,11 @@ function isValidatePopoverOpen() {
 const PROBLEM_FIELD_TAB = { b: 'buyer', r: 'details' };
 
 function openSellerMenu() {
-  const m = document.getElementById('sellerMenu');
-  if (!m || !m.hidden) return;
+  if (layer('sellerMenu').open) return;
   updateSellerChip();
   document.getElementById('sellerRead').hidden = false;
   document.getElementById('sellerEdit').hidden = true;
-  m.hidden = false;
+  layer('sellerMenu').show();
   document.getElementById('sellerChip').setAttribute('aria-expanded', 'true');
   closeOverflowMenu();
 }
@@ -6071,7 +6125,7 @@ function collectInvoiceProblems() {
 // Render a checklist into the popover. `problems` are the entries above;
 // `passes` are the reassuring ✓ lines the manual Validate run adds.
 // Problems with a field become buttons that take the user there.
-function renderValidatePopover(problems, passes, footKey) {
+function renderValidatePopover(problems, passes, footKey, trigger = $('btnValidate')) {
   const pop = document.getElementById('validatePopover');
   if (!pop) return;
   const rows = passes.map(msg => `<div class="v-ok">✓ ${esc(msg)}</div>`);
@@ -6086,7 +6140,13 @@ function renderValidatePopover(problems, passes, footKey) {
   pop.innerHTML = `<div class="v-title">${esc(t('validate_title'))}</div>`
     + rows.join('')
     + `<div class="v-foot">${esc(t(footKey))}</div>`;
-  pop.hidden = false;
+  const v = layer('validatePopover');
+  const fresh = !v.open;
+  v.show();
+  // Both sit in .action-bar, so offsetLeft is in one coordinate space and
+  // unaffected by the scale the popover is animating. Set before the first
+  // paint; re-aimed only on a fresh open.
+  if (fresh) pop.style.transformOrigin = `${trigger.offsetLeft + trigger.offsetWidth / 2 - pop.offsetLeft}px 100%`;
 }
 
 // Clicking a problem jumps to the field it is about.
@@ -6107,7 +6167,7 @@ document.getElementById('validatePopover').addEventListener('click', (e) => {
 $('btnValidate').addEventListener('click', () => {
   const pop = document.getElementById('validatePopover');
   if (!pop) return;
-  if (!pop.hidden) { closeValidatePopover(); return; }
+  if (layer('validatePopover').open) { closeValidatePopover(); return; }
 
   // The checklist reports three groups, each of which contributes either its
   // problems or one reassuring ✓ line: XML well-formedness, the field rules,
@@ -6527,7 +6587,7 @@ $('btnPDF').addEventListener('click', async () => {
   // popover the Validate button uses, and take the user to the first one.
   const blocking = collectInvoiceProblems().filter(p => p.blocking);
   if (blocking.length > 0) {
-    renderValidatePopover(blocking, [], 'validate_footer_blocking');
+    renderValidatePopover(blocking, [], 'validate_footer_blocking', $('btnPDF'));
     const first = blocking[0];
     if (first.field) revealField(first.field);
     else if (first.tab) setActiveTab(first.tab);
@@ -7580,7 +7640,45 @@ function injectUIFontFaces() {
 // --- Tabs (Buyer / Items / Invoice info) ---
 const TAB_KEYS = ['buyer', 'items', 'details'];
 
+// The active underline is one element that slides between tabs on a
+// spring, and the incoming panel enters from the side the tab order points
+// to (apple-design §7/§8). Added from JS so index.html keeps its structure;
+// without it the CSS border on .tab.active still marks the tab.
+let _activeTabKey = null;
+let _tabIndicator = null;
+const _panelMotion = {};
+
+function tabIndicatorTarget() {
+  const btn = document.querySelector('#tabs .tab.active');
+  return btn ? { x: btn.offsetLeft, scaleX: btn.offsetWidth } : null;
+}
+function ensureTabIndicator() {
+  if (_tabIndicator) return _tabIndicator;
+  const tabs = document.getElementById('tabs');
+  const el = document.createElement('span');
+  el.className = 'tab-indicator';
+  el.setAttribute('aria-hidden', 'true');
+  tabs.appendChild(el);
+  tabs.classList.add('has-indicator');
+  _tabIndicator = new ElementMotion(el, 'fast');
+  // Tab widths change with the UI language and once the UI font arrives;
+  // follow them without animating.
+  new ResizeObserver(() => {
+    const to = tabIndicatorTarget();
+    if (to && !_tabIndicator.running) _tabIndicator.set(to);
+  }).observe(tabs);
+  document.querySelectorAll('#tabs .tab').forEach(btn => {
+    new ResizeObserver(() => {
+      const to = tabIndicatorTarget();
+      if (to && !_tabIndicator.running) _tabIndicator.set(to);
+    }).observe(btn);
+  });
+  return _tabIndicator;
+}
+
 function setActiveTab(key, focusTab) {
+  const prev = _activeTabKey;
+  _activeTabKey = key;
   document.querySelectorAll('#tabs .tab').forEach(btn => {
     const active = btn.dataset.tab === key;
     btn.classList.toggle('active', active);
@@ -7594,6 +7692,18 @@ function setActiveTab(key, focusTab) {
     const panel = document.getElementById('tab-' + k);
     if (panel) panel.hidden = k !== key;
   });
+
+  const indicator = ensureTabIndicator();
+  const to = tabIndicatorTarget();
+  if (!to) return;
+  if (prev === null || prev === key) { if (!indicator.running) indicator.set(to); return; }
+  indicator.to(to);
+  const panel = document.getElementById('tab-' + key);
+  if (!panel) return;
+  const m = _panelMotion[key] ||= new ElementMotion(panel, 'fast');
+  const dir = TAB_KEYS.indexOf(key) > TAB_KEYS.indexOf(prev) ? 1 : -1;
+  m.set({ x: dir * 12, opacity: 0 });
+  m.to({ x: 0, opacity: 1 });
 }
 document.querySelectorAll('#tabs .tab').forEach(btn => {
   btn.addEventListener('click', () => setActiveTab(btn.dataset.tab));
@@ -7617,18 +7727,15 @@ document.getElementById('tabs').addEventListener('keydown', (e) => {
 
 // --- Overflow menu (⋯) ---
 function isOverflowMenuOpen() {
-  const m = document.getElementById('overflowMenu');
-  return m && !m.hidden;
+  return layer('overflowMenu').open;
 }
 function closeOverflowMenu() {
-  const m = document.getElementById('overflowMenu');
-  if (m) m.hidden = true;
+  layer('overflowMenu').hide();
   document.getElementById('overflowToggle')?.setAttribute('aria-expanded', 'false');
 }
 document.getElementById('overflowToggle').addEventListener('click', () => {
-  const m = document.getElementById('overflowMenu');
-  const open = m.hidden;
-  m.hidden = !open;
+  const open = !layer('overflowMenu').open;
+  if (open) layer('overflowMenu').show(); else layer('overflowMenu').hide();
   document.getElementById('overflowToggle').setAttribute('aria-expanded', String(open));
   if (open) closeSellerMenu();
 });
@@ -7669,20 +7776,17 @@ function updateSellerChip() {
 }
 
 function isSellerMenuOpen() {
-  const m = document.getElementById('sellerMenu');
-  return m && !m.hidden;
+  return layer('sellerMenu').open;
 }
 function closeSellerMenu() {
-  const m = document.getElementById('sellerMenu');
-  if (!m || m.hidden) return;
+  if (!layer('sellerMenu').open) return;
   // Leaving while editing = cancel (restore the pre-edit snapshot).
   if (!document.getElementById('sellerEdit').hidden) cancelSellerEdit();
-  m.hidden = true;
+  layer('sellerMenu').hide();
   document.getElementById('sellerChip')?.setAttribute('aria-expanded', 'false');
 }
 document.getElementById('sellerChip').addEventListener('click', () => {
-  const m = document.getElementById('sellerMenu');
-  if (m.hidden) openSellerMenu();
+  if (!layer('sellerMenu').open) openSellerMenu();
   else closeSellerMenu();
 });
 
