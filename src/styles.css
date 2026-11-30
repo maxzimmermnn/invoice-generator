@@ -1,28 +1,3 @@
-/* ==========================================================================
-   E-Invoice Generator — styles.css (redesign "1a")
-
-   Structure:
-     1. Theme tokens (light / dark via [data-theme])
-     2. Base reset + typography
-     3. App shell: card, form column, preview column
-     4. Header row + overflow menu + segmented controls
-     5. Seller chip + seller menu (read / edit)
-     6. Tabs
-     7. Shared field styles (underline inputs, boxed inputs, selects, chips)
-     8. Buyer tab
-     9. Items tab
-    10. Invoice info tab (sections, due chips, delivery, text blocks,
-        layout segment, filename)
-    11. Action bar + validate popover
-    12. Buttons + links
-    13. Preview column
-    14. Modals (base, stats, history, help, backup, onboarding, embed,
-        past-invoice, yoy)
-    15. Toasts + tooltip + inline validation
-    16. Helpers + responsive + print
-   ========================================================================== */
-
-
 /* === 1. Theme tokens ====================================================== */
 
 :root {
@@ -33,19 +8,9 @@
   --border-strong: oklch(88% 0.005 90);
   --text:          oklch(20% 0.01 90);
   --text-muted:    oklch(45% 0.01 90);
-  /* Lightest step that still clears 4.5:1 on --bg, the lightest surface it
-     lands on (4.90:1). It is body text — placeholders, .note-small, inactive
-     tab labels — so the old 58% was an AA failure, not a style choice. */
   --text-faint:    oklch(52% 0.01 90);
-  /* --accent fills surfaces that carry #fff text (buttons, avatar, active
-     chips) and must stay dark enough for that. --accent-fg is the same red
-     used *on* a surface — link text, borders, focus rings, .field-error —
-     and is lifted in dark mode, where the fill colour would be unreadable. */
   --accent:        #9b2a22;
   --accent-fg:     #9b2a22;
-  /* --accent-hover darkens the fill; --accent-fg-hover is its on-surface
-     counterpart. In dark mode the two move in opposite directions: the fill
-     still darkens, the text still has to get brighter. */
   --accent-hover:  #7c211b;
   --accent-fg-hover: #7c211b;
   --accent-soft:   oklch(94% 0.03 25);
@@ -65,22 +30,14 @@
   --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --font-sans: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', sans-serif;
 
-  /* Type: tracking and leading move with size, never one value for all.
-     Display (18px+) tightens, titles (14-16px) barely, body stays at 0.
-     Uppercase captions go the other way: the smaller, the wider. Kept
-     modest because Plex Sans isn't bundled, so on macOS the headings are
-     SF, which carries some optical tracking of its own. */
   --track-display: -0.015em;
   --leading-display: 1.15;
   --track-title: -0.005em;
   --leading-title: 1.25;
-  --track-caps-xs: 0.05em;   /* 9-10px */
-  --track-caps-sm: 0.04em;   /* 11px */
-  --track-caps-md: 0.03em;   /* 12.5px */
+  --track-caps-xs: 0.05em;
+  --track-caps-sm: 0.04em;
+  --track-caps-md: 0.03em;
 
-  /* Motion. Springs are described the Apple way, damping ratio + response
-     (seconds), and read by src/motion.js. 1 = critically damped, no bounce;
-     the bounce value is only for a gesture that carried momentum. */
   --spring-damping: 1;
   --spring-response: 0.35;
   --spring-response-fast: 0.25;
@@ -90,9 +47,6 @@
   --press-out: 180ms;
   --ease-out: cubic-bezier(0.25, 1, 0.5, 1);
 
-  /* Materials: translucent floating chrome. Built from --card so both themes
-     follow automatically; contrast of anything *on* a material is carried by
-     a solid child surface, never by the material itself. */
   --material-bar:  color-mix(in oklch, var(--card) 72%, transparent);
   --material-menu: color-mix(in oklch, var(--card) 86%, transparent);
   --material-filter: blur(20px) saturate(180%);
@@ -109,9 +63,6 @@
   --text:          oklch(93% 0.004 90);
   --text-muted:    oklch(72% 0.006 90);
   --text-faint:    oklch(66% 0.006 90);
-  /* --accent is NOT overridden: it stays the dark fill that #fff text sits
-     on. Only the on-surface variant is lifted, so links, focus rings and
-     error text clear AA against --card/--panel/--bg/--accent-soft. */
   --accent-fg:     oklch(72% 0.13 25);
   --accent-fg-hover: oklch(82% 0.11 25);
   --accent-soft:   oklch(30% 0.06 25);
@@ -135,8 +86,6 @@
 
 * { box-sizing: border-box; }
 
-/* scrollbar-gutter keeps the page scrollbar's space reserved so switching
-   between tabs of different heights doesn't nudge the layout sideways. */
 html { height: 100%; scrollbar-gutter: stable; }
 
 body {
@@ -159,15 +108,6 @@ input, select, textarea, button {
   font-size: inherit;
   color: var(--text);
 }
-/* Fields show focus as a border-colour change only, with no ring. A 2px
-   outline was tried and deliberately reverted: on the underline inputs that
-   make up most of this form it reads as a heavy box around every field you
-   touch, which is visually louder than the design tolerates. The trade-off
-   is accepted and known — a colour-only indicator is the weaker reading of
-   2.4.7 — and --accent-fg at least keeps the changed border well clear of
-   the surrounding contrast in both themes. Buttons and the non-field
-   controls below keep their rings, since a border change is not available
-   to them. */
 input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent-fg) !important; }
 button:focus-visible { outline: 2px solid var(--accent-fg); outline-offset: 2px; }
 
@@ -181,12 +121,8 @@ kbd.kbd-hint {
 details > summary { list-style: none; cursor: pointer; }
 details > summary::-webkit-details-marker { display: none; }
 
-/* Author display rules (flex/grid) on menus and panels would otherwise
-   override the UA's `[hidden] { display: none }` — force it. */
 [hidden] { display: none !important; }
 
-/* Offscreen until focused, then parked over the top-left of the card.
-   Moved by transform, not `top`, so the slide never touches layout. */
 .skip-link {
   position: absolute;
   left: 8px;
@@ -199,7 +135,7 @@ details > summary::-webkit-details-marker { display: none; }
   font-weight: 600;
   text-decoration: none;
   box-shadow: var(--shadow-menu);
-  transform: translateY(calc(-100% - 48px));  /* clears its own shadow too */
+  transform: translateY(calc(-100% - 48px));
   transition: transform 0.12s ease;
 }
 .skip-link:focus-visible {
@@ -219,11 +155,6 @@ details > summary::-webkit-details-marker { display: none; }
 
 /* === 3. App shell ========================================================= */
 
-/* Full-viewport shell (handoff update #5): the page itself doesn't scroll —
-   the card fills the window and its form/preview panels scroll internally.
-   The card has no min-width of its own: its columns' minimums (600 + 360)
-   fit inside the 1024px window at which the preview appears, so it never
-   overflows this centring flexbox, which would clip its left edge for good. */
 .app-shell {
   box-sizing: border-box;
   height: 100vh;
@@ -243,35 +174,26 @@ details > summary::-webkit-details-marker { display: none; }
   min-height: 0;
   background: var(--card);
   border-radius: 14px;
-  overflow: visible;              /* seller menu / overflow menu poke out */
+  overflow: visible;
   box-shadow: var(--shadow-card);
   position: relative;
 }
 
 .form-col {
   flex: 1;
-  min-width: 600px;               /* items table needs this; preview gives way first */
+  min-width: 600px;
   min-height: 0;
-  /* Grid, not flex column: the tab panels span the last two rows and the
-     action bar sits in the last one, on top of them, so content scrolls
-     underneath the bar's translucent material (apple-design §12). */
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto auto auto minmax(0, 1fr) auto;
   border-right: 1px solid var(--border);
 }
-/* Explicit column: grid never overlaps auto-placed items, it would open an
-   implicit second column for the bar instead. */
 .form-col > * { grid-column: 1; }
 
-/* Round the outer corners manually since overflow stays visible. */
 .form-col { border-radius: 14px 0 0 14px; }
 .preview-col { border-radius: 0 14px 14px 0; }
 .app-card.preview-off .form-col { border-right: none; border-radius: 14px; }
 
-/* Desktop app (class set in index.html before first paint): the window is
-   already the frame, so a floating card would only add a dark band around
-   the UI. Fill it edge to edge; the browser build keeps the card look. */
 html.desktop { scrollbar-gutter: auto; background: var(--card); }
 html.desktop body { background: var(--card); }
 html.desktop .app-shell { padding: 0; }
@@ -287,7 +209,7 @@ html.desktop .app-card .preview-col { border-radius: 0; }
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  flex-wrap: wrap;                /* buttons drop below the title when narrow */
+  flex-wrap: wrap;
   gap: 16px;
 }
 
@@ -353,9 +275,8 @@ html.desktop .app-card .preview-col { border-radius: 0; }
   background: var(--accent-soft);
 }
 
-/* Overflow menu */
 .overflow-menu {
-  transform-origin: top right;    /* grows out of the ⋯ button */
+  transform-origin: top right;
   position: absolute;
   top: calc(100% + 8px);
   right: 0;
@@ -468,7 +389,7 @@ html.desktop .app-card .preview-col { border-radius: 0; }
 .seller-chip .caret { font-size: 0.6875rem; color: var(--text-faint); }
 
 .seller-menu {
-  transform-origin: 30px 0;       /* grows out of the seller chip */
+  transform-origin: 30px 0;
   position: absolute;
   top: 52px;
   left: 30px;
@@ -517,7 +438,6 @@ html.desktop .app-card .preview-col { border-radius: 0; }
 .seller-menu-actions.right { justify-content: flex-end; }
 .seller-menu-actions.right > button { flex: 0 0 auto; }
 
-/* Boxed mini-form grid used by the seller edit menu + onboarding modal. */
 .menu-grid {
   display: flex;
   flex-wrap: wrap;
@@ -578,9 +498,6 @@ html.desktop .app-card .preview-col { border-radius: 0; }
   border-bottom-color: var(--accent-fg);
   color: var(--text);
 }
-/* With JS, one sliding underline replaces the per-tab border. It is a 1px
-   wide bar stretched by scaleX to the active tab's width, so moving it is
-   transform only. Sits on the tablist's bottom border like the old one. */
 .tabs { position: relative; }
 .tabs.has-indicator .tab.active { border-bottom-color: transparent; }
 .tab-indicator {
@@ -594,19 +511,10 @@ html.desktop .app-card .preview-col { border-radius: 0; }
   pointer-events: none;
 }
 
-/* The tab area flexes to fill the viewport-height card and scrolls
-   internally only when content genuinely exceeds the available height
-   (handoff updates #4 + #5) — the card height stays constant across tabs. */
 .tab-panels { grid-row: 4 / 6; min-height: 0; overflow-y: auto; }
-/* --action-bar-h is measured in main.js; the panel's own bottom padding
-   lets the last field scroll clear of the floating bar. */
 .tab-panel { padding: 24px 30px calc(24px + var(--action-bar-h, 74px)); }
-/* tabindex=0 makes the panel reachable after the tablist (ARIA tabs pattern)
-   and is the skip link's target — neither should paint a focus ring. */
 .tab-panels:focus, .tab-panel:focus { outline: none; }
 .panel-inner { display: flex; flex-direction: column; gap: 16px; }
-/* All three tabs fill the full column width (the old 520/560px caps made
-   Buyer/Invoice info narrower than the Items grid — handoff update #1). */
 .narrow-panel { width: 100%; }
 
 
@@ -624,7 +532,6 @@ html.desktop .app-card .preview-col { border-radius: 0; }
 
 .field-stack { display: flex; flex-direction: column; gap: 8px; }
 
-/* Underline-style fields (buyer tab, invoice info) */
 .u-field {
   display: flex;
   flex-direction: column;
@@ -644,7 +551,6 @@ html.desktop .app-card .preview-col { border-radius: 0; }
 input[type="date"] { color-scheme: light; }
 [data-theme="dark"] input[type="date"] { color-scheme: dark; }
 
-/* Boxed fields (selects, filename input) */
 .s-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
 .select-box, .input-box {
   font-size: 0.8125rem;
@@ -727,9 +633,6 @@ textarea {
 }
 
 .label-with-tip { display: inline-flex; align-items: center; gap: 5px; }
-/* The dot stays 14px so it sits quietly next to its label, but WCAG 2.5.8
-   measures the *target*, not the ink — a centred pseudo-element pads the hit
-   area out to 24x24 without moving anything on screen. */
 .tooltip-btn {
   position: relative;
   width: 14px; height: 14px;
@@ -809,10 +712,6 @@ textarea {
 
 .items { display: flex; flex-direction: column; }
 
-/* Each control sits in its own <label> so it has a real programmatic name.
-   The caption duplicates the .items-head column title and is hidden while
-   that header row is on screen; the narrow-screen block below turns it on
-   when .items-head goes away. */
 .item-cell { display: block; min-width: 0; }
 .cell-label { display: none; }
 
@@ -835,14 +734,6 @@ textarea {
 .item-row input.num, .item-row select { text-align: center; }
 .item-row .item-cell > input, .item-row .item-cell > select { width: 100%; }
 
-/* Quantity stepper: the field is type=text (for comma decimals), so the
-   native number spinner is replaced by these two buttons. They appear only
-   while the field has focus, never on hover alone — otherwise a click aimed
-   at the right end of the number, to place the caret, would land on an arrow
-   and step the value instead. The gutter they sit in is reserved
-   permanently — only their visibility toggles — so the number never shifts
-   when they appear, and it is mirrored on the left so the value stays
-   centered under its column header. */
 .qty-field { position: relative; display: block; min-width: 0; }
 .item-row .qty-field input.num {
   width: 100%;
@@ -879,16 +770,6 @@ textarea {
 }
 .qty-step button:hover { color: var(--accent-fg); }
 
-/* Touch devices: same focus rule, but a target big enough to hit with a
-   fingertip (the gutter widens to match, so the arrows still never overlap
-   the number).
-
-   These stay under the 24x24 of WCAG 2.5.8 and cannot reach it: two stacked
-   24px buttons are taller than the row. They qualify for the criterion's
-   equivalent-control exception instead — the quantity is a text field you
-   can simply type into, and ArrowUp/ArrowDown step it from the keyboard.
-   The arrows are a convenience on top of both, and are aria-hidden and
-   out of the tab order for exactly that reason. */
 @media (hover: none) {
   .qty-step button { width: 24px; height: 15px; font-size: 0.625rem; }
   .item-row .qty-field input.num { padding-left: 24px; padding-right: 24px; }
@@ -904,7 +785,6 @@ textarea {
   cursor: pointer;
   padding: 4px;
   white-space: nowrap;
-  /* 2.5.8 minimum; the grid column is 28px, so this fits without reflow. */
   min-width: 24px;
   min-height: 24px;
 }
@@ -1052,7 +932,6 @@ summary.section-caption::after {
 .delivery-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .delivery-arrow { font-size: 0.75rem; color: var(--text-faint); }
 
-/* Text blocks */
 .text-blocks { gap: 16px; }
 .text-block { display: flex; flex-direction: column; gap: 6px; }
 .text-block-head {
@@ -1121,25 +1000,16 @@ summary.section-caption::after {
   padding: 18px 30px;
   position: relative;
   flex-wrap: wrap;
-  /* Floating material over the scrolling panel. It stops short of the
-     panel's scrollbar (--scrollbar-w, 0 for overlay scrollbars) so the
-     thumb never slides under it. */
   margin-right: var(--scrollbar-w, 0px);
   background: var(--material-bar);
   -webkit-backdrop-filter: var(--material-filter);
   backdrop-filter: var(--material-filter);
-  border-radius: 0 0 0 14px;      /* the card's corner; the bar now paints it */
+  border-radius: 0 0 0 14px;
 }
 .app-card.preview-off .action-bar { border-radius: 0 0 14px 14px; }
 html.desktop .action-bar { border-radius: 0; }
-/* Colour belongs on a solid layer, not on the material: the outline
-   buttons get the card behind their label so contrast never depends on
-   whatever is scrolling underneath. */
 .action-bar .btn-outline { background: var(--card); }
 
-/* Scroll edges instead of hard dividers: a soft shade appears where
-   content actually runs under the chrome, and only then. main.js toggles
-   .edge-top / .edge-bottom on .form-col from the panel's scroll state. */
 .tabs { z-index: 1; }
 .tabs::after,
 .action-bar::before {
@@ -1182,8 +1052,6 @@ html.desktop .action-bar { border-radius: 0; }
 .validate-popover .v-warn  { color: var(--warn-text); }
 .validate-popover .v-foot  { font-size: 0.6875rem; color: var(--text-faint); margin-top: 4px; }
 
-/* A problem that names a field is a button that jumps to it — it has to look
-   actionable without turning the checklist into a row of buttons. */
 .validate-popover .v-jump {
   font-family: inherit;
   font-size: inherit;
@@ -1197,8 +1065,6 @@ html.desktop .action-bar { border-radius: 0; }
   text-underline-offset: 3px;
 }
 .validate-popover .v-jump:hover { color: var(--accent-fg); }
-/* Blocking problems stop the export; advisory ones do not. Weight carries
-   the difference as well as colour, so it survives a greyscale display. */
 .validate-popover .v-blocking { color: var(--accent-fg); font-weight: 600; }
 
 
@@ -1308,11 +1174,6 @@ html.desktop .action-bar { border-radius: 0; }
 }
 .link-faint:hover { color: var(--accent-fg); }
 
-/* Press feedback (apple-design §1): the response lives on pointer-down, not
-   on click. Pressing is near-instant; letting go eases back a little slower,
-   so a quick tap still registers as a visible dip. Only transform animates.
-   Surfaces with a body scale; bare text targets (menu rows, tabs, links)
-   would only wobble, so they dim instead. */
 :is(.btn-sm, .btn-icon, .segmented button, .btn-primary, .btn-accent, .primary,
     .btn-accent-soft, .btn-panel, .btn-outline, .tiny-btn, .chip-btn,
     .buyer-chip, .due-chips button, .token-chips button, .layout-segment button,
@@ -1326,7 +1187,6 @@ html.desktop .action-bar { border-radius: 0; }
   transform: scale(var(--press-scale));
   transition-duration: var(--press-in);
 }
-/* Big drop zones barely move: a 0.97 dip on a 400px box is a lurch. */
 :is(.backup-drop, .drop):active { transform: scale(0.99); transition-duration: var(--press-in); }
 
 :is(.menu-item, .help-topic, .tab, .stats-tab, .link-accent, .link-muted,
@@ -1339,7 +1199,7 @@ html.desktop .action-bar { border-radius: 0; }
 /* === 13. Preview column =================================================== */
 
 .preview-col {
-  flex: 0 1 500px;                /* the resizer sets flex-basis inline */
+  flex: 0 1 500px;
   min-width: 360px;
   background: var(--panel);
   padding: 26px 28px;
@@ -1360,13 +1220,8 @@ html.desktop .action-bar { border-radius: 0; }
   align-items: baseline;
 }
 .preview-status { color: var(--text-faint); text-transform: none; letter-spacing: 0; }
-/* A failed render leaves a stale PDF on screen, so this one is a warning,
-   not a passing status — it stays up until the next successful render. */
 .preview-status-error { color: var(--warn-text); font-weight: 600; }
 
-/* The preview fills whatever height the (now constant-height) form column
-   gives the card; the embedded PDF viewer scrolls internally rather than
-   growing the panel. */
 .preview-card {
   background: var(--card);
   border-radius: 10px;
@@ -1399,11 +1254,6 @@ html.desktop .action-bar { border-radius: 0; }
 
 .app-card.preview-off .preview-col { display: none; }
 
-/* Draggable divider, desktop app only. It takes no layout space: the grab
-   strip straddles the form column's border and reaches further into the
-   preview side, so it stays clear of the form's scrollbar. Width limits live
-   on the columns (form min-width, preview min/max-width), which also keeps
-   them correct while the window itself is resized. */
 html.desktop .preview-col { max-width: 50%; }
 html.desktop .preview-resizer {
   display: block;
@@ -1431,12 +1281,8 @@ html.preview-resizing .preview-resizer::after {
   width: 3px;
   background: var(--accent-fg);
 }
-/* While the divider is dragged or springing back, its limits are soft:
-   main.js rubber-bands past them and springs back, so the hard CSS limits
-   have to step aside until it settles. */
 html.preview-resizing .form-col { min-width: 0; }
 html.preview-resizing.desktop .preview-col { min-width: 0; max-width: none; }
-/* The PDF iframe would swallow pointer events and stall the drag. */
 html.preview-resizing { cursor: col-resize; -webkit-user-select: none; user-select: none; }
 html.preview-resizing .preview-frame { pointer-events: none; }
 html.desktop .app-card.preview-off .preview-resizer { display: none; }
@@ -1496,7 +1342,6 @@ html.desktop .app-card.preview-off .preview-resizer { display: none; }
   border: none;
   cursor: pointer;
   padding: 0;
-  /* 2.5.8 minimum. It was 26x18, which missed on the short axis. */
   min-width: 24px;
   min-height: 24px;
   border-radius: 6px;
@@ -1532,7 +1377,6 @@ html.desktop .app-card.preview-off .preview-resizer { display: none; }
 }
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
 
-/* --- Stats modal --- */
 .stats-modal-content { width: 860px; gap: 18px; }
 
 .stats-controls {
@@ -1712,7 +1556,6 @@ html.desktop .app-card.preview-off .preview-resizer { display: none; }
 .qb-total td { background: var(--panel); }
 .qb-zero { color: var(--text-faint); }
 
-/* --- History modal --- */
 .history-modal-content { width: 760px; }
 
 .history-filter-row { display: flex; gap: 10px; align-items: center; }
@@ -1757,8 +1600,6 @@ html.desktop .app-card.preview-off .preview-resizer { display: none; }
   box-shadow: 0 1px 2px rgba(0,0,0,0.2);
   transition: transform 0.15s ease;
 }
-/* The real checkbox is opacity:0 and stretched over the track, so it can
-   never show a ring of its own — put the focus ring on the track instead. */
 .switch input:focus-visible + .switch-track {
   outline: 2px solid var(--accent-fg);
   outline-offset: 2px;
@@ -1797,10 +1638,6 @@ html.desktop .app-card.preview-off .preview-resizer { display: none; }
   align-items: center;
 }
 .history-row .h-num   { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* The status pill sits next to the buyer name in the same grid cell. It must
-   not share the name's truncation context, or a long buyer name clips the
-   pill away entirely — so the cell is a flex row: the name truncates, the
-   pill keeps its intrinsic width. */
 .history-row .h-buyer { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .history-row .h-buyer .h-buyer-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .history-row .h-buyer .status-pill { flex: 0 0 auto; }
@@ -1849,7 +1686,6 @@ html.desktop .app-card.preview-off .preview-resizer { display: none; }
 }
 .history-clear-wrap { display: flex; align-items: center; gap: 10px; }
 
-/* --- Help modal (two-pane) --- */
 .help-modal-content {
   width: 760px;
   padding: 0;
@@ -1943,7 +1779,6 @@ html.desktop .app-card.preview-off .preview-resizer { display: none; }
   font-size: 0.75rem;
 }
 
-/* --- Backup modal --- */
 .backup-modal-content { width: 480px; gap: 20px; }
 
 .backup-section {
@@ -1971,8 +1806,6 @@ html.desktop .app-card.preview-off .preview-resizer { display: none; }
   text-align: center;
 }
 .backup-drop:hover { border-color: var(--text-faint); }
-/* The file input inside is .visually-hidden, so it can take focus with
-   nothing to show for it — put the ring on the label it sits in. */
 .backup-drop:focus-within { outline: 2px solid var(--accent-fg); outline-offset: 2px; }
 
 .backup-pending {
@@ -1996,7 +1829,6 @@ html.desktop .app-card.preview-off .preview-resizer { display: none; }
   padding-top: 10px;
 }
 
-/* --- Update modal (desktop app) --- */
 .update-modal-content { width: 480px; gap: 14px; }
 .update-notes {
   max-height: 260px;
@@ -2007,7 +1839,6 @@ html.desktop .app-card.preview-off .preview-resizer { display: none; }
 }
 .update-notes > :last-child { margin-bottom: 0; }
 
-/* --- Onboarding modal --- */
 .onboarding-modal { z-index: 60; background: rgba(0, 0, 0, 0.45); }
 .onboarding-content {
   width: 520px;
@@ -2063,7 +1894,6 @@ html.desktop .app-card.preview-off .preview-resizer { display: none; }
 .ob-preview #obNumberPreview { font-size: 0.8125rem; color: var(--text); display: flex; flex-direction: column; gap: 4px; }
 #obStep2 .token-chip-row { margin-top: 12px; }
 
-/* --- Embed modal --- */
 .embed-modal-content { width: 460px; }
 .drop {
   border: 1.5px dashed var(--border-strong);
@@ -2080,7 +1910,6 @@ html.desktop .app-card.preview-off .preview-resizer { display: none; }
 .drop .fname { margin-top: 6px; font-weight: 600; color: var(--success-text); }
 .embed-actions { display: flex; justify-content: flex-end; }
 
-/* --- YoY backfill modal --- */
 .yoy-backfill-content { width: 520px; }
 .yoy-modal-fields { display: flex; gap: 16px; flex-wrap: wrap; }
 .yoy-modal-fields .inline { display: flex; align-items: center; gap: 8px; font-size: 0.75rem; color: var(--text-muted); }
@@ -2129,7 +1958,6 @@ html.desktop .app-card.preview-off .preview-resizer { display: none; }
   border: 1px solid var(--border-strong);
   white-space: pre-line;
 }
-/* Enter, exit and the stack's reflow are springs in main.js (toast()). */
 .toast.ok  { background: var(--success-bg); color: var(--success-text); border-color: transparent; }
 .toast.err { background: var(--warn-bg); color: var(--warn-text); border-color: transparent; }
 
@@ -2157,24 +1985,17 @@ input.invalid, textarea.invalid { border-color: var(--accent-fg) !important; }
 
 /* === 16. Responsive + print ============================================== */
 
-/* Preview pane hides below 1024px (matches PREVIEW_MEDIA_QUERY in main.js). */
 @media (max-width: 1023px) {
   .preview-col { display: none; }
-  /* With the preview gone the form column alone can shrink to fit narrower
-     windows, e.g. split-screen at half a laptop display's width. */
   .form-col { min-width: 0; border-right: none; border-radius: 14px; }
   .action-bar { border-radius: 0 0 14px 14px; }
   html.desktop .preview-resizer { display: none; }
 }
 
 @media (max-width: 720px) {
-  /* On small screens the page scrolls as a whole — a viewport-locked card
-     with inner scroll areas would trap the content. */
   .app-shell { padding: 12px 8px 60px; height: auto; overflow-y: visible; }
   .tab-panels { grid-row: 4; overflow-y: visible; }
   .tab-panel { padding-bottom: 24px; }
-  /* The page scrolls here, so the bar sticks to the viewport bottom and the
-     page content passes under it. */
   .action-bar { position: sticky; bottom: 0; margin-right: 0; border-radius: 0 0 14px 14px; }
   .app-head, .seller-row, .tabs, .tab-panel, .action-bar { padding-left: 16px; padding-right: 16px; }
   .field-cols { flex-wrap: wrap; }
@@ -2185,7 +2006,6 @@ input.invalid, textarea.invalid { border-color: var(--accent-fg) !important; }
     grid-auto-rows: auto;
   }
   .item-row .cell-desc-wrap { grid-column: 1 / -1; }
-  /* With .items-head hidden these captions are the only labels on screen. */
   .cell-label {
     display: block;
     font-size: 0.625rem;
@@ -2213,9 +2033,6 @@ input.invalid, textarea.invalid { border-color: var(--accent-fg) !important; }
 
 /* === 17. User preferences (motion, transparency, contrast) =============== */
 
-/* Reduced motion is not *no* feedback: springs and slides become short
-   cross-fades (src/motion.js reads the same query), press feedback keeps
-   its dim but drops the scale. Opacity and colour changes stay. */
 @media (prefers-reduced-motion: reduce) {
   :root { --press-scale: 1; }
   :is(.backup-drop, .drop):active { transform: none; }
@@ -2224,9 +2041,6 @@ input.invalid, textarea.invalid { border-color: var(--accent-fg) !important; }
   .switch-knob { transition: none; }
 }
 
-/* Materials go solid when the user asks for less transparency, when contrast
-   is raised, and wherever backdrop-filter doesn't exist at all — a
-   semi-transparent bar with no blur behind it is the worst of both. */
 @media (prefers-reduced-transparency: reduce) {
   :root {
     --material-bar: var(--card);
@@ -2242,10 +2056,6 @@ input.invalid, textarea.invalid { border-color: var(--accent-fg) !important; }
   }
 }
 
-/* Increased contrast: only ever *raises* contrast over the base tokens —
-   solid surfaces, hairlines become real borders, faint text steps up to
-   muted. `:root:not([data-theme="dark"])` instead of plain :root, or this
-   later block would beat the dark theme's same-specificity rule. */
 @media (prefers-contrast: more) {
   :root:not([data-theme="dark"]) {
     --border:        oklch(80% 0.005 90);
@@ -2275,9 +2085,6 @@ input.invalid, textarea.invalid { border-color: var(--accent-fg) !important; }
   .tabs::after, .action-bar::before { transition: none; }
 }
 
-/* Theme switch: applyTheme() wraps the change in a view transition, so light
-   and dark cross-fade instead of jumping in brightness. A cross-fade is
-   non-vestibular, so it stays on under reduced motion, just shorter. */
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation-duration: 240ms;

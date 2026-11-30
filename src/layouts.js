@@ -12,20 +12,12 @@ export const LAYOUTS = {
 
 // -------- Shared layout helpers --------
 
-// Auto-shrink a font size until `text` fits within `maxWidth`. Returns the
-// largest size in [min, start] (stepping down by `step`) that fits, or `min`
-// if even that doesn't. Used for sender mini-lines and footer bank lines.
 function shrinkToFit(text, font, maxWidth, widthAt, start, min = 5, step = 0.25) {
   let size = start;
   while (widthAt(text, font, size) > maxWidth && size > min) size -= step;
   return size;
 }
 
-// Format a party (seller or buyer) into an array of address lines for display.
-// Empty fields drop out. `cn` resolves ISO country codes to a human name.
-// Field order is canonical across Modern and Typewriter:
-//   line1, zip+city, country, [email, phone], VAT, SIRET, [reference]
-// DIN 5008 doesn't use this — it has its own postal-format address block.
 function formatPartyAddress(p, cn, { includeContact = false, includeReference = false } = {}) {
   return [
     p.line1,
@@ -39,10 +31,6 @@ function formatPartyAddress(p, cn, { includeContact = false, includeReference = 
   ].filter(Boolean);
 }
 
-// Draw a centered single-line bank/contact footer that auto-shrinks to fit.
-// Used by Modern and Typewriter; DIN 5008 has its own 3-column footer.
-// Default separator is a mid-dot for clean typography across both layouts;
-// override `separator` in opts if a layout wants something different.
 function drawCenteredBankLine(seller, kit, { y, font, maxWidth, separator = '  \u00b7  ', startSize, minSize, color }) {
   const { drawTextCenter, widthAt } = kit;
   const parts = [
@@ -57,23 +45,6 @@ function drawCenteredBankLine(seller, kit, { y, font, maxWidth, separator = '  \
 }
 
 
-// Draw an array of pre-wrapped lines with full justification: each line is
-// stretched so its words exactly fill `contentW` by inserting equal extra
-// space between each pair of words. Three exceptions stay left-aligned to
-// avoid ugly typography:
-//   - the last line of the paragraph (otherwise a short final word like
-//     "law)." would be spread across the full width)
-//   - any line that contains only one word (nothing to space)
-//   - any line whose words already exceed contentW (shouldn't happen after
-//     wrapText, but safe fallback)
-//
-// Works correctly with monospace fonts: word widths are measured via
-// widthAt and pdf-lib draws each word at a precise fractional x position,
-// so the inter-word gaps don't have to be integer multiples of the
-// character cell.
-//
-// Returns the y position below the last drawn line (yStart minus n *
-// lineHeight) so callers can chain layout cursors.
 function drawJustifiedLines({
   lines, x, yStart, contentW, lineHeight,
   font, size, color, drawText, widthAt,
@@ -105,10 +76,6 @@ function drawJustifiedLines({
   return yy;
 }
 
-// Wrap and justify `text` paragraph by paragraph (split on hard line
-// breaks), so each paragraph's last row stays left-aligned and a paragraph
-// that fits on one row isn't stretched. Blank paragraphs keep their row.
-// Consumes the same number of rows as wrapText(text, ...).length.
 function drawJustifiedParagraphs({ text, wrapText, ...opts }) {
   let yy = opts.yStart;
   for (const para of String(text).split('\n')) {
@@ -121,35 +88,12 @@ function drawJustifiedParagraphs({ text, wrapText, ...opts }) {
 
 
 // -------- Multi-page support --------
-//
-// Strategy: pre-compute item heights given the available width, then bucket
-// them into pages so a page never starts an item it can't finish. The first
-// page reserves more vertical space (header + meta + buyer/seller block);
-// continuation pages get a leaner mini-header. The last page must reserve
-// space for totals + payment + greeting + signature + footnote.
-//
-// The renderer calls paginateItems() once up front, then iterates the pages.
-// On each page it draws the appropriate header, the table header, the items,
-// and on the last page the closing block. Page numbers ("X / Y") render in
-// the footer area only when there's more than one page.
 
-// Measure how many vertical units (using `lineH`) an item needs given the
-// description column width. Returns at least 1 line.
 function measureItemLines(item, font, size, maxWidth, wrapText) {
   const lines = wrapText(item.desc || '', font, size, maxWidth);
   return Math.max(1, lines.length);
 }
 
-// Distribute items into page buckets, pixel-based.
-//   firstPageBudget — vertical units available for items on page 1
-//   midPageBudget   — vertical units available on continuation pages (no
-//                     full header, just mini-header + table header)
-//   lastPageReserve — vertical units the last page must keep free below
-//                     the items for totals + closing block. If items don't
-//                     finish before reaching this reserve on the planned
-//                     last page, an extra page is added.
-//
-// Returns: array of { items: [...], indexFrom, indexTo }
 function paginateItems(items, lineHeights, firstPageBudget, midPageBudget, lastPageReserve) {
   const pages = [];
   let cursor = 0;
@@ -165,12 +109,10 @@ function paginateItems(items, lineHeights, firstPageBudget, midPageBudget, lastP
       pageHeight += itemH;
       cursor++;
     } else if (pageItems.length === 0) {
-      // Item doesn't fit even on a fresh page (extreme case): force it on.
       pageItems.push(items[cursor]);
       pageHeight += itemH;
       cursor++;
     } else {
-      // Page full, flush and continue.
       pages.push({ items: pageItems, indexFrom: cursor - pageItems.length, indexTo: cursor - 1 });
       pageItems = [];
       pageHeight = 0;
@@ -181,30 +123,21 @@ function paginateItems(items, lineHeights, firstPageBudget, midPageBudget, lastP
     pages.push({ items: pageItems, indexFrom: cursor - pageItems.length, indexTo: cursor - 1 });
   }
 
-  // Reserve check: does the last page have room for the closing block?
-  // If the items on the last page consumed enough of the page that less
-  // than `lastPageReserve` remains, we need one more page for the closing.
-  // We approximate by saying: if the last page used > (its budget -
-  // lastPageReserve), close-block goes to a fresh "tail" page.
   if (pages.length > 0) {
     const last = pages[pages.length - 1];
     const lastIsFirst = pages.length === 1;
     const lastBudget = lastIsFirst ? firstPageBudget : midPageBudget;
     const lastUsed = last.items.reduce((sum, _, i) => sum + lineHeights[last.indexFrom + i], 0);
     if (lastUsed > lastBudget - lastPageReserve) {
-      // tail page for closing block only
       pages.push({ items: [], indexFrom: items.length, indexTo: items.length - 1, isTail: true });
     }
   } else {
-    // 0 items: still need 1 page for header + closing
     pages.push({ items: [], indexFrom: 0, indexTo: -1 });
   }
 
   return pages;
 }
 
-
-//INVOICE DIN 5008 (GERMAN STANDARD)
 
 async function renderInvoiceDIN5008(pdfDoc, ctx) {
   const kit = makeDrawKit(pdfDoc, ctx.fonts);
@@ -214,7 +147,6 @@ async function renderInvoiceDIN5008(pdfDoc, ctx) {
           currencySym, project, category, intro, paymentNote, greeting,
           signature, footnote, fmtDate, fmtMoney, countryName: cn, tInvoice: tI } = ctx;
 
-  // DIN 5008 Form B measurements (mm → pt at 72dpi: mm * 2.8346)
   const mm = (n) => n * 2.83464567;
   const M_L = mm(25);
   const M_R = mm(20);
@@ -227,15 +159,12 @@ async function renderInvoiceDIN5008(pdfDoc, ctx) {
   const LINE = 13;
   const LINE_TIGHT = 11;
 
-  // Item-table column anchors (used on every page)
   const cPosRight    = M_L + mm(10);
   const cTotalRight  = colRight;
   const cAmountRight = colRight - mm(28);
   const cPriceRight  = colRight - mm(56);
   const descX        = cPosRight + mm(4);
 
-  // ---- Page 1: full DIN 5008 header ----
-  // Sender mini-line (visible above recipient through window envelope)
   const senderLineY = PAGE_H - mm(45);
   const senderMini = [seller.name, seller.line1, `${seller.zip || ''} ${seller.city || ''}`.trim()]
     .filter(Boolean).join(' \u00b7 ');
@@ -243,10 +172,6 @@ async function renderInvoiceDIN5008(pdfDoc, ctx) {
   drawText(senderMini, M_L, senderLineY, mono, senderSize, SOFT);
   drawRule(senderLineY - 2, 0.3, M_L, M_L + mm(85));
 
-  // Recipient block (Form B: starts at 50mm from top, max 9 lines). This
-  // block doubles as the envelope address field, so it stays strictly
-  // postal — buyer email and phone print in the Modern and Typewriter
-  // address blocks, but are deliberately left out here.
   const recipientLines = [
     buyer.name,
     buyer.name2,
@@ -257,7 +182,6 @@ async function renderInvoiceDIN5008(pdfDoc, ctx) {
   let y = PAGE_H - mm(52);
   for (const ln of recipientLines) { drawText(ln, M_L, y, mono, SIZE); y -= LINE; }
 
-  // Info block on the right
   const infoLabelX = M_L + mm(110);
   const infoValueX = M_L + mm(125);
   let infoY = PAGE_H - mm(52);
@@ -276,7 +200,6 @@ async function renderInvoiceDIN5008(pdfDoc, ctx) {
   }
   if (seller.vat) drawInfo(tI('pdf_vat_id_label'), seller.vat);
 
-  // Subject line at fixed position (98mm from top)
   y = PAGE_H - mm(98);
   const subject = project
     ? (number ? `${tI('pdf_no')} ${number}: ${project}` : project)
@@ -292,29 +215,23 @@ async function renderInvoiceDIN5008(pdfDoc, ctx) {
   }
   if (category) { drawText(category, M_L, y, monoBold, SIZE); y -= LINE * 1.4; }
 
-  // ---- Pagination plan ----
-  // Measure each item against the description budget (which depends on the
-  // price column width — we use a generous default since prices vary).
   const descBudget = cPriceRight - widthAt('9999.99', mono, SIZE) - descX - mm(6);
   const itemUnits = items.map(it => measureItemLines(it, mono, SIZE, descBudget, wrapText) * LINE);
 
-  // Footer height in DIN5008 is fixed (3-column block at mm(20) + rule above)
-  const FOOTER_TOP = mm(20) + LINE * 1.5;     // top of footer rule
+  const FOOTER_TOP = mm(20) + LINE * 1.5;
   const PAGE_NUM_RESERVE = LINE * 0.7;
   const BOTTOM_LIMIT = FOOTER_TOP + PAGE_NUM_RESERVE;
 
-  const TABLE_HEADER_H = LINE * 1.6;          // label row + rule
-  const TABLE_END_RULE = LINE * 1.2;          // closing rule under last item
+  const TABLE_HEADER_H = LINE * 1.6;
+  const TABLE_END_RULE = LINE * 1.2;
 
   const firstPageBudget = (y - BOTTOM_LIMIT) - TABLE_HEADER_H - TABLE_END_RULE;
 
-  // Continuation pages: top is at PAGE_H - mm(30), mini-header takes ~LINE*3
   const MINI_HEADER_TOP = PAGE_H - mm(30);
   const MINI_HEADER_H = LINE * 3.2;
   const midPageBudget = (MINI_HEADER_TOP - BOTTOM_LIMIT) - MINI_HEADER_H - TABLE_HEADER_H - TABLE_END_RULE;
 
-  // Last-page reserve: totals + VAT note + footnote + payment + greeting/signature
-  let lastPageReserve = LINE * 5;  // base totals block (sum/vat/grand)
+  let lastPageReserve = LINE * 5;
   const extraVatGroupsDin = mode === 'S'
     ? Math.max(0, Object.values(totals.groups || {}).filter(g => g.basis > 0).length - 1)
     : 0;
@@ -328,7 +245,6 @@ async function renderInvoiceDIN5008(pdfDoc, ctx) {
   const pages = paginateItems(items, itemUnits, firstPageBudget, midPageBudget, lastPageReserve);
   const totalPages = pages.length;
 
-  // Helper: draw the items table header (Pos | Desc | Qty | Price | Total)
   function drawTableHeader(yStart) {
     drawText('Pos.', M_L, yStart, mono, SIZE, SOFT);
     drawText(tI('th_desc'), descX, yStart, mono, SIZE, SOFT);
@@ -341,7 +257,6 @@ async function renderInvoiceDIN5008(pdfDoc, ctx) {
     return yy;
   }
 
-  // Helper: draw items, with continuous Pos numbering across pages
   function drawItems(pageItems, yStart, indexFrom) {
     let yy = yStart;
     for (let i = 0; i < pageItems.length; i++) {
@@ -366,7 +281,6 @@ async function renderInvoiceDIN5008(pdfDoc, ctx) {
     return yy;
   }
 
-  // Helper: draw the 3-column DIN 5008 footer (company / contact / banking)
   function drawPageFooter(pageNum) {
     const footY = mm(20);
     drawRule(footY + LINE * 1.5, 0.3, M_L, colRight);
@@ -391,7 +305,6 @@ async function renderInvoiceDIN5008(pdfDoc, ctx) {
     }
   }
 
-  // Helper: continuation mini-header for pages 2+
   function drawMiniHeader() {
     let yy = MINI_HEADER_TOP;
     const left = number ? `${tI('pdf_invoice_label')} ${number}` : tI('pdf_invoice_label');
@@ -408,7 +321,6 @@ async function renderInvoiceDIN5008(pdfDoc, ctx) {
     return yy;
   }
 
-  // Closing block: totals + VAT note + footnote + payment + greeting/signature
   function drawClosingBlock(yStart) {
     let yy = yStart;
     const totalLabelX = cAmountRight - mm(2);
@@ -446,8 +358,6 @@ async function renderInvoiceDIN5008(pdfDoc, ctx) {
     return yy;
   }
 
-  // ---- Render each page ----
-  // Page 1 has its full DIN 5008 header above. Now: table + items + footer.
   let pageY = y;
   pageY = drawTableHeader(pageY);
   if (pages[0].items.length > 0) {
@@ -461,7 +371,6 @@ async function renderInvoiceDIN5008(pdfDoc, ctx) {
   }
   drawPageFooter(1);
 
-  // Pages 2..N
   for (let pi = 1; pi < pages.length; pi++) {
     newPage();
     let yy = drawMiniHeader();
@@ -481,8 +390,6 @@ async function renderInvoiceDIN5008(pdfDoc, ctx) {
 
 
 
-
-//INVOICE MODERN (CLEAN, FLEXIBLE LAYOUT)
 
 
 
@@ -506,14 +413,11 @@ async function renderInvoiceModern(pdfDoc, ctx) {
   const LINE = 14;
   const LINE_TIGHT = 12;
 
-  // Item-table column anchors — used by both the items loop and the table
-  // header, on every page.
   const cTotalRight  = colRight;
   const cAmountRight = M_L + contentW * 0.62;
   const cPriceRight  = M_L + contentW * 0.82;
   const descColW     = cAmountRight - M_L - 16;
 
-  // ---- Page 1: full header ----
   let y = PAGE_H - M_T;
 
   drawText(tI('pdf_invoice_label'), M_L, y, monoBold, SIZE_LABEL, SOFT);
@@ -552,7 +456,6 @@ async function renderInvoiceModern(pdfDoc, ctx) {
     y = yV - LINE * 2.6;
   }
 
-  // Two-column address block
   const colL = M_L;
   const colR = M_L + contentW * 0.55;
   drawText(tI('pdf_billed_to'), colL, y, monoBold, SIZE_LABEL, SOFT);
@@ -586,27 +489,19 @@ async function renderInvoiceModern(pdfDoc, ctx) {
     y -= LINE * 2;
   }
 
-  // ---- Pagination plan ----
-  // Measure each item in vertical units of LINE. One line = LINE units.
   const itemUnits = items.map(it => measureItemLines(it, mono, SIZE_BODY, descColW, wrapText) * LINE);
-  // What's left on page 1 below intro for items? y is current cursor, footer
-  // sits at M_B + ~LINE*1.2 (rule above bank line). Reserve also for the
-  // table header itself and a short ending rule.
-  const TABLE_HEADER_H = LINE * 1.7;     // label row + thin rule
-  const TABLE_END_RULE = LINE * 1.4;     // closing rule under last item
-  const FOOTER_RESERVE_PAGE_NUM = LINE * 0.7;  // for "Page X / Y"
-  const FOOTER_RESERVE_BANK = LINE * 1.6;      // bank line + rule above
+  const TABLE_HEADER_H = LINE * 1.7;
+  const TABLE_END_RULE = LINE * 1.4;
+  const FOOTER_RESERVE_PAGE_NUM = LINE * 0.7;
+  const FOOTER_RESERVE_BANK = LINE * 1.6;
   const BOTTOM_LIMIT = M_B + FOOTER_RESERVE_BANK + FOOTER_RESERVE_PAGE_NUM;
 
   const firstPageBudget = (y - BOTTOM_LIMIT) - TABLE_HEADER_H - TABLE_END_RULE;
 
-  // Continuation pages: top is M_T, mini-header takes ~LINE*2.4 plus rule.
   const MINI_HEADER_H = LINE * 3.4;
   const midPageBudget = (PAGE_H - M_T - BOTTOM_LIMIT) - MINI_HEADER_H - TABLE_HEADER_H - TABLE_END_RULE;
 
-  // Last-page reserve for totals + footnote + payment + greeting + signature.
-  // This is conservative; better an extra blank-ish tail page than collision.
-  let lastPageReserve = LINE * 7;  // base: totals block
+  let lastPageReserve = LINE * 7;
   const extraVatGroups = mode === 'S'
     ? Math.max(0, Object.values(totals.groups || {}).filter(g => g.basis > 0).length - 1)
     : 0;
@@ -619,8 +514,6 @@ async function renderInvoiceModern(pdfDoc, ctx) {
   const pages = paginateItems(items, itemUnits, firstPageBudget, midPageBudget, lastPageReserve);
   const totalPages = pages.length;
 
-  // Helper: draw the table header (label row + rule) at current y.
-  // Returns the y after the header (where the first item should go).
   function drawTableHeader(yStart) {
     drawText(tI('th_desc'),         M_L,          yStart, monoBold, SIZE_LABEL, SOFT);
     drawTextRight(tI('pdf_amount'), cAmountRight, yStart, monoBold, SIZE_LABEL, SOFT);
@@ -632,7 +525,6 @@ async function renderInvoiceModern(pdfDoc, ctx) {
     return yy;
   }
 
-  // Helper: draw items, returns final y.
   function drawItems(pageItems, yStart, indexFrom) {
     let yy = yStart;
     for (let i = 0; i < pageItems.length; i++) {
@@ -654,7 +546,6 @@ async function renderInvoiceModern(pdfDoc, ctx) {
     return yy;
   }
 
-  // Helper: draw the bottom-of-page elements (rule, bank line, page number).
   function drawPageFooter(pageNum) {
     const footY = M_B;
     drawRule(footY + LINE * 1.2, 0.3, M_L, colRight);
@@ -672,7 +563,6 @@ async function renderInvoiceModern(pdfDoc, ctx) {
     }
   }
 
-  // Helper: draw the continuation mini-header on pages 2+.
   function drawMiniHeader() {
     let yy = PAGE_H - M_T;
     const left = number ? `${tI('pdf_invoice_label')} ${number}` : tI('pdf_invoice_label');
@@ -689,14 +579,11 @@ async function renderInvoiceModern(pdfDoc, ctx) {
     return yy;
   }
 
-  // ---- Render each page ----
-  // Page 1 already has its header above; finish it with table + items + footer.
   let pageY = y;
   pageY = drawTableHeader(pageY);
   if (pages[0].items.length > 0) {
     pageY = drawItems(pages[0].items, pageY, pages[0].indexFrom);
   }
-  // If this is the last page, draw the closing block before the footer.
   if (pages.length === 1) {
     pageY -= LINE * 0.4;
     drawRule(pageY, 0.4, M_L, colRight);
@@ -705,7 +592,6 @@ async function renderInvoiceModern(pdfDoc, ctx) {
   }
   drawPageFooter(1);
 
-  // Pages 2..N-1 (and possibly N): mini-header, table header, items, footer.
   for (let pi = 1; pi < pages.length; pi++) {
     newPage();
     let yy = drawMiniHeader();
@@ -722,8 +608,6 @@ async function renderInvoiceModern(pdfDoc, ctx) {
     drawPageFooter(pi + 1);
   }
 
-  // Closing block: totals + footnote + payment + greeting + signature.
-  // Returns the final y after drawing.
   function drawClosingBlock(yStart) {
     let yy = yStart;
     const labelX = M_L + contentW * 0.55;
@@ -777,8 +661,6 @@ async function renderInvoiceModern(pdfDoc, ctx) {
 
 
 
-//INVOICE TYPEWRITER (CENTERED, MONOSPACE-FORWARD)
-
 
 async function renderInvoiceTypewriter(pdfDoc, ctx) {
   const kit = makeDrawKit(pdfDoc, ctx.fonts);
@@ -799,7 +681,6 @@ async function renderInvoiceTypewriter(pdfDoc, ctx) {
   const LABEL_SIZE = 8;
   const RULE_NAME_GAP = 14;
 
-  // Item-table column anchors (used on every page)
   const cTotalRight  = colRight;
   const cAmountRight = M_L + contentW * 0.75;
   const cPriceRight  = M_L + contentW * 0.55;
@@ -809,7 +690,6 @@ async function renderInvoiceTypewriter(pdfDoc, ctx) {
     else drawText(text, x, yy, monoBold, LABEL_SIZE, SOFT);
   }
 
-  // ---- Page 1: full Typewriter header (two-column buyer/seller block) ----
   let y = PAGE_H - M_T;
   const topY = y;
 
@@ -834,7 +714,6 @@ async function renderInvoiceTypewriter(pdfDoc, ctx) {
   const headerBottom = Math.min(yBuyer, ySeller) - 14;
   drawRule(headerBottom, 0.4, M_L, colRight);
 
-  // Meta row: NO. / DATE / SERVICE
   const serviceText = deliveryEnd && delivery && deliveryEnd !== delivery
     ? `${fmtDate(delivery)} \u2013 ${fmtDate(deliveryEnd)}`
     : (delivery ? fmtDate(delivery) : '');
@@ -855,13 +734,11 @@ async function renderInvoiceTypewriter(pdfDoc, ctx) {
   }
   y = metaY - LINE_H * 3.4;
 
-  // Project title
   if (project) {
     const projLines = wrapText(project, monoBold, SIZE_TITLE, contentW);
     for (const ln of projLines) { drawText(ln, M_L, y, monoBold, SIZE_TITLE); y -= LINE_H * 1.4; }
     y -= LINE_H * 0.6;
   }
-  // Intro
   if (intro) {
     const introLines = wrapText(intro, mono, 9, contentW);
     y = drawJustifiedLines({
@@ -870,36 +747,30 @@ async function renderInvoiceTypewriter(pdfDoc, ctx) {
     });
     y -= LINE_H * 0.8;
   }
-  // Category
   if (category) { drawText(category, M_L, y, monoBold, SIZE_BODY); y -= LINE_H * 1.6; } else { y -= LINE_H * 0.5; }
 
-  // ---- Pagination plan ----
-  // Description budget: items render in monoBold first line, depend on price width
   const descBudget = cPriceRight - M_L - widthAt('9999.99', monoBold, SIZE_BODY) - 20;
   const itemUnits = items.map(it => measureItemLines(it, monoBold, SIZE_BODY, descBudget, wrapText) * LINE_H);
 
-  // Footer geometry: bank line at M_B, rule above at M_B + LINE_H + 6
   const FOOTER_TOP = M_B + LINE_H + 6;
   const PAGE_NUM_RESERVE = LINE_H * 0.9;
   const BOTTOM_LIMIT = FOOTER_TOP + PAGE_NUM_RESERVE;
 
-  const TABLE_HEADER_H = LINE_H * 1.4;       // label row only (no rule above items in Typewriter)
-  const TABLE_END_RULE = LINE_H * 1.5;       // strong rule below items
+  const TABLE_HEADER_H = LINE_H * 1.4;
+  const TABLE_END_RULE = LINE_H * 1.5;
 
   const firstPageBudget = (y - BOTTOM_LIMIT) - TABLE_HEADER_H - TABLE_END_RULE;
 
-  // Continuation pages: smaller mini-header
   const MINI_HEADER_TOP = PAGE_H - M_T;
   const MINI_HEADER_H = LINE_H * 3.0;
   const midPageBudget = (MINI_HEADER_TOP - BOTTOM_LIMIT) - MINI_HEADER_H - TABLE_HEADER_H - TABLE_END_RULE;
 
-  // Last-page reserve: totals + VAT + footnote + payment + greeting/signature
-  let lastPageReserve = LINE_H * 5;  // sum + grand total + spacing
+  let lastPageReserve = LINE_H * 5;
   if (mode === 'S') {
     const vatGroupCount = Object.values(totals.groups || {}).filter(g => g.basis > 0).length;
     lastPageReserve += vatGroupCount * LINE_H * 1.4;
   } else {
-    lastPageReserve += LINE_H * 1.8;    // legal VAT note below grand total
+    lastPageReserve += LINE_H * 1.8;
   }
   if (footnote)    lastPageReserve += LINE_TIGHT * Math.max(1, wrapText(footnote, mono, SIZE_BODY - 1, contentW).length) + LINE_H * 0.8;
   if (paymentNote) lastPageReserve += LINE_H * wrapText(paymentNote, mono, SIZE_BODY, contentW).length + LINE_H * 0.8;
@@ -909,7 +780,6 @@ async function renderInvoiceTypewriter(pdfDoc, ctx) {
   const pages = paginateItems(items, itemUnits, firstPageBudget, midPageBudget, lastPageReserve);
   const totalPages = pages.length;
 
-  // Helper: draw the table header (Typewriter has no leading rule, just labels)
   function drawTableHeader(yStart) {
     drawTextRight(tI('pdf_price'),  cPriceRight,  yStart, mono, SIZE_BODY);
     drawTextRight(tI('pdf_amount'), cAmountRight, yStart, mono, SIZE_BODY);
@@ -917,7 +787,6 @@ async function renderInvoiceTypewriter(pdfDoc, ctx) {
     return yStart - LINE_H * 1.4;
   }
 
-  // Helper: draw items (monoBold first line, mono for wrapped lines)
   function drawItems(pageItems, yStart) {
     let yy = yStart;
     for (const it of pageItems) {
@@ -939,7 +808,6 @@ async function renderInvoiceTypewriter(pdfDoc, ctx) {
     return yy;
   }
 
-  // Helper: bottom-of-page elements (rule + centered bank line + page number)
   function drawPageFooter(pageNum) {
     drawRule(FOOTER_TOP, 0.6, M_L, colRight);
     drawCenteredBankLine(seller, kit, {
@@ -955,7 +823,6 @@ async function renderInvoiceTypewriter(pdfDoc, ctx) {
     }
   }
 
-  // Helper: continuation mini-header for pages 2+
   function drawMiniHeader() {
     let yy = MINI_HEADER_TOP;
     const left = number ? `${tI('pdf_invoice_label')} ${number}` : tI('pdf_invoice_label');
@@ -972,7 +839,6 @@ async function renderInvoiceTypewriter(pdfDoc, ctx) {
     return yy;
   }
 
-  // Closing block: totals + VAT + footnote + payment + greeting/signature
   function drawClosingBlock(yStart) {
     let yy = yStart;
     const sumLabel = tI('pdf_sum');
@@ -1020,8 +886,6 @@ async function renderInvoiceTypewriter(pdfDoc, ctx) {
     return yy;
   }
 
-  // ---- Render each page ----
-  // Page 1: header is already drawn. Now table + items + footer.
   let pageY = y;
   pageY = drawTableHeader(pageY);
   if (pages[0].items.length > 0) {
@@ -1034,7 +898,6 @@ async function renderInvoiceTypewriter(pdfDoc, ctx) {
   }
   drawPageFooter(1);
 
-  // Pages 2..N
   for (let pi = 1; pi < pages.length; pi++) {
     newPage();
     let yy = drawMiniHeader();

@@ -1,0 +1,30 @@
+# 8. History, statistics and YoY
+
+- Status: accepted
+- Date: 2026-12-01
+
+## Decision
+
+### History snapshots
+
+- Each entry is a full form snapshot (schema v1) plus a few denormalised display fields. The **seller is snapshotted too**, so later master-data changes can't silently rewrite past invoices. Entries are capped at `HISTORY_LIMIT` (1000), newest first, and the oldest is dropped.
+- With history disabled, new invoices aren't recorded but existing entries stay accessible.
+- Status is `'exported'` (generate path and embed path) or `'draft'` (manual past-invoice entries). The legacy `imported` flag is still read as a fallback, and the schema leaves room for later stages (e.g. `'paid'`).
+- **Cloning a snapshot** overwrites the whole form, including the buyer. The issue date resets to today, delivery stays empty for explicit entry, the due date recomputes from the chip, and the number is auto-assigned.
+- **Past invoices** (created outside the tool) can be added so statistics cover the full year. They carry `imported: true` and only the minimal fields statistics and a partial clone need.
+
+### Statistics
+
+- Grouped **per currency, no FX conversion**. Multi-currency totals stay in separate blocks.
+- Periods: `last_month` is a **rolling 30 days**, not the calendar month. `last3`/`last6`/`last12` are calendar months including the current one, `ytd` is 1 Jan to today, `last_year` is the previous calendar year, and `all` is everything. Snapshots without a date fall back to their save timestamp.
+- The monthly chart aligns `ytd` and `last_year` to Jan–Dec (future months stay at 0) to match the KPIs and how people think of "this year". Every other period shows 12 rolling months.
+- The tax KPI gets **no YoY arrow when the previous period's tax was zero**. For a mostly reverse-charge freelancer that comparison means nothing.
+- CSV export is "what you see": the overview gives the period's snapshots, quarters gives that year's breakdown, and a buyer drill-down gives that buyer's invoices. The format is UTF-8 **with BOM** (so Excel reads umlauts), **semicolon**-separated (so European Excel doesn't fight comma decimals), with every field quoted and CRLF line endings per RFC 4180.
+
+### YoY comparison and backfill
+
+- Comparison windows: `ytd` → the same span a year earlier; `last_month` → the same 30 days shifted back 365; `last3/6/12` → the same months shifted back 12; `all` → no comparison.
+- **Backfill** (`yoyData`, `{ CUR: { YEAR: number[12] } }`, gross, zero-filled) covers years before the tool was used. It also counts toward the overview totals and chart (`referenceMonths`). The rolling 30-day window gets none, because a monthly sum can't be split.
+- **History always wins** per (year, month). A backfilled month is ignored once a real snapshot exists for it, so a partial year can be backfilled and real data fills in later without re-editing.
+- Backfill has no line items, so it counts 1:1 into net and gross, adds no tax and doesn't affect the invoice count or average.
+- The chart draws the previous year as an **outlined** bar beside the current one (each half width, sharing one slot), and the scale covers both years. The outline is inset by half the stroke width so its outer size matches a filled bar. Without the inset it sat half a pixel below the baseline.

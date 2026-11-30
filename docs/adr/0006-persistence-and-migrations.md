@@ -1,0 +1,35 @@
+# 6. Persistence, backups and migrations
+
+- Status: accepted
+- Date: 2026-12-01
+
+## Decision
+
+### Keys and migrations
+
+- Keys follow `erechnung:<name>:v1`, and the version suffix is the migration boundary. `migrateLocalStorageKey(old, new, transform?)` handles renames and schema bumps. It is idempotent (a no-op once the new key exists) and **synchronous**, because some of the keys it migrates (lang, invoice_lang, theme) are read synchronously at init.
+- Theme and language are read with `localStorage.getItem()` directly at init, not through the async `store`. They must be known before first paint to avoid showing the wrong theme or language. A missing theme key means "auto", which keeps older backups valid.
+- `store.set` failures are logged rather than thrown. The usual cause is `QuotaExceededError` as history, YoY data and buyers approach the ~5 MB limit.
+
+### Seller data
+
+- The seller's master data ("Stammdaten") lives in one key. The five default texts (intro, payment note, greeting, signature, footnote) live in a **per-invoice-language** map and autosave as the user types (debounced).
+- `collectSeller()` still produces the old merged shape (master data + texts) for backup export, so older app versions can read new backups. On import, a legacy backup whose seller object carries the texts is migrated into the effective invoice language.
+
+### Text-block presets
+
+- Intro, payment note and footnote each have a named preset list plus a selected id. The textarea holds the live value. When it differs from the selected preset's text the block is "dirty" and offers "Save as new preset…".
+- On first run, an empty block adopts its selected preset's text, so the form doesn't start with three dirty blocks. Existing text is never overwritten.
+- Legacy `erechnung:footnotes:v1` presets are folded into the footnote block on first load. The old key is **left in place and still exported**, so older app versions can restore from new backups.
+- Shipped "small business" preset labels that implied the wrong regime (the French "Franchise en base" cites §19 UStG, which is German law) are relabelled once, in the language they were seeded in. The match is on the exact shipped string, so a preset the user renamed is left alone.
+- Legacy German filename-pattern tokens (`{verkäufer}`, `{projekt}`, `{kunde}`, `{kategorie}`, `{datum}`) are rewritten to English at the **only two entry points**, `loadFilenamePattern` and `importData`, so the resolver knows only the English tokens. Any new entry point must migrate too.
+
+### Backups
+
+- Import is **staged**. Choosing a file only parses and sanitises it and shows a summary. Nothing is applied until "Restore backup" is clicked.
+- `sanitizeBackupPayload()` checks shapes, drops malformed sections and filters arrays to well-formed entries, so bad data can't crash later code. It does not judge semantic correctness. Enum and null checks for font/layout/lang/theme happen at restore time.
+- Sections added in later backup format versions are optional. An older backup leaves the current values for those sections untouched. The preview width is carried even by the browser build (which has no divider), so a later export doesn't lose it.
+
+## Consequences
+
+Any new persisted key must be added to backup export, sanitize and import.
