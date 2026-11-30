@@ -1,3 +1,35 @@
+## [2.1.0] - 2026-11-30
+
+### Changed
+
+- **Everything responds the moment you press it.** Buttons, chips and
+  segmented controls dip slightly while held, and menu rows and tabs dim, so
+  a click is acknowledged before you let go.
+- **Menus and popovers open from where you clicked.** The ⋯ menu, the seller
+  menu, the validation checklist and the field tips grow out of their button
+  and shrink back into it. You can close or reopen them mid-animation.
+- **Smoother dialogs.** Statistics, history, help, backup and the other
+  dialogs rise in and settle back out the same way, and the app behind them
+  steps back slightly. Pressing Esc while a dialog is still opening closes it
+  at once.
+- **Tabs slide.** The underline glides to the new tab, and the content comes
+  in from the side the tab is on, also with the 1/2/3 keys.
+- **Notifications stack cleanly.** New messages push the others down
+  smoothly and leave the way they came in.
+- **The action bar floats.** The form scrolls underneath the bar at the
+  bottom, which turns frosted, and a soft shade replaces the hard line when
+  there is more to scroll.
+- **Light and dark mode cross-fade** instead of flashing.
+- **Text follows your browser's font size setting**, and headings are set
+  more tightly.
+- **Desktop app: the preview divider gives at its limits.** Dragging past
+  the narrowest or widest preview now meets resistance and springs back,
+  instead of stopping dead. The arrow keys spring too.
+- **Respects your system settings.** With *Reduce motion* on, all of the
+  above becomes short fades with no sliding, scaling or bounce. With
+  *Increase contrast* or *Reduce transparency*, the frosted surfaces turn
+  solid, and borders and faint text get stronger.
+
 ## [2.0.12] - 2026-11-04
 
 ### Changed
