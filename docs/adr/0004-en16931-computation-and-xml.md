@@ -1,0 +1,49 @@
+# 4. EN 16931 computation, XML and PDF/A
+
+- Status: accepted
+- Date: 2026-12-01
+
+## Context
+
+Invoices are Factur-X / ZUGFeRD EN 16931 (Comfort). A validator rejects totals that don't reconcile, and verapdf rejects a PDF/A-3 that lacks any required piece.
+
+## Decision
+
+### Totals: `calcTotals()` is the single source of truth
+
+The same computation feeds the on-screen totals, history snapshots, the XML monetary summation and the PDF:
+
+1. Per line: `lineNet = round(qty × price)` (BR-CO-22).
+2. Per VAT group: `basis = Σ lineNet`, `categoryTax = round(basis × rate / 100)` (BR-CO-17).
+3. Header: line total = Σ lineNet = Σ basis; tax total = Σ categoryTax; grand = line total + tax total.
+
+`round2()` is also applied to running sums, to absorb floating-point drift on already-rounded inputs. `buildXML()` reuses `totals.groups` rather than regrouping, so the breakdown always matches the header summation.
+
+### Quantities and prices are held at two decimals
+
+`itemAmount()` stores them at two decimals, because that is what the PDF prints and the only precision the XML carries (`BilledQuantity` and `ChargeAmount` are written with `toFixed(2)`). If more precision stayed in state, `qty 1.555 × 10.00` would print and emit as `1.56 × 10.00` against a line total of 15.55, and EN 16931's line cross-check would reject the invoice. Every path that puts a number into an item goes through `itemAmount()`.
+
+### Tax categories
+
+- Exemption reasons use the CEF VATEX code list.
+- **Z** (BR-Z-10): no exemption reason text or code.
+- **O** (BR-O-5): no VAT rate at all, but the breakdown needs an exemption reason (VATEX-EU-O). BR-O-2/-3/-4 (no seller or buyer VAT IDs on an all-out-of-scope invoice) are checked as **advisory only**, so emission isn't blocked.
+- **AE** (reverse charge): BR-AE-02 requires the seller VAT ID (BT-31). BT-32 and BT-63 would also satisfy the rule, but the app has no fields for them, and SIRET maps to BT-30 (legal registration), which is not a substitute. BR-AE-04 requires the buyer VAT ID (BT-48), and nothing can stand in for it. Both block emission.
+- **Reverse-charge footnote heuristic.** If a picked footnote preset reads like a reverse-charge note (`reverse charge|autoliquidation|steuerschuldnerschaft`) but lacks the legal sentence (`Art. 196`), the sentence is prepended in the invoice language.
+
+### Countries
+
+EN 16931 `CountryID` is ISO 3166-1 alpha-2 only. A typed alpha-3 code (DEU/FRA/USA) is collapsed to alpha-2 when the field loses focus, so what the user sees matches what is saved. It is also converted again before XML emission. Unknown but well-formed two-letter codes pass through. Inline VAT-ID validation also accepts an alpha-3 country that hasn't been collapsed yet, so the strict per-country pattern still applies while the field waits for its blur.
+
+### IBAN
+
+`isValidIBAN()` does the full check (length 15–34, structure, MOD-97 = 1) but **does not block XML emission**. The spec only requires syntactic well-formedness, and users may issue invoices with placeholder bank data. A problem shows up in the Validate checklist.
+
+### PDF/A-3 pieces
+
+`embedFacturXIntoPDF()` attaches `factur-x.xml` (`AFRelationship.Alternative`), sets the Info dictionary, and adds the sRGB output intent, the XMP packet and a random trailer `/ID`. The XMP **mirrors the Info dictionary** (dc:title, dc:creator, xmp:CreateDate, pdf:Producer) because strict PDF/A-3 verifiers expect those fields in XMP, not only in the legacy Info dictionary. The generate path and the embed-into-existing-PDF path save with identical options (`useObjectStreams: false`), so downstream validators see the same structure from both.
+
+## Consequences
+
+- Any new number entering an item must go through `itemAmount()`, and any new total must come from `calcTotals()`.
+- None of the PDF/A steps can be skipped without failing verapdf.

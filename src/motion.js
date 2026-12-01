@@ -1,14 +1,7 @@
-// Dependency-free springs (the app is one offline file, so no Motion
-// library). Configured the Apple way: damping ratio (1 = no bounce) and
-// response (seconds; not a duration). .to() re-targets from the current
-// value and keeps the current velocity, so every motion is interruptible.
-// Defaults are CSS tokens in styles.css (--spring-*).
-
 const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)');
 export const reducedMotion = () => REDUCED.matches;
 
 let _tokens = null;
-// 'default'/'fast' never overshoot; 'bounce' only after a momentum gesture.
 export function springConfig(kind = 'default') {
   if (!_tokens) {
     const cs = getComputedStyle(document.documentElement);
@@ -22,12 +15,11 @@ export function springConfig(kind = 'default') {
   return { ..._tokens[kind] };
 }
 
-// One shared display-synced clock for every running spring.
 const _active = new Set();
 const _dirty = new Set();
 let _last = 0;
 function _tick(now) {
-  const dt = Math.min((now - (_last || now)) / 1000, 1 / 30); // no explosions after a stall
+  const dt = Math.min((now - (_last || now)) / 1000, 1 / 30);
   _last = now;
   for (const s of [..._active]) s._step(dt);
   for (const m of _dirty) m._write();
@@ -45,8 +37,6 @@ export class Spring {
     this._resolve = null;
   }
   get running() { return _active.has(this); }
-  // Resolves true when it comes to rest at this target, false if re-targeted
-  // or stopped first. `velocity` (units/s) hands off a gesture's speed.
   to(target, { velocity, dampingRatio, response } = {}) {
     if (velocity !== undefined) this.velocity = velocity;
     if (dampingRatio !== undefined) this.dampingRatio = dampingRatio;
@@ -67,9 +57,9 @@ export class Spring {
   stop() { _active.delete(this); this._settle(false); }
   _settle(ok) { const r = this._resolve; this._resolve = null; r?.(ok); }
   _step(dt) {
-    const k = (2 * Math.PI / this.response) ** 2;            // stiffness, mass 1
-    const c = 4 * Math.PI * this.dampingRatio / this.response; // damping
-    const steps = Math.max(1, Math.ceil(dt * 240));          // semi-implicit Euler, 240 Hz
+    const k = (2 * Math.PI / this.response) ** 2;
+    const c = 4 * Math.PI * this.dampingRatio / this.response;
+    const steps = Math.max(1, Math.ceil(dt * 240));
     const h = dt / steps;
     for (let i = 0; i < steps; i++) {
       this.velocity += (-k * (this.value - this.target) - c * this.velocity) * h;
@@ -88,9 +78,6 @@ export class Spring {
   }
 }
 
-// One spring per channel (x, y, scale, scaleX, opacity), written once per
-// frame. At rest on the identity the inline styles are cleared, leaving no
-// stacking context behind. Reduced motion: transforms jump, opacity fades.
 const IDENTITY = { x: 0, y: 0, scale: 1, scaleX: 1, opacity: 1 };
 export class ElementMotion {
   constructor(el, kind = 'default') {
@@ -125,9 +112,6 @@ export class ElementMotion {
   }
 }
 
-// Symmetric show/hide: hide() runs back along show()'s path and either can
-// interrupt the other. `open` (the state callers check) flips at once;
-// `hidden` is set only when the exit has finished.
 export function presence(el, from, { kind = 'fast', onHidden } = {}) {
   const motion = new ElementMotion(el, kind);
   const p = {
@@ -156,11 +140,9 @@ export function presence(el, from, { kind = 'fast', onHidden } = {}) {
   return p;
 }
 
-// Soft boundary (apple-design §9): resistance grows past the bound.
 export function rubberband(overshoot, dimension, constant = 0.55) {
   return (overshoot * dimension * constant) / (dimension + constant * Math.abs(overshoot));
 }
-// Inverse, so an element grabbed mid-spring past its bound doesn't jump.
 export function unrubberband(stretch, dimension, constant = 0.55) {
   const r = Math.min(Math.abs(stretch), dimension * 0.999);
   return Math.sign(stretch) * (r * dimension) / (constant * (dimension - r));

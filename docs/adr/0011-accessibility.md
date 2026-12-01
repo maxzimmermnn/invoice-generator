@@ -1,0 +1,43 @@
+# 11. Accessibility
+
+- Status: accepted
+- Date: 2026-12-01
+
+## Decision
+
+### Focus
+
+- **Fields show focus as a border-colour change only, with no ring.** A 2px outline was tried and deliberately reverted: on the underline inputs that make up most of the form it draws a heavy box around every field you touch. The trade-off is accepted and known. Colour alone is the weaker reading of WCAG 2.4.7, and `--accent-fg` keeps the changed border well clear of its surroundings in both themes. Buttons and other non-field controls keep their rings.
+- Where the real control is invisible, the ring goes on what is visible: the switch track for the `opacity:0` checkbox, and the label wrapping the visually-hidden backup file input (`:focus-within`).
+- Tab panels have `tabindex` (ARIA tabs pattern, skip-link target) but paint no ring.
+- Clicking the remove button explicitly focuses it, because macOS Safari and Firefox don't focus buttons on mouse click. Without that, Esc would reach the previously focused date/number input and trigger its native behaviour instead of resetting the confirmation.
+
+### Modals
+
+- `openModal`/`closeModal` are the only supported way to open or close a modal. They own the ARIA wiring, moving focus in, the Tab trap and restoring focus. Toggling `.open`/`hidden` by hand leaves keyboard users tabbing through the form behind.
+- Modals stack (stats → YoY backfill, history → past invoice). Everything below the top one gets `inert` (tab order, accessibility tree and pointer events in one attribute), and so does a modal that is animating out. `#toastHost` lives outside `.app-shell` so an error raised during a modal is still announced.
+- The dialog is named from its own heading, and **focus moves to the dialog box itself**, not to a guessed first control. A screen reader announces the dialog, and focus can't land on something invisible such as the `opacity:0` `#historyEnable` checkbox.
+- "Visible focusables" excludes 1×1 clipped helpers (visually-hidden file inputs, the mirrored `#r_due` and layout select), which a plain size test would let through.
+- Tab wraps inside the dialog explicitly. `inert` already removes the page behind it, and this also stops Tab stepping out into the browser chrome. Closing returns focus to the opener.
+
+### Tabs
+
+The tab row is a `div role="tablist"`, not `<nav>`: a navigation landmark that isn't navigation is worse than none. It uses a roving tabindex, so the tablist is one Tab stop and Arrow/Home/End move within it. Selection follows focus, which suits tabs because switching costs nothing beyond showing another panel.
+
+### Labels and announcements
+
+- Every item-row control sits in its own `<label>`. The visible caption is hidden on desktop (the column header names it) and shown on narrow screens, where the header row disappears. A screen-reader-only line number keeps identical columns distinguishable without printing "Line 2" five times.
+- Validation errors set `aria-describedby` to the message. `aria-invalid` alone only announces *that* a field is wrong, not why.
+- **Totals are announced on a debounce** (`#totalsAnnounce`, 900 ms), once and only if the total actually changed. The visible totals change on every keystroke, which is far too noisy for a live region. The first value after load is recorded silently so nobody hears "Total 0.00" on page load.
+- The PDF drop zone is `role="button"` with hand-wired Enter/Space, because a real `<button>` can't contain its `<div>`s.
+- The Validate run moves focus into the checklist so it is read out. The export path doesn't: there, focus goes to the offending field.
+- The "duplicate last invoice" button dims when there is nothing to duplicate but stays clickable, so a click can explain why.
+
+### Contrast and target size
+
+- `--text-faint` is the lightest step that still clears 4.5:1 on `--bg` (4.90:1). It is used for body text, so the earlier 58 % was an AA failure, not a style choice.
+- WCAG 2.5.8 (24×24 targets): the tooltip "?" stays 14 px visually, with a centred pseudo-element padding the hit area. The remove button and the modal close buttons are at least 24×24. The touch quantity arrows can't reach 24×24, because two stacked 24 px buttons are taller than the row. They rely on the criterion's equivalent-control exception: the quantity is a text field you can type into, and ArrowUp/ArrowDown step it. The arrows are `aria-hidden` and out of the tab order for that reason.
+
+### Keyboard shortcuts
+
+Esc always works. ⌘/Ctrl combos work anywhere. Bare keys (1/2/3, ?) work only outside form fields. Esc closes the topmost layer first (tooltip, then modals from the deepest, then menus) and otherwise clears a pending inline confirmation. The Help → "Keyboard shortcuts" topic must match the `keydown` bindings.

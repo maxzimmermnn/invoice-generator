@@ -1,6 +1,3 @@
-// Number formatting helpers used across the invoice UI and PDF rendering.
-// Keep this file dependency-free so it stays cheap to import anywhere.
-
 export const round2 = (n) => Math.round(n * 100) / 100;
 
 export const fmt = (n, locale = 'de-DE') => {

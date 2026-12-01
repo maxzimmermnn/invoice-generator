@@ -11,7 +11,6 @@
 <link rel="stylesheet" href="/src/styles.css">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>€</text></svg>">
 <script>
-  // Instant theme application (before paint) — prevents flash of wrong theme
   (function() {
     var pref = localStorage.getItem('erechnung:theme:v1') || localStorage.getItem('erechnung:theme');
     var isDark = pref === 'dark' || (!pref && window.matchMedia('(prefers-color-scheme: dark)').matches);
@@ -31,7 +30,6 @@
 <div class="app-shell">
 <main class="app-card" id="appCard">
 
-<!-- ===== Left column: form ===== -->
 <div class="form-col wrap">
 
   <header class="app-head">
@@ -75,7 +73,6 @@
     </div>
   </header>
 
-  <!-- Seller identity chip + dropdown -->
   <div class="seller-row">
     <button id="sellerChip" class="seller-chip" type="button" aria-haspopup="true" aria-expanded="false">
       <span class="avatar" id="sellerAvatar" aria-hidden="true">–</span>
@@ -84,7 +81,6 @@
     </button>
 
     <div class="seller-menu" id="sellerMenu" hidden>
-      <!-- Read mode -->
       <div id="sellerRead">
         <div class="seller-menu-head">
           <span class="avatar avatar-lg" id="sellerAvatarLg" aria-hidden="true">–</span>
@@ -108,8 +104,6 @@
         </div>
       </div>
 
-      <!-- Edit mode: the s_* inputs live here permanently (the PDF/XML
-           pipeline reads them by id, so they must always be in the DOM). -->
       <div id="sellerEdit" hidden>
         <div class="seller-menu-name" data-i18n="seller_edit_title"></div>
         <div class="menu-grid">
@@ -165,10 +159,6 @@
     </div>
   </div>
 
-  <!-- Tabs -->
-  <!-- role="tablist" replaces the <nav> landmark semantics, so this is a
-       plain div — a navigation landmark that is not navigation is worse
-       than none. Roving tabindex + Arrow keys are wired in setActiveTab. -->
   <div class="tabs" id="tabs" role="tablist">
     <button class="tab active" type="button" role="tab" id="tab-btn-buyer" aria-controls="tab-buyer" aria-selected="true" data-tab="buyer" data-i18n="tab_buyer"></button>
     <button class="tab" type="button" role="tab" id="tab-btn-items" aria-controls="tab-items" aria-selected="false" tabindex="-1" data-tab="items" data-i18n="tab_items"></button>
@@ -177,7 +167,6 @@
 
   <div class="tab-panels" id="tabPanels" tabindex="-1">
 
-    <!-- ===== BUYER TAB ===== -->
     <section class="tab-panel" id="tab-buyer" role="tabpanel" aria-labelledby="tab-btn-buyer" tabindex="-1">
       <div class="panel-inner narrow-panel">
         <div class="field-stack">
@@ -252,7 +241,6 @@
       </div>
     </section>
 
-    <!-- ===== ITEMS TAB ===== -->
     <section class="tab-panel" id="tab-items" role="tabpanel" aria-labelledby="tab-btn-items" tabindex="-1" hidden>
       <div class="panel-inner">
         <div class="items-head" id="itemsHead">
@@ -276,9 +264,6 @@
           <div class="totals-row"><span id="t_tax_label">VAT</span><span id="t_tax">0,00</span></div>
           <div class="totals-row grand"><span data-i18n="total_grand"></span><span id="t_total">0,00</span></div>
         </div>
-        <!-- The totals above change on every keystroke, which is far too
-             noisy to mark up as a live region directly. This one is updated
-             on a debounce with the settled figure instead. -->
         <div id="totalsAnnounce" class="visually-hidden" role="status" aria-live="polite"></div>
 
         <div class="warn-banner" id="taxNoteBox" hidden><span id="taxNote"></span></div>
@@ -287,11 +272,9 @@
       </div>
     </section>
 
-    <!-- ===== INVOICE INFO TAB ===== -->
     <section class="tab-panel" id="tab-details" role="tabpanel" aria-labelledby="tab-btn-details" tabindex="-1" hidden>
       <div class="panel-inner narrow-panel">
 
-        <!-- 1. Numbering & dates (always open) -->
         <div class="info-section">
           <div class="section-caption" data-i18n="sec_numbering"></div>
           <div class="field-cols">
@@ -354,7 +337,6 @@
           </div>
         </div>
 
-        <!-- 2. Project & Category -->
         <details class="info-details" open>
           <summary class="section-caption" data-i18n="sec_project_category"></summary>
           <div class="details-body">
@@ -369,7 +351,6 @@
           </div>
         </details>
 
-        <!-- 3. Text blocks (preset system) -->
         <details class="info-details" open>
           <summary class="section-caption" data-i18n="sec_text_blocks"></summary>
           <div class="details-body text-blocks">
@@ -446,7 +427,6 @@
           </div>
         </details>
 
-        <!-- 4. Currency & Tax -->
         <details class="info-details">
           <summary class="section-caption"><span data-i18n="sec_currency_tax"></span><span class="summary-value" id="currencySummary"></span></summary>
           <div class="details-body">
@@ -484,7 +464,6 @@
           </div>
         </details>
 
-        <!-- 5. Layout -->
         <details class="info-details">
           <summary class="section-caption"><span data-i18n="sec_layout"></span><span class="summary-value" id="layoutSummary"></span></summary>
           <div class="details-body">
@@ -502,7 +481,6 @@
           </div>
         </details>
 
-        <!-- 6. Filename pattern -->
         <details class="info-details">
           <summary class="section-caption" data-i18n="sec_filename"></summary>
           <div class="details-body">
@@ -529,7 +507,6 @@
     </section>
   </div>
 
-  <!-- Sticky action bar -->
   <div class="action-bar">
     <button type="button" class="btn-primary" id="btnPDF"><span data-i18n="btn_create_pdf"></span> <kbd class="kbd-hint">⌘↵</kbd></button>
     <button type="button" class="btn-outline" id="btnXML" data-i18n="btn_xml_only"></button>
@@ -540,9 +517,8 @@
          role="group" tabindex="-1" data-i18n-aria-label="validate_title"></div>
   </div>
 
-</div><!-- /.form-col -->
+</div>
 
-<!-- ===== Right column: live PDF preview ===== -->
 <div class="preview-resizer" id="previewResizer" role="separator" aria-orientation="vertical"
      tabindex="0" data-i18n-aria-label="aria_preview_resizer"></div>
 
@@ -559,10 +535,9 @@
   </div>
 </aside>
 
-</main><!-- /.app-card -->
-</div><!-- /.app-shell -->
+</main>
+</div>
 
-<!-- ===== Stats modal ===== -->
 <div class="modal" id="statsModal" hidden>
   <div class="modal-content stats-modal-content">
     <div class="modal-head">
@@ -598,12 +573,10 @@
     </div>
 
     <div id="statsBody" class="stats-body">
-      <!-- Filled by renderStatistics() -->
     </div>
   </div>
 </div>
 
-<!-- ===== History modal ===== -->
 <div class="modal" id="historyModal" hidden>
   <div class="modal-content history-modal-content">
     <div class="modal-head">
@@ -661,7 +634,6 @@
   </div>
 </div>
 
-<!-- ===== Help modal (two-pane) ===== -->
 <div class="modal" id="helpModal" hidden>
   <div class="modal-content help-modal-content">
     <div class="help-sidebar">
@@ -680,7 +652,6 @@
   </div>
 </div>
 
-<!-- ===== Backup & restore modal ===== -->
 <div class="modal" id="backupModal" hidden>
   <div class="modal-content backup-modal-content">
     <div class="modal-head">
@@ -719,7 +690,6 @@
   </div>
 </div>
 
-<!-- ===== Update modal (desktop app only) ===== -->
 <div class="modal" id="updateModal" hidden>
   <div class="modal-content update-modal-content">
     <div class="modal-head">
@@ -736,7 +706,6 @@
   </div>
 </div>
 
-<!-- ===== Onboarding modal (first-run setup) ===== -->
 <div class="modal onboarding-modal" id="onboardingModal" hidden>
   <div class="modal-content onboarding-content">
     <div class="ob-stepper">
@@ -803,7 +772,6 @@
   </div>
 </div>
 
-<!-- ===== Embed-XML modal ===== -->
 <div class="modal" id="embedModal" hidden>
   <div class="modal-content embed-modal-content">
     <div class="modal-head">
@@ -823,7 +791,6 @@
   </div>
 </div>
 
-<!-- ===== Past-invoice modal ===== -->
 <div class="modal" id="pastInvoiceModal" hidden>
   <div class="modal-content past-invoice-content">
     <div class="modal-head">
@@ -875,7 +842,6 @@
   </div>
 </div>
 
-<!-- ===== YoY backfill modal ===== -->
 <div class="modal" id="yoyBackfillModal" hidden>
   <div class="modal-content yoy-backfill-content">
     <div class="modal-head">
@@ -916,10 +882,8 @@
   </div>
 </div>
 
-<!-- Toast host — transient feedback messages stack here, top-right. -->
 <div id="toastHost" class="toast-host" aria-live="polite" aria-atomic="false"></div>
 
-<!-- Shared tooltip popover -->
 <div id="tooltipPopover" class="tooltip-popover" role="tooltip" hidden></div>
 
 <script type="module" src="/src/main.js"></script>

@@ -32,51 +32,30 @@ const state = {
   pdfFile: null,
   buyers: [],
   footnotes: [],
-  // Text-block presets: { intro: [{id,name,text}], paymentNote: [...], footnote: [...] }
-  // plus the currently selected preset id per block. Persisted under
-  // TEXTPRESETS_KEY; legacy FOOTNOTES_KEY entries are migrated in on first load.
   textPresets: { intro: [], paymentNote: [], footnote: [] },
   selectedPreset: { intro: '', paymentNote: '', footnote: '' },
-  dueDays: 14,            // active due-date chip (+N days on the issue date)
-  history: [],            // array of invoice snapshots, newest first
-  historyEnabled: true,   // user toggle; defaults to on
-  yoyEnabled: false,      // year-over-year arrow visibility (default off)
-  yoyData: {},            // backfill: { CUR: { YEAR: number[12] } }
+  dueDays: 14,
+  history: [],
+  historyEnabled: true,
+  yoyEnabled: false,
+  yoyData: {},
 };
 
 // -------- Helpers --------
 const $ = (id) => document.getElementById(id);
-// Coerce nullish values to a default; everything else (including the empty
-// string and 0) passes through as String(). Despite the short name, this is
-// nullish-only — NOT a falsy check. Empty input fields stay empty.
 const nz = (v, d = '') => (v === undefined || v === null) ? d : String(v);
 const esc = (s) => nz(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
 const dateCompact = (iso) => iso ? iso.replace(/-/g, '') : '';
-// Parse 'YYYY-MM-DD' as LOCAL midnight, not UTC.
-// `new Date('YYYY-MM-DD')` parses as UTC, but .getFullYear/.getMonth/.getDate
-// return LOCAL components — in negative UTC offsets that off-by-ones the day.
-// Used by stats, YoY, history, and display formatting. Falsy/unparseable
-// input returns an Invalid Date (mirrors `new Date(iso)`).
 function parseInvoiceDate(iso) {
   if (!iso) return new Date(NaN);
   const m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})/);
   if (!m) return new Date(iso);
   return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
 }
-// Today as 'YYYY-MM-DD' in LOCAL time — the write-side counterpart of
-// parseInvoiceDate. `new Date().toISOString()` is UTC, so in UTC+ timezones
-// it yields yesterday between local midnight and the offset. Every "default
-// to today" in the form must go through this.
 function todayLocalISO(d = new Date()) {
   const pad = (n) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
-// Parse a money-like input. Accepts both German (1.234,56 / 1234,56) and
-// English (1,234.56 / 1234.56) conventions, as well as bare integers. The
-// LAST '.' or ',' is treated as the decimal separator, everything before it as
-// thousand grouping. Exception: a single separator followed by exactly three
-// digits is treated as a thousand separator ('1.234' → 1234), since money
-// inputs in this app never have 3 decimal places. Non-numeric input → 0.
 function parseMoneyInput(s) {
   const clean = String(s || '').trim().replace(/[^\d.,\-]/g, '');
   if (!clean) return 0;
@@ -96,20 +75,14 @@ function parseMoneyInput(s) {
 }
 const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const isFiniteNum = (v) => typeof v === 'number' && Number.isFinite(v);
-// Strict IBAN check: length 15–34, CC + check digits + alphanumeric body, MOD-97
-// remainder of 1. Used by the validator (btnValidate) — does not block XML
-// emission, since the spec only requires syntactic well-formedness and users
-// may want to issue invoices with placeholder bank data.
 function isValidIBAN(s) {
   const iban = String(s || '').replace(/\s+/g, '').toUpperCase();
   if (iban.length < 15 || iban.length > 34) return false;
   if (!/^[A-Z]{2}[0-9]{2}[A-Z0-9]+$/.test(iban)) return false;
-  // MOD-97: move first 4 chars to end, map letters (A=10..Z=35), reduce mod 97.
   const rearranged = iban.slice(4) + iban.slice(0, 4);
   let remainder = 0;
   for (let i = 0; i < rearranged.length; i++) {
     const c = rearranged.charCodeAt(i);
-    // 0-9 → 48-57; A-Z → 65-90 mapped to 10-35
     const digits = c >= 65 ? String(c - 55) : String.fromCharCode(c);
     for (let j = 0; j < digits.length; j++) {
       remainder = (remainder * 10 + (digits.charCodeAt(j) - 48)) % 97;
@@ -119,10 +92,7 @@ function isValidIBAN(s) {
 }
 
 // -------- Inline validation --------
-// Non-blocking: validators run on input/blur and decorate the field with a
-// red underline + .field-error span. They never abort save or PDF emission.
 
-// Returns null if valid (or empty), else an i18n key for the error message.
 function validateIBANInline(value) {
   const iban = String(value || '').replace(/\s+/g, '').toUpperCase();
   if (!iban) return null;
@@ -132,22 +102,16 @@ function validateIBANInline(value) {
   return isValidIBAN(iban) ? null : 'err_iban_checksum';
 }
 
-// Returns null if valid (or empty). countryCode is the ISO-2 from the
-// neighbouring country field; we only know strict patterns for DE and FR.
 function validateVatInline(value, countryCode) {
   const v = String(value || '').replace(/\s+/g, '').toUpperCase();
   if (!v) return null;
-  // Accept a not-yet-collapsed alpha-3 code (DEU/FRA) so the strict
-  // per-country pattern still applies while the field awaits its blur.
   let cc = String(countryCode || '').trim().toUpperCase();
   if (cc.length === 3 && cc in ISO_ALPHA3_TO_ALPHA2) cc = ISO_ALPHA3_TO_ALPHA2[cc];
   if (cc === 'DE') return /^DE\d{9}$/.test(v) ? null : 'err_vat_format_de';
   if (cc === 'FR') return /^FR[A-Z0-9]{2}\d{9}$/.test(v) ? null : 'err_vat_format_fr';
-  // Generic shape: country prefix + body of digits/letters, total 4-14 chars.
   return /^[A-Z]{2}[A-Z0-9]{2,12}$/.test(v) ? null : 'err_vat_format_generic';
 }
 
-// Helper: toggle invalid class + the field-error sibling. msgKey null → clear.
 function setFieldError(input, msgKey) {
   if (!input) return;
   const id = input.id + 'Error';
@@ -160,13 +124,9 @@ function setFieldError(input, msgKey) {
       span.className = 'field-error';
       span.dataset.for = input.id;
       span.id = id;
-      // Insert after the input but keep it inside the same <label> so the hint
-      // sits directly below the field.
       input.insertAdjacentElement('afterend', span);
     }
     span.textContent = t(msgKey);
-    // aria-invalid alone only announces *that* the field is wrong. Pointing
-    // at the message is what makes a screen reader say why.
     input.setAttribute('aria-describedby', id);
   } else {
     input.classList.remove('invalid');
@@ -176,8 +136,6 @@ function setFieldError(input, msgKey) {
   }
 }
 
-// Wire up validators. Called once at init and again on language change
-// (re-renders existing error messages).
 function setupInlineValidation() {
   const wire = (inputId, validator) => {
     const el = document.getElementById(inputId);
@@ -189,19 +147,11 @@ function setupInlineValidation() {
   wire('s_iban', () => validateIBANInline($('s_iban').value));
   wire('s_vat',  () => validateVatInline($('s_vat').value, $('s_country').value));
   wire('b_vat',  () => validateVatInline($('b_vat').value, $('b_country').value));
-  // Re-validate VAT when its country code changes.
   $('s_country')?.addEventListener('input', () => setFieldError($('s_vat'), validateVatInline($('s_vat').value, $('s_country').value)));
   $('b_country')?.addEventListener('input', () => setFieldError($('b_vat'), validateVatInline($('b_vat').value, $('b_country').value)));
 
-  // Switching the seller country also retunes item VAT rates to that
-  // country's standard rate (e.g. DE → 19, FR → 20). Triggered only on
-  // explicit user input — programmatic value changes from loadSeller
-  // don't fire 'input', so persisted state isn't clobbered.
   $('s_country')?.addEventListener('input', applyCountryDefaultVat);
 
-  // Collapse a typed ISO 3166-1 alpha-3 code (DEU/FRA/USA…) to alpha-2 on
-  // blur. EN 16931 CountryID is alpha-2, and downstream code expects 2
-  // letters; this keeps what the user sees consistent with what gets saved.
   const collapseAlpha3 = (el) => {
     const v = el.value.trim().toUpperCase();
     if (v.length === 3 && v in ISO_ALPHA3_TO_ALPHA2) {
@@ -212,13 +162,11 @@ function setupInlineValidation() {
   $('s_country')?.addEventListener('blur', (e) => collapseAlpha3(e.target));
   $('b_country')?.addEventListener('blur', (e) => collapseAlpha3(e.target));
 
-  // Soft date checks — chained re-evaluations because they share state.
   function checkDates() {
     const date = $('r_date').value;
     const due = $('r_due').value;
     const dStart = $('r_delivery').value;
     const dEnd = $('r_delivery_end').value;
-    // Invoice date far in the future (> 1 year)
     let dateErr = null;
     if (date) {
       const d = parseInvoiceDate(date);
@@ -238,8 +186,6 @@ function setupInlineValidation() {
   });
 }
 
-// Refresh all currently visible inline-validation messages (after language
-// change). Clears existing spans and re-runs validators against current vals.
 function refreshInlineValidation() {
   ['s_iban', 's_vat', 'b_vat', 'r_date', 'r_due', 'r_delivery', 'r_delivery_end'].forEach(id => {
     const el = document.getElementById(id);
@@ -248,7 +194,6 @@ function refreshInlineValidation() {
     const old = el.parentElement && el.parentElement.querySelector(`.field-error[data-for="${id}"]`);
     if (old) old.remove();
   });
-  // Re-trigger validation via change-equivalent paths.
   ['s_iban', 's_vat', 'b_vat'].forEach(id => {
     const el = document.getElementById(id);
     if (!el) return;
@@ -256,7 +201,6 @@ function refreshInlineValidation() {
     if (id === 's_vat')  setFieldError(el, validateVatInline(el.value, $('s_country').value));
     if (id === 'b_vat')  setFieldError(el, validateVatInline(el.value, $('b_country').value));
   });
-  // Date soft-checks — replicate logic from setupInlineValidation.checkDates.
   const date = $('r_date').value;
   const due = $('r_due').value;
   const dStart = $('r_delivery').value;
@@ -276,7 +220,6 @@ function refreshInlineValidation() {
 // -------- i18n: language dictionary --------
 const I18N = {
   de: {
-    // Redesign 1a: shell, tabs, seller chip, onboarding, presets, backup
     tab_buyer: 'Käufer',
     tab_items: 'Positionen',
     tab_details: 'Rechnungsdaten',
@@ -400,16 +343,13 @@ const I18N = {
     help_search_placeholder: 'Themen durchsuchen…',
     help_no_results: 'Keine Treffer.',
     f_buyer_reference_placeholder: 'für Behörden (Leitweg-ID)',
-    // Header
     title: 'E-Rechnung Generator',
     subtitle: 'ZUGFeRD 2.3 · Factur-X · EN 16931 (Comfort)',
     theme_auto: 'Auto (System)',
     theme_light: 'Hell (manuell)',
     theme_dark: 'Dunkel (manuell)',
-    // Intro
     intro_main: 'Erstellt ZUGFeRD- bzw. Factur-X-konforme Rechnungen. Läuft komplett offline, alle Daten bleiben lokal im Browser, nichts wird hochgeladen.',
     intro_alt: 'Alternativ kann eine bereits gestaltete PDF (z. B. aus InDesign) hochgeladen werden, das Tool bettet die XML dann in die bestehende PDF ein. Für volle Konformität in InDesign als PDF/A-3 exportieren (Datei → Exportieren → Adobe PDF, unter Standard PDF/A-3:2012 wählen).',
-    // Sections
     section_seller: 'Verkäufer',
     section_seller_hint: 'Stammdaten · Standardtexte (Intro, Zahlungshinweis, Gruß, Fußnote) werden pro Rechnungssprache gespeichert',
     section_buyer: 'Käufer',
@@ -422,7 +362,6 @@ const I18N = {
     section_output_hint: 'PDF-Quelle wählen',
     section_filename: 'Dateiname',
     section_filename_hint: 'Bausteine anklicken zum Einfügen · Muster wird gespeichert',
-    // First-run setup card
     setup_card_title: 'Stammdaten einrichten',
     setup_card_intro: 'Bevor du Rechnungen erstellst, hinterlege deine Absender-Daten: Firma, Steuer-IDs, IBAN/BIC. Alles bleibt lokal im Browser.',
     setup_card_cta: 'Jetzt einrichten',
@@ -455,7 +394,6 @@ const I18N = {
     aria_preview_resizer: 'Breite der Vorschau ändern',
     format_info_body: 'ZUGFeRD und Factur-X bezeichnen dasselbe hybride Format: eine PDF/A-3-Datei mit zusätzlich eingebettetem strukturierten XML nach EN 16931. Das PDF bleibt lesbar wie gewohnt, das XML erlaubt automatische Buchungsläufe beim Empfänger. Für B2B-Rechnungen in Deutschland ab 2025 (Empfang) bzw. 2027 (Versand) Pflicht.',
     format_info_link_label: 'Factur-X-Spezifikation (FNFE-MPE)',
-    // Buttons
     btn_save_template: 'als Vorlage speichern',
     btn_reset: 'zurücksetzen',
     btn_save_buyer: 'als Kunde speichern',
@@ -472,12 +410,10 @@ const I18N = {
     btn_export_data: 'Daten exportieren',
     btn_import_data: 'Daten importieren',
     btn_clear: 'leeren',
-    // Mode toggle
     mode_generate: 'PDF neu generieren',
     mode_upload: 'Aus InDesign-PDF',
     mode_generate_hint: 'Das Tool erzeugt eine sauber gesetzte A4-PDF aus deinen Daten und bettet die EN 16931-XML ein.',
     drop_pdf: 'PDF hier ablegen oder klicken zum Auswählen',
-    // Field labels — seller
     f_company: 'Firmenname / Name',
     f_company2: 'Firmenname Zeile 2 (optional)',
     f_optional_placeholder: 'optional',
@@ -497,11 +433,9 @@ const I18N = {
     f_iban: 'IBAN',
     f_bic: 'BIC (optional)',
     f_bank: 'Bankname (optional)',
-    // Field labels — buyer
     f_buyer_picker: 'Neuer Kunde / Formular leeren',
     f_buyer_reference: 'Käufer-Referenz / Leitweg-ID (BT-10, optional)',
     f_buyer_reference_hint: 'Pflichtfeld für deutsche Behörden (Leitweg-ID). Bei privatwirtschaftlichen Kunden meist frei.',
-    // Field labels — invoice
     f_number: 'Rechnungsnummer',
     f_number_pattern_summary: 'Muster anpassen',
     f_number_pattern_hint: 'Counter ist eine fortlaufende Zahl, die nach jeder erstellten Rechnung um 1 steigt, unabhängig vom Jahr.',
@@ -555,13 +489,11 @@ const I18N = {
     rc_legal_text: 'Steuerschuldnerschaft des Leistungsempfängers gemäß Art. 196 MwStSystRL, keine Umsatzsteuer ausgewiesen.',
     msg_rc_legal_added: 'Reverse-Charge-Hinweis ergänzt',
     f_footnote_picker: 'Vorgefertigte Fußnote auswählen',
-    // Items table
     th_desc: 'Beschreibung',
     th_qty: 'Menge',
     th_price: 'Einzelpreis',
     th_vat_pct: 'MwSt %',
     item_placeholder: 'Leistung…',
-    // Totals
     total_net: 'Zwischensumme (netto)',
     total_tax_S: 'MwSt',
     total_tax_AE: 'Reverse Charge (0%)',
@@ -569,7 +501,6 @@ const I18N = {
     total_tax_E: 'Steuerbefreit',
     total_tax_O: 'Nicht steuerbar',
     total_grand: 'Gesamt',
-    // Filename pattern chips
     chip_nr: 'Nr.',
     chip_project: 'Projekt',
     chip_buyer: 'Kunde',
@@ -578,11 +509,9 @@ const I18N = {
     chip_seller: 'Verkäufer',
     chip_layout: 'Layout',
     f_filename_pattern: 'Dateiname-Muster',
-    // Footer
     footer_main: 'Format: ZUGFeRD 2.3 / Factur-X 1.0 · Profil: EN 16931 (Comfort) · Konform mit §14 UStG und deutscher E-Rechnungspflicht seit 2025. XML nach BT-Nummern der EN 16931. Validierung z.B. mit Quba-Viewer, Mustang oder ELSTER E-Rechnungsviewer.',
     footer_disclaimer: 'Keine Gewähr. Vor produktivem Einsatz validieren. Details siehe Hilfe.',
     footer_backup: 'Datensicherung:',
-    // Status messages
     msg_seller_saved: 'Verkäufer-Angaben gespeichert.',
     msg_save_failed: 'Speichern fehlgeschlagen.',
     msg_reset: 'Zurückgesetzt.',
@@ -615,7 +544,6 @@ const I18N = {
     msg_backup_import_confirm: 'Backup einlesen?\n\nEnthält: {seller} Verkäufer-Profil, {buyers} Kunde(n), {footnotes} Fußnote(n).\n\nAchtung: bestehende gespeicherte Daten werden überschrieben.',
     msg_backup_invalid: 'Datei ist kein E-Rechnung-Backup.',
     msg_backup_failed: 'Import fehlgeschlagen:',
-    // PDF labels
     pdf_billed_to: 'RECHNUNG AN',
     pdf_from: 'VON',
     pdf_no: 'NR.',
@@ -638,12 +566,10 @@ const I18N = {
     pdf_vat_id_label: 'USt-IdNr.',
     pdf_page_of: 'Seite {n} / {total}',
     pdf_continued: 'Fortsetzung',
-    // XML / legal notes
     rc_note: 'Steuerschuldnerschaft des Leistungsempfängers. Reverse charge nach Art. 196 Richtlinie 2006/112/EG.',
     rc_note_Z: 'Steuersatz 0%.',
     rc_note_E: 'Umsatzsteuerbefreit.',
     rc_note_O: 'Nicht im Anwendungsbereich der Umsatzsteuer.',
-    // --- Errors / labels / XML output strings (added by review) ---
     xml_sepa_info: 'SEPA-Überweisung',
     xml_payable_by: 'Zahlbar bis {date}',
     err_no_number: 'Rechnungsnummer fehlt.',
@@ -655,7 +581,6 @@ const I18N = {
     err_country_unknown: 'Unbekanntes Land: "{input}". Bitte ISO 3166-1 alpha-2 verwenden (z.B. DE, FR, GB).',
     err_rc_seller_vat: 'Reverse-Charge: Verkäufer benötigt eine USt-IdNr (BT-31). SIRET / Handelsregister-Nr. allein genügt nicht.',
     err_rc_buyer_vat: 'Reverse-Charge: Käufer benötigt eine USt-IdNr (BT-48). SIRET / Handelsregister-Nr. allein genügt nicht.',
-    // --- Inline validation (non-blocking) ---
     err_iban_format: 'IBAN-Format ungültig (2 Buchstaben + Ziffern, 15-34 Zeichen).',
     err_iban_checksum: 'IBAN-Prüfsumme stimmt nicht.',
     err_vat_format_de: 'Format: DE + 9 Ziffern.',
@@ -664,7 +589,6 @@ const I18N = {
     err_date_future: 'Rechnungsdatum liegt weit in der Zukunft.',
     err_due_before_date: 'Fälligkeit liegt vor dem Rechnungsdatum.',
     err_delivery_end_order: 'Endedatum liegt vor dem Startdatum.',
-    // --- XML validator checklist (btnValidate) ---
     validate_xml_syntax_error: 'XML-Syntaxfehler: ',
     validate_missing_number: 'Rechnungsnummer (BT-1) fehlt',
     validate_missing_date: 'Rechnungsdatum (BT-2) fehlt',
@@ -679,7 +603,6 @@ const I18N = {
     validate_negative_amounts: 'Negative Summen in Positionen',
     validate_invalid_iban: 'IBAN ungültig (BT-84) — Prüfsumme oder Format stimmt nicht',
     validate_o_vat_ids: 'Nicht steuerbar (O): USt-IdNrn. von Verkäufer/Käufer dürfen laut EN 16931 (BR-O) nicht angegeben werden',
-    // --- PDF metadata (Info dictionary + XMP) ---
     pdf_doc_title: 'Rechnung',
     pdf_doc_subject: 'Factur-X / ZUGFeRD EN 16931 E-Rechnung',
     pdf_doc_producer: 'E-Rechnung Browser-Tool',
@@ -687,7 +610,6 @@ const I18N = {
     aria_item_line: 'Position {n}',
     aria_remove_confirm: 'Löschen bestätigen',
     item_remove_confirm_text: 'löschen?',
-    // --- History feature ---
     section_history: 'Verlauf',
     section_history_hint: 'Generierte Rechnungen werden automatisch hier gespeichert · Klonen lädt alle Felder ins Formular',
     history_enable_label: 'Rechnungen im Verlauf speichern',
@@ -704,9 +626,6 @@ const I18N = {
     msg_history_deleted: 'Eintrag gelöscht.',
     msg_history_no_select: 'Keinen Verlaufseintrag ausgewählt.',
     msg_history_cleared: 'Verlauf geleert.',
-    // --- Past invoice entry ---
-    // Keys that the later "UI restructure" block (see below) redefines with
-    // different wording are intentionally omitted here.
     past_modal_title: 'Alte Rechnung hinzufügen',
     past_modal_hint: 'Manuell erfasste Rechnungen erscheinen im Verlauf und in der Statistik. Klonen funktioniert eingeschränkt, da nur Grunddaten erfasst werden.',
     past_field_date: 'Rechnungsdatum',
@@ -731,7 +650,6 @@ const I18N = {
     empty_filter_cta: 'Filter zurücksetzen',
     fresh_form_hint: 'Bei null anfangen?',
     fresh_form_cta: 'Letzte Rechnung duplizieren',
-    // --- Statistics + buyer history hint ---
     btn_open_stats: 'Statistik',
     stats_title: 'Statistik',
     stats_close: 'Schließen',
@@ -743,7 +661,6 @@ const I18N = {
     stats_period_last_year: 'Letztes Jahr',
     stats_period_last12: 'Letzte 12 Monate',
     stats_period_all: 'Alles',
-    // --- Stats: tax breakdown ---
     stats_tab_overview: 'Übersicht',
     stats_tab_quarters: 'USt-Aufschlüsselung',
     stats_year_label: 'Jahr',
@@ -760,18 +677,15 @@ const I18N = {
     qb_zero_rate: 'Steuersatz 0% netto',
     qb_exempt: 'Steuerbefreit netto',
     qb_out_of_scope: 'Nicht steuerbar netto',
-    // --- Stats: buyer drill-down ---
     stats_back: 'Zurück',
     stats_buyer_first: 'Erste Rechnung',
     stats_buyer_last: 'Letzte Rechnung',
     stats_buyer_col_date: 'Datum',
     stats_buyer_col_number: 'Nummer',
     stats_buyer_col_total: 'Gesamt',
-    // --- Stats: CSV export ---
     btn_export_csv: 'CSV exportieren',
     msg_csv_exported: 'CSV exportiert.',
     msg_csv_no_data: 'Keine Daten zum Exportieren.',
-    // --- Stats: YoY arrows + backfill ---
     btn_yoy_toggle: 'Vorjahresvergleich',
     yoy_set_reference: 'Vorjahreswerte eingeben',
     yoy_hint_no_data: 'Vorjahreswerte fehlen für den Vergleich.',
@@ -798,7 +712,6 @@ const I18N = {
     msg_yoy_cleared: 'Vorjahreswerte gelöscht.',
     msg_yoy_invalid_year: 'Ungültiges Jahr.',
     msg_yoy_invalid_value: 'Negative Werte sind nicht erlaubt.',
-    // --- UI restructure: top-bar icons, help/embed modals, past-invoice extras ---
     btn_open_history: 'Historie',
     btn_duplicate_last: 'Letzte Rechnung duplizieren',
     msg_duplicated_last: 'Letzte Rechnung dupliziert · Nummer & Datum aktualisiert',
@@ -839,7 +752,6 @@ const I18N = {
     buyer_history_hint_no_date: 'Letzte Rechnung an diesen Kunden: {number} · {total}',
   },
   en: {
-    // Redesign 1a: shell, tabs, seller chip, onboarding, presets, backup
     tab_buyer: 'Buyer',
     tab_items: 'Items',
     tab_details: 'Invoice info',
@@ -1190,7 +1102,6 @@ const I18N = {
     rc_note_Z: 'VAT 0%.',
     rc_note_E: 'VAT exempt.',
     rc_note_O: 'Out of scope of VAT.',
-    // --- Errors / labels / XML output strings (added by review) ---
     xml_sepa_info: 'SEPA credit transfer',
     xml_payable_by: 'Payable by {date}',
     err_no_number: 'Invoice number is missing.',
@@ -1202,7 +1113,6 @@ const I18N = {
     err_country_unknown: 'Unknown country: "{input}". Use ISO 3166-1 alpha-2 (e.g. DE, FR, GB).',
     err_rc_seller_vat: 'Reverse charge requires a Seller VAT ID (BT-31). SIRET / legal-registration ID alone is not sufficient.',
     err_rc_buyer_vat: 'Reverse charge requires a Buyer VAT ID (BT-48). SIRET / legal-registration ID alone is not sufficient.',
-    // --- Inline validation (non-blocking) ---
     err_iban_format: 'IBAN format invalid (2 letters + digits, 15-34 chars).',
     err_iban_checksum: 'IBAN checksum mismatch.',
     err_vat_format_de: 'Format: DE + 9 digits.',
@@ -1211,7 +1121,6 @@ const I18N = {
     err_date_future: 'Invoice date is far in the future.',
     err_due_before_date: 'Due date is before invoice date.',
     err_delivery_end_order: 'End date is before start date.',
-    // --- XML validator checklist (btnValidate) ---
     validate_xml_syntax_error: 'XML syntax error: ',
     validate_missing_number: 'Invoice number (BT-1) is missing',
     validate_missing_date: 'Invoice date (BT-2) is missing',
@@ -1226,7 +1135,6 @@ const I18N = {
     validate_negative_amounts: 'Negative amounts in line items',
     validate_invalid_iban: 'IBAN looks invalid (BT-84) — checksum or format mismatch',
     validate_o_vat_ids: 'Out of scope (O): seller/buyer VAT IDs must not be present per EN 16931 (BR-O rules)',
-    // --- PDF metadata (Info dictionary + XMP) ---
     pdf_doc_title: 'Invoice',
     pdf_doc_subject: 'Factur-X / ZUGFeRD EN 16931 e-invoice',
     pdf_doc_producer: 'E-Invoice Browser Tool',
@@ -1234,7 +1142,6 @@ const I18N = {
     aria_item_line: 'Line {n}',
     aria_remove_confirm: 'Confirm delete',
     item_remove_confirm_text: 'delete?',
-    // --- History feature ---
     section_history: 'History',
     section_history_hint: 'Generated invoices are saved here automatically · Clone loads all fields into the form',
     history_enable_label: 'Save invoices to history',
@@ -1251,9 +1158,6 @@ const I18N = {
     msg_history_deleted: 'Entry deleted.',
     msg_history_no_select: 'No history entry selected.',
     msg_history_cleared: 'History cleared.',
-    // --- Past invoice entry ---
-    // Keys that the later "UI restructure" block (see below) redefines with
-    // different wording are intentionally omitted here.
     past_modal_title: 'Add past invoice',
     past_modal_hint: 'Manually entered invoices appear in history and statistics. Cloning works partially since only basic fields are captured.',
     past_field_date: 'Invoice date',
@@ -1278,7 +1182,6 @@ const I18N = {
     empty_filter_cta: 'Reset filters',
     fresh_form_hint: 'Start from scratch?',
     fresh_form_cta: 'Duplicate last invoice',
-    // --- Statistics + buyer history hint ---
     btn_open_stats: 'Statistics',
     stats_title: 'Statistics',
     stats_close: 'Close',
@@ -1290,7 +1193,6 @@ const I18N = {
     stats_period_last_year: 'Last year',
     stats_period_last12: 'Last 12 months',
     stats_period_all: 'All time',
-    // --- Stats: tax breakdown ---
     stats_tab_overview: 'Overview',
     stats_tab_quarters: 'Tax breakdown',
     stats_year_label: 'Year',
@@ -1307,18 +1209,15 @@ const I18N = {
     qb_zero_rate: 'Zero rate net',
     qb_exempt: 'Exempt net',
     qb_out_of_scope: 'Out of scope net',
-    // --- Stats: buyer drill-down ---
     stats_back: 'Back',
     stats_buyer_first: 'First invoice',
     stats_buyer_last: 'Last invoice',
     stats_buyer_col_date: 'Date',
     stats_buyer_col_number: 'Number',
     stats_buyer_col_total: 'Total',
-    // --- Stats: CSV export ---
     btn_export_csv: 'Export CSV',
     msg_csv_exported: 'CSV exported.',
     msg_csv_no_data: 'No data to export.',
-    // --- Stats: YoY arrows + backfill ---
     btn_yoy_toggle: 'Year-over-year',
     yoy_set_reference: 'Set previous year reference',
     yoy_hint_no_data: 'Previous year values missing for comparison.',
@@ -1345,7 +1244,6 @@ const I18N = {
     msg_yoy_cleared: 'Previous year values cleared.',
     msg_yoy_invalid_year: 'Invalid year.',
     msg_yoy_invalid_value: 'Negative values are not allowed.',
-    // --- UI restructure: top-bar icons, help/embed modals, past-invoice extras ---
     btn_open_history: 'History',
     btn_duplicate_last: 'Duplicate last invoice',
     msg_duplicated_last: 'Last invoice duplicated · number & date refreshed',
@@ -1386,7 +1284,6 @@ const I18N = {
     buyer_history_hint_no_date: 'Last invoice to this buyer: {number} · {total}',
   },
   fr: {
-    // Redesign 1a: shell, tabs, seller chip, onboarding, presets, backup
     tab_buyer: 'Client',
     tab_items: 'Lignes',
     tab_details: 'Infos facture',
@@ -1737,7 +1634,6 @@ const I18N = {
     rc_note_Z: 'TVA 0%.',
     rc_note_E: 'Exonéré de TVA.',
     rc_note_O: 'Hors champ d\'application de la TVA.',
-    // --- Errors / labels / XML output strings (added by review) ---
     xml_sepa_info: 'Virement SEPA',
     xml_payable_by: 'À régler avant le {date}',
     err_no_number: 'Numéro de facture manquant.',
@@ -1749,7 +1645,6 @@ const I18N = {
     err_country_unknown: 'Pays inconnu : « {input} ». Utilisez ISO 3166-1 alpha-2 (ex. DE, FR, GB).',
     err_rc_seller_vat: 'Autoliquidation : numéro de TVA vendeur requis (BT-31). Le SIRET seul ne suffit pas.',
     err_rc_buyer_vat: 'Autoliquidation : numéro de TVA acheteur requis (BT-48). Le SIRET seul ne suffit pas.',
-    // --- Inline validation (non-blocking) ---
     err_iban_format: 'Format IBAN invalide (2 lettres + chiffres, 15-34 caractères).',
     err_iban_checksum: 'Somme de contrôle IBAN incorrecte.',
     err_vat_format_de: 'Format : DE + 9 chiffres.',
@@ -1758,7 +1653,6 @@ const I18N = {
     err_date_future: 'Date de facture loin dans le futur.',
     err_due_before_date: 'Échéance avant la date de facture.',
     err_delivery_end_order: 'Date de fin avant la date de début.',
-    // --- XML validator checklist (btnValidate) ---
     validate_xml_syntax_error: 'Erreur de syntaxe XML : ',
     validate_missing_number: 'Numéro de facture (BT-1) manquant',
     validate_missing_date: 'Date de facture (BT-2) manquante',
@@ -1773,7 +1667,6 @@ const I18N = {
     validate_negative_amounts: 'Montants négatifs dans les lignes',
     validate_invalid_iban: 'IBAN invalide (BT-84) — somme de contrôle ou format incorrect',
     validate_o_vat_ids: 'Hors champ (O) : les n° TVA vendeur/acheteur ne doivent pas figurer selon EN 16931 (règles BR-O)',
-    // --- PDF metadata (Info dictionary + XMP) ---
     pdf_doc_title: 'Facture',
     pdf_doc_subject: 'Facture électronique Factur-X / ZUGFeRD EN 16931',
     pdf_doc_producer: 'Outil de facturation électronique (navigateur)',
@@ -1781,7 +1674,6 @@ const I18N = {
     aria_item_line: 'Ligne {n}',
     aria_remove_confirm: 'Confirmer la suppression',
     item_remove_confirm_text: 'supprimer ?',
-    // --- History feature ---
     section_history: 'Historique',
     section_history_hint: 'Les factures générées sont enregistrées ici automatiquement · Cloner charge tous les champs dans le formulaire',
     history_enable_label: 'Enregistrer les factures dans l\'historique',
@@ -1798,9 +1690,6 @@ const I18N = {
     msg_history_deleted: 'Entrée supprimée.',
     msg_history_no_select: 'Aucune entrée de l\'historique sélectionnée.',
     msg_history_cleared: 'Historique effacé.',
-    // --- Past invoice entry ---
-    // Keys that the later "UI restructure" block (see below) redefines with
-    // different wording are intentionally omitted here.
     past_modal_title: 'Ajouter ancienne facture',
     past_modal_hint: 'Les factures saisies manuellement apparaissent dans l\'historique et les statistiques. Le clonage fonctionne partiellement car seuls les champs de base sont saisis.',
     past_field_date: 'Date de facture',
@@ -1825,7 +1714,6 @@ const I18N = {
     empty_filter_cta: 'Réinitialiser les filtres',
     fresh_form_hint: 'Repartir de zéro ?',
     fresh_form_cta: 'Dupliquer la dernière facture',
-    // --- Statistics + buyer history hint ---
     btn_open_stats: 'Statistiques',
     stats_title: 'Statistiques',
     stats_close: 'Fermer',
@@ -1837,7 +1725,6 @@ const I18N = {
     stats_period_last_year: 'Année dernière',
     stats_period_last12: '12 derniers mois',
     stats_period_all: 'Tout',
-    // --- Stats: tax breakdown ---
     stats_tab_overview: 'Vue d\'ensemble',
     stats_tab_quarters: 'Ventilation TVA',
     stats_year_label: 'Année',
@@ -1854,18 +1741,15 @@ const I18N = {
     qb_zero_rate: 'Taux 0% net',
     qb_exempt: 'Exonéré net',
     qb_out_of_scope: 'Hors champ net',
-    // --- Stats: buyer drill-down ---
     stats_back: 'Retour',
     stats_buyer_first: 'Première facture',
     stats_buyer_last: 'Dernière facture',
     stats_buyer_col_date: 'Date',
     stats_buyer_col_number: 'Numéro',
     stats_buyer_col_total: 'Total',
-    // --- Stats: CSV export ---
     btn_export_csv: 'Exporter CSV',
     msg_csv_exported: 'CSV exporté.',
     msg_csv_no_data: 'Aucune donnée à exporter.',
-    // --- Stats: YoY arrows + backfill ---
     btn_yoy_toggle: 'Année précédente',
     yoy_set_reference: 'Saisir les valeurs de l\'année précédente',
     yoy_hint_no_data: 'Valeurs de l\'année précédente manquantes.',
@@ -1892,7 +1776,6 @@ const I18N = {
     msg_yoy_cleared: 'Valeurs supprimées.',
     msg_yoy_invalid_year: 'Année invalide.',
     msg_yoy_invalid_value: 'Les valeurs négatives ne sont pas autorisées.',
-    // --- UI restructure: top-bar icons, help/embed modals, past-invoice extras ---
     btn_open_history: 'Historique',
     btn_duplicate_last: 'Dupliquer la dernière facture',
     msg_duplicated_last: 'Dernière facture dupliquée · numéro et date mis à jour',
@@ -1938,14 +1821,6 @@ const LANG_KEY = 'erechnung:lang:v1';
 const INVOICE_LANG_KEY = 'erechnung:invoice_lang:v1';
 const THEME_KEY = 'erechnung:theme:v1';
 
-// One-time storage-key migration helper. The convention is `erechnung:<name>:v1`
-// (see CLAUDE.md). Use this when you bump a key version OR rename a key
-// (e.g. v1 → v2 schema change): pass the old and new names, plus an optional
-// `transform` to convert old-shape values to the new schema. Idempotent —
-// the migration is a no-op once the new key has been written.
-//
-// Synchronous because the three keys below (lang/invoice_lang/theme) are read
-// synchronously at init to avoid theme/language flashes.
 function migrateLocalStorageKey(oldKey, newKey, transform) {
   try {
     if (localStorage.getItem(newKey) !== null) return;
@@ -1954,15 +1829,13 @@ function migrateLocalStorageKey(oldKey, newKey, transform) {
     const next = transform ? transform(v) : v;
     if (next !== null && next !== undefined) localStorage.setItem(newKey, next);
     localStorage.removeItem(oldKey);
-  } catch (_) { /* quota/security errors — ignore */ }
+  } catch (_) { }
 }
-// v1.5.4: align lang/invoice_lang/theme with the :v1 convention used by every
-// other key in this app. Pure rename — no value transformation.
 migrateLocalStorageKey('erechnung:lang', LANG_KEY);
 migrateLocalStorageKey('erechnung:invoice_lang', INVOICE_LANG_KEY);
 migrateLocalStorageKey('erechnung:theme', THEME_KEY);
-let CURRENT_LANG = 'en';     // UI language
-let INVOICE_LANG = null;     // invoice output language; null = follow UI
+let CURRENT_LANG = 'en';
+let INVOICE_LANG = null;
 
 function detectLang() {
   const saved = localStorage.getItem(LANG_KEY);
@@ -1974,24 +1847,19 @@ function detectLang() {
 function detectInvoiceLang() {
   const saved = localStorage.getItem(INVOICE_LANG_KEY);
   if (saved && I18N[saved]) return saved;
-  return null; // null = follow UI
+  return null;
 }
 
-// Returns the language currently effective for invoice output.
 function effectiveInvoiceLang() {
   return INVOICE_LANG || CURRENT_LANG;
 }
 
-// Translation helper for the UI.
 function t(key, vars) {
   let s = (I18N[CURRENT_LANG] && I18N[CURRENT_LANG][key]) || I18N.en[key] || key;
   if (vars) for (const [k, v] of Object.entries(vars)) s = s.replaceAll(`{${k}}`, v);
   return s;
 }
 
-// Translation helper for invoice content (PDF labels, XML notes).
-// Uses the invoice-output language so a user can keep the UI in their
-// native language while emitting an invoice in a different language.
 function tInvoice(key, vars) {
   const lang = effectiveInvoiceLang();
   let s = (I18N[lang] && I18N[lang][key]) || I18N.en[key] || key;
@@ -1999,12 +1867,6 @@ function tInvoice(key, vars) {
   return s;
 }
 
-// Resolve every `data-i18n*` attribute under `root` (default: document).
-// Callers that just freshly injected innerHTML containing data-i18n nodes
-// should pass that container — sweeping the whole document is wasteful when
-// only a small subtree needs translating. Page-wide effects (the <title> tag,
-// the lang attribute, full re-render of pickers/totals) only fire on the
-// global call.
 function applyTranslations(root) {
   const scope = root || document;
   scope.querySelectorAll('[data-i18n]').forEach(el => {
@@ -2020,11 +1882,9 @@ function applyTranslations(root) {
     el.setAttribute('aria-label', t(el.getAttribute('data-i18n-aria-label')));
   });
   if (root) return;
-  // Global pass: page-wide side effects.
   const titleEl = document.querySelector('title');
   if (titleEl) titleEl.textContent = t('title');
   document.documentElement.lang = CURRENT_LANG;
-  // re-render dynamic UI (totals labels depend on tax mode + lang)
   if (typeof calcTotals === 'function') calcTotals();
   if (typeof renderBuyerPicker === 'function') renderBuyerPicker();
   if (typeof renderTextPresetSelects === 'function') renderTextPresetSelects();
@@ -2048,15 +1908,12 @@ function setLang(lang) {
   applyTranslations();
   if (typeof updateLangSegment === 'function') updateLangSegment();
   if (typeof refreshInlineValidation === 'function') refreshInlineValidation();
-  // Boilerplate follows the invoice-output language, which by default
-  // tracks the UI; only reload it here if the invoice lang follows UI.
   if (!INVOICE_LANG && typeof loadBoilerplateForLang === 'function') {
     loadBoilerplateForLang(lang);
   }
 }
 
 function setInvoiceLang(lang) {
-  // null/empty/'auto' means: follow the UI language
   if (lang && I18N[lang]) {
     INVOICE_LANG = lang;
     localStorage.setItem(INVOICE_LANG_KEY, lang);
@@ -2064,7 +1921,6 @@ function setInvoiceLang(lang) {
     INVOICE_LANG = null;
     localStorage.removeItem(INVOICE_LANG_KEY);
   }
-  // Re-load boilerplate for the now-effective invoice language
   if (typeof loadBoilerplateForLang === 'function') {
     loadBoilerplateForLang(effectiveInvoiceLang());
   }
@@ -2073,13 +1929,7 @@ function setInvoiceLang(lang) {
 CURRENT_LANG = detectLang();
 INVOICE_LANG = detectInvoiceLang();
 
-// -------- Storage helpers (localStorage primary, Anthropic window.storage as fallback) --------
-// Used for application data (seller profile, buyers, footnotes, settings).
-//
-// Note: theme and language preferences (THEME_KEY, LANG_KEY, INVOICE_LANG_KEY)
-// are read directly with `localStorage.getItem(...)` at init time. They need a
-// synchronous answer before the first render to avoid a flash of the wrong
-// theme/language; `store.get` is async because of the window.storage fallback.
+// -------- Storage helpers --------
 const store = {
   async get(key) {
     try {
@@ -2093,7 +1943,6 @@ const store = {
   },
   async set(key, value) {
     try { localStorage.setItem(key, value); return true; } catch (e) {
-      // Most common: QuotaExceededError when history + yoy + buyers approach 5 MB.
       console.warn(`[erechnung] localStorage.setItem(${key}) failed:`, e?.message || e);
     }
     if (typeof window !== 'undefined' && window.storage && window.storage.set) {
@@ -2115,16 +1964,13 @@ async function loadSeller() {
     const v = await store.get(STORAGE_KEY);
     if (v) applySellerStammdaten(JSON.parse(v));
   } catch (e) { console.warn('[erechnung] Failed to load seller profile:', e?.message || e); }
-  // Load boilerplate for currently effective invoice language
   await loadBoilerplateForLang(effectiveInvoiceLang());
   updateSellerChip();
 }
 async function saveSeller() {
-  // Stammdaten go into one bucket, boilerplate goes into a per-language bucket.
   const stammdaten = collectSellerStammdaten();
   const boilerplate = collectBoilerplate();
   const ok1 = await store.set(STORAGE_KEY, JSON.stringify(stammdaten));
-  // Read existing boilerplate map, merge in current language
   let bMap = {};
   try {
     const raw = await store.get(BOILERPLATE_KEY);
@@ -2167,8 +2013,6 @@ function collectBoilerplate() {
     footnote: $('r_footnote').value,
   };
 }
-// Backward-compatible: collectSeller still produces the merged object,
-// used by backup-export so older versions stay readable.
 function collectSeller() {
   return { ...collectSellerStammdaten(), ...collectBoilerplate() };
 }
@@ -2178,9 +2022,6 @@ function applySellerStammdaten(s) {
   $('s_line1').value = nz(s.line1);
   $('s_zip').value = nz(s.zip);
   $('s_city').value = nz(s.city);
-  // Asymmetric defaults are deliberate: this app was originally tailored to a
-  // German seller billing French clients. Seller defaults to DE, buyer (see
-  // applyBuyer) defaults to FR. Users from elsewhere overwrite both on first use.
   $('s_country').value = nz(s.country, 'DE');
   $('s_vat').value = nz(s.vat);
   $('s_siret').value = nz(s.siret);
@@ -2203,7 +2044,6 @@ function applyBoilerplate(b) {
   }
 }
 function applySeller(s) {
-  // Legacy entry point for backups that still have boilerplate inside the seller object.
   applySellerStammdaten(s);
   if (s.intro !== undefined || s.payment_note !== undefined || s.greeting !== undefined ||
       s.signature !== undefined || s.footnote !== undefined) {
@@ -2211,7 +2051,6 @@ function applySeller(s) {
   }
 }
 
-// Per-language boilerplate
 async function loadBoilerplateForLang(lang) {
   let bMap = {};
   try {
@@ -2223,7 +2062,6 @@ async function loadBoilerplateForLang(lang) {
   if (bMap[lang]) {
     applyBoilerplate(bMap[lang]);
   } else {
-    // No saved boilerplate for this language → clear the boilerplate fields
     applyBoilerplate({});
   }
 }
@@ -2286,9 +2124,6 @@ async function persistBuyers() {
   const ok = await store.set(BUYERS_KEY, JSON.stringify(state.buyers));
   if (!ok) toast(t('msg_save_failed'), 'err');
 }
-// state.buyers stays in insertion order — the recent-customer chips key off
-// that — so the alphabetical order lives in the pickers: entries are sorted by
-// name for display while each option keeps its original array index as value.
 function buyersByName() {
   return state.buyers
     .map((b, i) => ({ b, i }))
@@ -2306,9 +2141,6 @@ function renderBuyerPicker() {
   updateBuyerActionUI();
 }
 
-// Pill chips above the profile select — the last four saved buyers,
-// most-recently-added first, active when selected. Clicking a chip is the
-// fast path for "same customer again".
 function renderRecentCustomerChips() {
   const row = document.getElementById('recentCustomers');
   if (!row) return;
@@ -2333,8 +2165,6 @@ function renderRecentCustomerChips() {
   });
 }
 
-// Save-button label ("Save as customer" vs "Update customer") and delete
-// visibility both key off whether a profile is selected.
 function updateBuyerActionUI() {
   const picker = document.getElementById('buyerPicker');
   const saveBtn = document.getElementById('saveBuyer');
@@ -2347,8 +2177,6 @@ function updateBuyerActionUI() {
   if (!hasSelection && confirmRow) confirmRow.hidden = true;
 }
 
-// Datalist suggestions for the buyer name input, derived live from history.
-// Deduplicated by lowercased name, most recent first, capped at 20.
 const BUYER_MEMORY_LIMIT = 20;
 function renderBuyerNamesMemory() {
   const dl = document.getElementById('buyerNamesMemory');
@@ -2369,8 +2197,6 @@ function renderBuyerNamesMemory() {
   dl.innerHTML = opts.join('');
 }
 
-// Find the most recent history snapshot whose buyer name matches exactly
-// (case-insensitive). Returns the form.buyer object or null.
 function findHistoryBuyerByName(name) {
   const target = (name || '').toLowerCase().trim();
   if (!target) return null;
@@ -2382,8 +2208,6 @@ function findHistoryBuyerByName(name) {
   return null;
 }
 
-// True iff every buyer address field except the name is empty. Used to
-// decide whether a datalist pick should autofill without clobbering input.
 function buyerAddressEmpty() {
   return !$('b_name2').value.trim()
     && !$('b_line1').value.trim()
@@ -2420,15 +2244,11 @@ async function saveBuyer() {
   }
   await persistBuyers();
   renderBuyerPicker();
-  // select the newly saved item, then refresh the chips/action row so the
-  // active chip and "Update customer" label reflect the new selection.
   const newIdx = state.buyers.findIndex(b => b.name === data.name);
   if (newIdx >= 0) $('buyerPicker').value = newIdx;
   renderRecentCustomerChips();
   updateBuyerActionUI();
 }
-// Actual deletion — reached only via the inline confirm-arm row
-// ("Delete this customer? Yes / No") wired in the redesign shell section.
 async function deleteBuyer() {
   const picker = $('buyerPicker');
   const idx = picker.value;
@@ -2436,9 +2256,6 @@ async function deleteBuyer() {
   state.buyers.splice(idx, 1);
   await persistBuyers();
   renderBuyerPicker();
-  // renderBuyerPicker re-selects the old index, which now points at the NEXT
-  // buyer in the list — a later "save as customer" would overwrite that one.
-  // Force the placeholder so the cleared form matches an empty selection.
   picker.value = '';
   clearBuyer();
   renderRecentCustomerChips();
@@ -2447,17 +2264,12 @@ async function deleteBuyer() {
 }
 
 // -------- Invoice number counter --------
-// Pattern uses tokens: {yyyy}, {yy}, {mm}, {dd}, {counter} or {counter:N} for zero-padding (default N=5).
-// The counter is stored as a single integer that increments continuously.
-// "Nächste Nr." can also continue from a manually edited number: it finds the
-// rightmost numeric run in the input and increments that.
 const NUMBER_PATTERN_KEY = 'erechnung:number_pattern:v1';
 const DEFAULT_NUMBER_PATTERN = '{yyyy}-{counter:5}';
 
 async function getCounterValue() {
   const stored = await store.get(COUNTER_KEY);
   if (!stored) return 0;
-  // Legacy: stored could be a full invoice number like "2026-00357"
   const legacy = String(stored).match(/(\d+)\s*$/);
   if (legacy) return parseInt(legacy[1], 10);
   return parseInt(stored, 10) || 0;
@@ -2483,7 +2295,6 @@ function resolveNumberPattern(pattern, counterValue) {
   result = result.replace(/\{yy\}/g, yy);
   result = result.replace(/\{mm\}/g, mm);
   result = result.replace(/\{dd\}/g, dd);
-  // {counter} or {counter:N}
   result = result.replace(/\{counter(?::(\d+))?\}/g, (_, pad) => {
     const width = pad ? parseInt(pad, 10) : 5;
     return String(counterValue).padStart(width, '0');
@@ -2491,10 +2302,6 @@ function resolveNumberPattern(pattern, counterValue) {
   return result;
 }
 
-// Build a regex that matches numbers conforming to the saved pattern,
-// capturing the counter value. Used by recordInvoiceNumber to avoid mistaking
-// an unrelated trailing number (e.g. the "-V2" in "INV-2026-00042-V2") for the
-// counter. Returns null if the pattern has no {counter} token.
 function patternToCounterRegex(pattern) {
   const p = pattern || DEFAULT_NUMBER_PATTERN;
   const escape = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -2512,9 +2319,6 @@ function patternToCounterRegex(pattern) {
       else if (tok === 'counter') { out += '(\\d+)'; hasCounter = true; }
       else if (tok.startsWith('counter:')) {
         const n = parseInt(tok.slice('counter:'.length), 10);
-        // {counter:N} pads to N digits but never truncates, so once the
-        // counter outgrows N the number is longer than N digits — match
-        // "at least N" or the counter would silently stop advancing.
         out += Number.isFinite(n) && n > 0 ? `(\\d{${n},})` : '(\\d+)';
         hasCounter = true;
       } else {
@@ -2534,8 +2338,6 @@ async function suggestNextInvoiceNumber() {
   return resolveNumberPattern(pattern, counter + 1);
 }
 
-// Continue from whatever is currently in the field: increment the rightmost
-// numeric run if any, otherwise fall back to the pattern-based suggestion.
 async function applyNextInvoiceNumber() {
   const current = $('r_number').value.trim();
   if (current) {
@@ -2548,15 +2350,10 @@ async function applyNextInvoiceNumber() {
       return;
     }
   }
-  // No usable number in the field — use the pattern
   $('r_number').value = await suggestNextInvoiceNumber();
   updateFilenamePreview && updateFilenamePreview();
 }
 
-// Record after successful PDF: extract the counter value if (and only if) the
-// typed number conforms to the saved pattern. Avoids being fooled by trailing
-// numbers in custom suffixes like "INV-2026-00042-V2" which previously reset
-// the counter to 2.
 async function recordInvoiceNumber(num) {
   const pattern = await getNumberPattern();
   const re = patternToCounterRegex(pattern);
@@ -2577,7 +2374,6 @@ async function saveNumberPattern(pattern) {
 const FILENAME_KEY = 'erechnung:filename:v1';
 
 function sanitizeFilename(s) {
-  // Remove characters that are illegal in filenames, collapse whitespace
   return String(s || '')
     .replace(/[\/\\:*?"<>|#%&{}$!'@+`=]/g, '')
     .replace(/\s+/g, '_')
@@ -2596,9 +2392,6 @@ function resolveFilenamePattern(pattern) {
     '{seller}':   $('s_name').value.trim(),
     '{layout}':   $('invoiceLayoutSelect').value,
   };
-  // Legacy German tokens ({verkäufer}, {projekt}, ...) are rewritten to the
-  // English form by migrateLegacyFilenameTokens at the only two entry points
-  // (loadFilenamePattern, importData), so the resolver never sees them.
   let result = pattern || '{nr}';
   for (const [tok, val] of Object.entries(tokens)) {
     result = result.replaceAll(tok, val);
@@ -2622,11 +2415,6 @@ async function loadFilenamePattern() {
   updateFilenamePreview();
 }
 
-// Some early versions of the tool stored filename patterns with German
-// token names ({verkäufer}, {projekt}, {kunde}, {kategorie}, {datum}).
-// Rewrite to canonical English tokens on load so the input field shows
-// the documented form. The resolver itself only knows the English tokens,
-// so every entry point (loadFilenamePattern, importData) must migrate.
 function migrateLegacyFilenameTokens(pattern) {
   return pattern
     .replaceAll('{verkäufer}', '{seller}')
@@ -2637,18 +2425,10 @@ function migrateLegacyFilenameTokens(pattern) {
 }
 
 // -------- Text-block presets (intro / payment note / footnote) --------
-// Each block owns a named list of presets plus a selected id. The textarea
-// is the live value; when it diverges from the selected preset's stored
-// text, the block is "dirty" and offers "Save as new preset…". Legacy
-// footnote presets (FOOTNOTES_KEY) are migrated into the footnote block
-// on first load; FOOTNOTES_KEY itself is left untouched for old backups.
 
 const TEXT_BLOCKS = ['intro', 'paymentNote', 'footnote'];
 const TEXT_BLOCK_FIELD = { intro: 'r_intro', paymentNote: 'r_payment_note', footnote: 'r_footnote' };
 
-// Reverse-charge heuristic: when a picked footnote preset reads like an RC
-// note but lacks the precise legal sentence, prepend it (in the invoice
-// language).
 const RC_HEURISTIC = /reverse\s*charge|autoliquidation|steuerschuldnerschaft/i;
 const RC_LEGAL_PRESENT = /art\.\s*196/i;
 
@@ -2657,12 +2437,6 @@ function presetSlug(name) {
     + '-' + Date.now().toString(36).slice(-4);
 }
 
-// The shipped "small business" footnote cites §19 UStG — German law — but
-// the old preset labels left that implicit, and the French one ("Franchise
-// en base") even read as the French regime. Installs that seeded an old
-// label get it relabelled once, in the language it was seeded in. The match
-// is on the exact string we shipped, so a preset the user renamed themselves
-// is left alone.
 const LEGACY_SMALLBIZ_NAMES = {
   'Kleinunternehmer (§19 UStG)': 'de',
   'Small business note (§19 UStG)': 'en',
@@ -2697,7 +2471,6 @@ function defaultTextPresets() {
   };
 }
 
-// Validate an imported/parsed presets object down to the known shape.
 function sanitizeTextPresets(raw) {
   const out = { intro: [], paymentNote: [], footnote: [] };
   if (!isPlainObject(raw)) return null;
@@ -2731,7 +2504,6 @@ async function loadTextPresets() {
   } catch (e) { console.warn('[erechnung] Failed to load text presets:', e?.message || e); }
 
   if (!loaded) {
-    // First run: seed defaults, then fold in legacy footnote presets.
     loaded = defaultTextPresets();
     try {
       const legacy = await store.get(FOOTNOTES_KEY);
@@ -2751,7 +2523,6 @@ async function loadTextPresets() {
     state.textPresets = loaded;
     if (relabelSmallbizPreset(loaded)) await persistTextPresets();
   }
-  // Clamp selections to existing presets.
   for (const key of TEXT_BLOCKS) {
     if (!state.textPresets[key].some(p => p.id === state.selectedPreset[key])) {
       state.selectedPreset[key] = state.textPresets[key][0]?.id || '';
@@ -2786,8 +2557,6 @@ function selectedPresetOf(key) {
   return state.textPresets[key].find(p => p.id === state.selectedPreset[key]) || null;
 }
 
-// Dirty = textarea diverges from the selected preset's stored text.
-// Shows/hides the "Save as new preset…" affordance.
 function updateTextBlockDirtyUI(key) {
   const field = $(TEXT_BLOCK_FIELD[key]);
   const row = $('presetSaveRow_' + key);
@@ -2866,10 +2635,6 @@ function setupTextPresetUI() {
   }
 }
 
-// First-run nicety: an empty text block adopts its selected preset's text
-// so the form doesn't start with three "dirty" blocks. Runs after both the
-// presets and the per-language boilerplate have loaded; never overwrites
-// existing user text.
 function applyPresetTextsIfEmpty() {
   for (const key of TEXT_BLOCKS) {
     const field = $(TEXT_BLOCK_FIELD[key]);
@@ -2880,8 +2645,6 @@ function applyPresetTextsIfEmpty() {
   }
 }
 
-// Legacy footnote presets — still loaded so backup export keeps carrying
-// them for older app versions; the UI itself uses the text-block system.
 async function loadFootnotes() {
   try {
     const v = await store.get(FOOTNOTES_KEY);
@@ -2892,9 +2655,6 @@ async function loadFootnotes() {
   }
 }
 
-// Boilerplate autosave: the five default-text fields persist (debounced)
-// into the per-invoice-language boilerplate map. Replaces the removed
-// "save seller template" button as the write path for texts.
 let _boilerplateSaveTimer = null;
 function scheduleBoilerplateSave() {
   if (_boilerplateSaveTimer) clearTimeout(_boilerplateSaveTimer);
@@ -2911,16 +2671,8 @@ function scheduleBoilerplateSave() {
 }
 
 // -------- History --------
-// Snapshots of generated invoices, persisted across sessions. Each entry
-// is a complete form snapshot (current schema = v1) plus a few denormalized
-// fields for quick display in the picker. Cloning loads everything back
-// into the form, including overwriting the buyer.
-//
-// Toggle via the history-enable checkbox: when off, new invoices are NOT
-// saved, but existing entries remain accessible.
 
 async function loadHistory() {
-  // History entries
   try {
     const v = await store.get(HISTORY_KEY);
     if (v) state.history = JSON.parse(v) || [];
@@ -2928,7 +2680,6 @@ async function loadHistory() {
     console.warn('[erechnung] Failed to load history:', e?.message || e);
     state.history = [];
   }
-  // Enabled flag
   try {
     const v = await store.get(HISTORY_ENABLED_KEY);
     state.historyEnabled = v === null || v === undefined ? true : v !== 'false';
@@ -2954,18 +2705,6 @@ async function persistHistoryEnabled() {
 }
 
 // -------- Year-over-Year backfill --------
-//
-// Stores monthly gross totals for years where the user didn't have the tool
-// yet, so the YoY arrows have something to compare against and the overview
-// totals and chart cover those months (see referenceMonths). Schema:
-//   { EUR: { 2025: [12000, 8000, ...], 2024: [...] }, USD: { 2025: [...] } }
-// Each year array is exactly 12 entries (Jan..Dec), zero-filled where
-// missing. Numbers are gross (matches snapshot.total semantics).
-//
-// History always wins over backfill: if a real snapshot exists for a given
-// month, the backfill value for that same month is ignored when computing
-// YoY comparisons and totals. That way the user can backfill a partial year and let
-// real data fill in over time without re-editing.
 
 async function loadYoY() {
   try {
@@ -2996,7 +2735,6 @@ async function persistYoYData() {
   return ok;
 }
 
-// Save 12 monthly values for one (currency, year). Pass null to delete.
 async function saveYoYYear(currency, year, monthlyValues) {
   if (!state.yoyData[currency]) state.yoyData[currency] = {};
   if (monthlyValues === null) {
@@ -3005,7 +2743,6 @@ async function saveYoYYear(currency, year, monthlyValues) {
       delete state.yoyData[currency];
     }
   } else {
-    // Normalize: 12 entries, numeric, rounded
     const arr = new Array(12).fill(0);
     for (let i = 0; i < 12; i++) {
       arr[i] = round2(Number(monthlyValues[i]) || 0);
@@ -3015,22 +2752,17 @@ async function saveYoYYear(currency, year, monthlyValues) {
   await persistYoYData();
 }
 
-// Build a snapshot of the current form. Captures everything needed to fully
-// reconstruct the invoice via cloning. The seller is snapshotted too so a
-// later master-data change doesn't silently rewrite history.
 function buildHistorySnapshot() {
   const totals = calcTotals();
   const currency = $('r_currency').value || 'EUR';
   return {
     v: 1,
     ts: Date.now(),
-    // Denormalized for picker display
     number: $('r_number').value.trim(),
     date: $('r_date').value,
     total: totals.grand,
     currency,
     buyerName: $('b_name').value.trim(),
-    // Full form snapshot
     form: {
       seller: collectSeller(),
       buyer: collectBuyer(),
@@ -3059,11 +2791,6 @@ function buildHistorySnapshot() {
   };
 }
 
-// Save a generated invoice to history (no-op when disabled).
-// Hard cap of HISTORY_LIMIT entries — oldest is dropped when full.
-// `mode` becomes the snapshot's status; both the generate path (btnPDF) and
-// the embed path (runEmbedXML) record the default 'exported'. Past-invoice
-// manual entries build their own snapshot with status 'draft'.
 async function recordHistoryEntry(mode = 'exported') {
   if (!state.historyEnabled) return;
   const snap = buildHistorySnapshot();
@@ -3079,7 +2806,6 @@ async function recordHistoryEntry(mode = 'exported') {
   if (typeof updateItemsFreshHint === 'function') updateItemsFreshHint();
 }
 
-// Currency code → display symbol. Used by history picker and statistics.
 const CURRENCY_SYMBOLS = Object.freeze({
   EUR: '€', USD: '$', GBP: '£', CHF: 'CHF',
 });
@@ -3087,8 +2813,6 @@ function currencySymbol(code) {
   return CURRENCY_SYMBOLS[code] || code || '';
 }
 
-// History modal filter state. Survives modal close; reset only on backup
-// import or explicit user click on the "Reset filters" empty-state CTA.
 const historyFilter = { search: '', period: 'all' };
 
 function resetHistoryFilter() {
@@ -3101,16 +2825,11 @@ function resetHistoryFilter() {
   renderHistoryPicker();
 }
 
-// Derive a snapshot's status from the new `status` field, falling back to
-// the legacy `imported` flag for backwards compatibility. Current values:
-// 'draft' | 'exported'. Schema reserves room for future stages (e.g. 'paid').
 function getSnapshotStatus(snap) {
   if (snap.status === 'draft' || snap.status === 'exported') return snap.status;
   return snap.imported ? 'draft' : 'exported';
 }
 
-// Pre-render formatted total + date strings once per snapshot so the search
-// can match against the same text the user sees in the option label.
 function snapshotSearchHaystack(s) {
   const parts = [
     s.number || '',
@@ -3123,8 +2842,6 @@ function snapshotSearchHaystack(s) {
   return parts.join(' ').toLowerCase();
 }
 
-// Apply period + text filter. Returns array of {snap, idx} keeping the
-// original index so clone/delete still operate on state.history[idx].
 function getFilteredHistory() {
   const period = historyFilter.period || 'all';
   const tokens = (historyFilter.search || '').toLowerCase().trim().split(/\s+/).filter(Boolean);
@@ -3143,10 +2860,6 @@ function getFilteredHistory() {
   return out;
 }
 
-// Render the history list. Each row shows number/date/buyer/total plus
-// per-row Clone + Delete actions. Reuses the inline-confirm pattern
-// (armRemoveConfirm) for the delete button.
-// Live count caption in the history modal header ("N / 1000 saved").
 function updateHistoryCountLabel() {
   const el = document.getElementById('historyCount');
   if (!el) return;
@@ -3156,7 +2869,6 @@ function updateHistoryCountLabel() {
   });
 }
 
-// Index of the row currently showing the inline "Delete? Yes / No" confirm.
 let _historyConfirmIdx = null;
 
 function renderHistoryPicker() {
@@ -3239,23 +2951,14 @@ function renderHistoryPicker() {
   });
 }
 
-// Apply a history snapshot back into the form. All fields from the snapshot
-// are applied, including the buyer (overwrites whatever is currently there).
-// The invoice date resets to today; delivery and due dates stay empty so the
-// user fills them explicitly. Invoice number is auto-assigned via
-// applyNextInvoiceNumber.
 async function applyHistorySnapshot(snap) {
   const f = snap.form || {};
 
-  // Buyer — full overwrite. Also point the profile picker at the matching
-  // saved profile (by name, case-insensitive) so the chips/save-button
-  // reflect the loaded customer; fall back to "new customer".
   applyBuyer(f.buyer || {});
   const loadedName = ((f.buyer && f.buyer.name) || '').toLowerCase().trim();
   const matchIdx = state.buyers.findIndex(b => (b.name || '').toLowerCase().trim() === loadedName);
   $('buyerPicker').value = matchIdx >= 0 ? String(matchIdx) : '';
 
-  // Items
   state.items = (f.items || []).map(it => ({
     id: crypto.randomUUID(),
     desc: it.desc || '',
@@ -3266,24 +2969,17 @@ async function applyHistorySnapshot(snap) {
   }));
   renderItems();
 
-  // Project / category / mode / currency
   $('r_project').value = nz(f.project);
   $('r_category').value = nz(f.category);
   if (f.taxmode) $('r_taxmode').value = f.taxmode;
   if (f.currency) $('r_currency').value = f.currency;
 
-  // Boilerplate texts
   $('r_intro').value = nz(f.intro);
   $('r_payment_note').value = nz(f.paymentNote);
   $('r_greeting').value = nz(f.greeting);
   $('r_signature').value = nz(f.signature);
   $('r_footnote').value = nz(f.footnote);
 
-  // Invoice settings. Setting a <select>'s value programmatically doesn't
-  // fire its change handler, so persist explicitly — generation reads the
-  // store (font/layout) and the INVOICE_LANG global (tInvoice), not the DOM.
-  // Don't route through setInvoiceLang() here: it reloads the per-language
-  // boilerplate, which would clobber the snapshot texts applied above.
   if (f.invoiceLang !== undefined) {
     const lang = (f.invoiceLang && I18N[f.invoiceLang]) ? f.invoiceLang : '';
     $('invoiceLangSelect').value = lang;
@@ -3300,14 +2996,11 @@ async function applyHistorySnapshot(snap) {
     await store.set(LAYOUT_KEY, f.layout);
   }
 
-  // Invoice date resets to today; delivery stays empty for explicit entry.
-  // The due date is chip-driven (issue date + dueDays) and recomputes below.
   $('r_number').value = '';
   $('r_date').value = todayLocalISO();
   $('r_delivery').value = '';
   $('r_delivery_end').value = '';
 
-  // Auto-assign the next invoice number
   await applyNextInvoiceNumber();
 
   calcTotals();
@@ -3326,19 +3019,10 @@ async function cloneFromHistory(idx) {
   }
   const snap = state.history[idx];
   await applyHistorySnapshot(snap);
-  // Auto-close the history modal so the user is back at the form, ready to edit.
   closeHistoryModal();
   toast(snap.imported ? t('msg_history_clone_partial') : t('msg_history_cloned'), 'ok');
 }
 
-// Start a fresh invoice in the same session: clears buyer + items + the
-// invoice-specific fields (project/category/note/dates), keeps seller
-// identity and boilerplate texts untouched, and advances the number.
-// The number field is deliberately left as-is before the bump — that way
-// applyNextInvoiceNumber() continues counting from whatever was last shown,
-// so repeated clicks in one session keep advancing even though nothing has
-// been generated yet (recordInvoiceNumber only persists the counter on a
-// successful PDF).
 async function newInvoice() {
   clearBuyer();
   $('buyerPicker').value = '';
@@ -3369,7 +3053,6 @@ async function newInvoice() {
   toast(t('msg_new_invoice'), 'ok');
 }
 
-// One-click duplicate of the most recent history entry. No modal involvement.
 async function duplicateLastInvoice() {
   if (state.history.length === 0) {
     toast(t('msg_duplicate_no_history'), 'err');
@@ -3380,8 +3063,6 @@ async function duplicateLastInvoice() {
   toast(t('msg_duplicated_last'), 'ok');
 }
 
-// Dim the top-bar duplicate button when there's nothing to duplicate.
-// It stays clickable so the click can explain why (toast above).
 function updateDuplicateLastVisibility() {
   const btn = document.getElementById('duplicateLast');
   if (!btn) return;
@@ -3401,8 +3082,6 @@ async function deleteHistoryEntry(idx) {
   toast(t('msg_history_deleted'), 'ok');
 }
 
-// Actual clear — reached only via the inline confirm-arm row in the
-// history modal footer ("Delete all N snapshots? Yes, clear / Cancel").
 async function clearAllHistory() {
   if (state.history.length === 0) return;
   state.history = [];
@@ -3415,20 +3094,13 @@ async function clearAllHistory() {
 }
 
 // -------- Past invoice entry (manual) --------
-// Lets a user add invoices to history that weren't generated by this tool
-// (e.g. older invoices created before adopting the tool, so statistics can
-// cover the full year). Snapshots are flagged with `imported: true` and
-// carry only the minimal fields needed for statistics + a partial clone.
 
 function openPastInvoiceModal() {
   const modal = $('pastInvoiceModal');
   if (!modal) return;
 
-  // If history modal is open, close it first — the past-invoice modal
-  // takes over.
   closeHistoryModal();
 
-  // Pre-fill defaults
   $('past_date').value = todayLocalISO();
   $('past_buyer_text').value = '';
   $('past_total').value = '';
@@ -3439,7 +3111,6 @@ function openPastInvoiceModal() {
   $('past_project').value = '';
   $('past_category').value = '';
 
-  // Populate buyer dropdown from existing customers
   const buyerSel = $('past_buyer_select');
   const placeholder = t('past_field_buyer_select');
   const opts = [`<option value="">${esc(placeholder)}</option>`];
@@ -3460,7 +3131,6 @@ function closePastInvoiceModal() {
   closeModal(modal);
 }
 
-// Show/hide the VAT rate field based on tax mode (only relevant for 'S').
 function togglePastVatRateVisibility() {
   const mode = $('past_taxmode').value;
   const wrap = $('past_vat_rate_wrap');
@@ -3468,7 +3138,6 @@ function togglePastVatRateVisibility() {
   wrap.style.display = mode === 'S' ? '' : 'none';
 }
 
-// Apply selected customer name into the free-text buyer field.
 function applyPastBuyerSelection() {
   const idx = $('past_buyer_select').value;
   if (idx === '' || !state.buyers[idx]) return;
@@ -3490,18 +3159,11 @@ async function savePastInvoice() {
   if (!buyerName)    { toast(t('past_err_no_buyer'), 'err'); return; }
   if (!Number.isFinite(total) || total <= 0) { toast(t('past_err_no_total'), 'err'); return; }
 
-  // Build a minimal-but-valid snapshot. To make statistics' net/tax math
-  // work, we synthesize a single line item that sums to the gross total.
-  // For mode 'S': net = gross / (1 + vatRate/100); for others: net = gross.
   const net = taxmode === 'S' && vatRate > 0
     ? round2(total / (1 + vatRate / 100))
     : round2(total);
 
   const buyerIdx = $('past_buyer_select').value;
-  // Shallow spread is intentional: buyer records are flat objects of string
-  // primitives (see collectBuyer). If that schema ever grows nested fields,
-  // switch to structuredClone(state.buyers[buyerIdx]) to avoid sharing refs
-  // between the live buyer and the snapshot stored in history.
   const buyerData = (buyerIdx !== '' && state.buyers[buyerIdx])
     ? { ...state.buyers[buyerIdx], name: buyerName }
     : { name: buyerName };
@@ -3509,7 +3171,7 @@ async function savePastInvoice() {
   const snap = {
     v: 1,
     ts: Date.now(),
-    imported: true,             // flag for UI marker + partial-clone warning
+    imported: true,
     status: 'draft',
     number: number || '',
     date,
@@ -3517,7 +3179,7 @@ async function savePastInvoice() {
     currency,
     buyerName,
     form: {
-      seller: collectSeller(),  // current seller as best-guess context
+      seller: collectSeller(),
       buyer: buyerData,
       items: [{
         desc: project || category || buyerName,
@@ -3552,30 +3214,10 @@ async function savePastInvoice() {
 }
 
 // -------- Statistics --------
-// Statistics derived from history. Pure functions over state.history,
-// grouped per currency since invoices come in EUR/USD/GBP/CHF.
-//
-// Period filters: 'ytd' (current year), 'last12' (rolling 12 months),
-// 'all' (everything). Per-currency results are returned as a Map keyed
-// by currency code.
 
-// Filter snapshots by period. Uses snapshot.date (invoice date), falling
-// back to ts (timestamp of save) for entries without a date.
-//
-// Period semantics:
-//   last_month — rolling 30 days back from today
-//   last3      — the last 3 calendar months including the current one
-//   last6      — the last 6 calendar months including the current one
-//   ytd        — start of current year through today
-//   last_year  — full previous calendar year (Jan 1 to Dec 31)
-//   last12     — the last 12 calendar months including the current one
-//   all        — everything
 function filterByPeriod(snapshots, period) {
   if (period === 'all') return snapshots.slice();
   if (period === 'last_year') {
-    // Full previous calendar year: filter on date.getFullYear() rather
-    // than a cutoff, so a Dec 2024 snapshot read in March 2026 still
-    // counts as "last year" only when current year is 2025.
     const yr = new Date().getFullYear() - 1;
     return snapshots.filter(s => {
       const ts = s.date ? parseInvoiceDate(s.date).getTime() : s.ts;
@@ -3604,7 +3246,6 @@ function filterByPeriod(snapshots, period) {
   });
 }
 
-// Group snapshots by currency. Returns Map<currency, snapshots[]>.
 function groupByCurrency(snapshots) {
   const m = new Map();
   for (const s of snapshots) {
@@ -3615,10 +3256,7 @@ function groupByCurrency(snapshots) {
   return m;
 }
 
-// Compute per-currency KPIs for a set of snapshots.
 function computeKPIs(snapshots) {
-  // Reconstruct net/tax from form items where possible. Snapshot has
-  // total (grand) but not net/tax — compute it from items + taxmode.
   let total = 0, net = 0, tax = 0;
   for (const s of snapshots) {
     total += Number(s.total) || 0;
@@ -3645,28 +3283,12 @@ function computeKPIs(snapshots) {
 }
 
 // -------- YoY computation --------
-//
-// Given the current period and the resulting filtered snapshots (per
-// currency), compute a comparable KPI bundle from one year earlier and
-// derive percent-change arrows.
-//
-// Comparison windows per period:
-//   ytd        → same span Jan 1..today, but in previous calendar year
-//   last_month → same 30-day rolling window, shifted back exactly 365 days
-//   last3      → same 3 calendar months, shifted back 12 months
-//   last6      → same 6 calendar months, shifted back 12 months
-//   last12     → same 12 calendar months, shifted back 12 months
-//   all        → no YoY comparison (returns null)
 
-// Compute the [cutoff, until] millisecond window for a period, optionally
-// shifted by `yearShift` whole years. Returns null for periods without YoY.
 function periodWindow(period, yearShift = 0) {
   const now = new Date();
   const yr = now.getFullYear() - yearShift;
   if (period === 'all') return null;
   if (period === 'last_year') {
-    // last_year = previous full calendar year. yearShift=0 -> last year,
-    // yearShift=1 -> the year before that (used as YoY baseline).
     const targetYr = now.getFullYear() - 1 - yearShift;
     const start = new Date(targetYr, 0, 1).getTime();
     const end = new Date(targetYr, 11, 31, 23, 59, 59, 999).getTime();
@@ -3674,7 +3296,6 @@ function periodWindow(period, yearShift = 0) {
   }
   if (period === 'ytd') {
     const start = new Date(yr, 0, 1).getTime();
-    // For shifted year, until = today's date in that year. For current = now.
     let until;
     if (yearShift === 0) until = now.getTime();
     else until = new Date(yr, now.getMonth(), now.getDate(), 23, 59, 59, 999).getTime();
@@ -3696,7 +3317,6 @@ function periodWindow(period, yearShift = 0) {
   return null;
 }
 
-// Filter snapshots to a [cutoff, until] window.
 function filterByWindow(snapshots, win) {
   if (!win) return [];
   const [from, to] = win;
@@ -3706,10 +3326,6 @@ function filterByWindow(snapshots, win) {
   });
 }
 
-// Manual previous-year references that count towards `period` for a currency:
-// [{ y, m, value }], m is 0-based. History wins per (year, month), as in
-// computeYoYBaseline. The rolling 30-day window gets none, since a monthly sum
-// can't be split across part of a month; every other window starts on the 1st.
 function referenceMonths(currency, period) {
   const byYear = state.yoyData[currency];
   if (!byYear || period === 'last_month') return [];
@@ -3737,21 +3353,14 @@ function referenceMonths(currency, period) {
   return out;
 }
 
-// Given a currency and a previous-year window, compute the previous-period
-// gross + net + tax KPIs. Combines real history snapshots and backfill
-// values; history wins per (year, month). Returns null when no comparable
-// data is available for that window.
 function computeYoYBaseline(currency, prevWindow, prevYear) {
   if (!prevWindow) return null;
   const [from, to] = prevWindow;
 
-  // Collect history snapshots for the currency in the window
   const histInCur = state.history.filter(s => (s.currency || 'EUR') === currency);
   const histInWin = filterByWindow(histInCur, prevWindow);
   const baseKPI = computeKPIs(histInWin);
 
-  // Track which (year, month) pairs are already covered by real history.
-  // Backfill values for those months are then ignored.
   const covered = new Set();
   for (const s of histInWin) {
     if (!s.date) continue;
@@ -3760,13 +3369,8 @@ function computeYoYBaseline(currency, prevWindow, prevYear) {
     covered.add(`${d.getFullYear()}-${d.getMonth()}`);
   }
 
-  // Backfill contribution: sum monthly gross values for months in the
-  // window that aren't covered by history. We don't have item-level data,
-  // so net == gross == total here (no VAT contribution from backfill).
   let backfillGross = 0;
   if (state.yoyData[currency]) {
-    // The window may straddle two calendar years (e.g. last_month rolling
-    // window in January). Walk month-by-month from `from` to `to`.
     const fromD = parseInvoiceDate(from);
     const toD = parseInvoiceDate(to);
     const cursor = new Date(fromD.getFullYear(), fromD.getMonth(), 1);
@@ -3785,19 +3389,15 @@ function computeYoYBaseline(currency, prevWindow, prevYear) {
   }
 
   const total = round2(baseKPI.total + backfillGross);
-  // Backfill has no item-level breakdown — count it 1:1 into net only,
-  // tax stays whatever real history contributes.
   const net   = round2(baseKPI.net + backfillGross);
   const tax   = baseKPI.tax;
-  const count = baseKPI.count;  // backfill doesn't have a meaningful count
+  const count = baseKPI.count;
   const avg   = count > 0 ? round2(total / count) : 0;
 
   if (total === 0 && net === 0 && tax === 0 && count === 0) return null;
   return { total, net, tax, count, avg };
 }
 
-// Format a percent change as a display string with an arrow glyph.
-// Returns { glyph, pct, cls } where cls is 'up'/'down'/'flat'/'none'.
 function yoyDelta(currentValue, prevValue) {
   if (prevValue === null || prevValue === undefined) {
     return { glyph: '\u2013', pct: '', cls: 'none' };
@@ -3813,8 +3413,6 @@ function yoyDelta(currentValue, prevValue) {
   return { glyph: '\u25bc', pct: `${pct}%`, cls: 'down' };
 }
 
-// Top N buyers by total amount, within a single currency. Returns
-// [{ name, total, count }, ...] sorted descending.
 function topBuyers(snapshots, n = 3) {
   const map = new Map();
   for (const s of snapshots) {
@@ -3830,18 +3428,6 @@ function topBuyers(snapshots, n = 3) {
     .slice(0, n);
 }
 
-// Aggregate by month over the last 12 months ending in the current month.
-// Returns array of { ym: 'YYYY-MM', label: 'Apr', total: number } in
-// chronological order.
-// Build a 12-month bucket array. The window depends on the period:
-//   ytd        — Jan-Dec of the current calendar year (months not yet
-//                reached are still shown but stay at 0)
-//   last_year  — Jan-Dec of the previous calendar year
-//   anything   — rolling 12 months ending in the current month
-//   else
-// Aligning ytd and last_year to the calendar year keeps the chart
-// consistent with the period-filtered KPIs and the user's mental model
-// of "this year" / "last year" as Jan-Dec. `refs` are referenceMonths() entries.
 function monthlyTotals(snapshots, period = null, refs = []) {
   const buckets = new Map();
   const now = new Date();
@@ -3881,10 +3467,6 @@ function monthlyTotals(snapshots, period = null, refs = []) {
   return Array.from(buckets.values()).map(b => ({ ...b, total: round2(b.total) }));
 }
 
-// For a given currency and a year-month string ('YYYY-MM' from
-// monthlyTotals), return the gross total from one year earlier.
-// Combines real history snapshots with backfill data; history wins.
-// Returns null when no data exists for that month.
 function monthYoYValue(currency, ym) {
   const [yStr, mStr] = ym.split('-');
   const prevY = Number(yStr) - 1;
@@ -3892,7 +3474,6 @@ function monthYoYValue(currency, ym) {
   let total = 0;
   let hasData = false;
 
-  // Look in history first
   for (const s of state.history) {
     if (!s.date) continue;
     if ((s.currency || 'EUR') !== currency) continue;
@@ -3904,7 +3485,6 @@ function monthYoYValue(currency, ym) {
     }
   }
 
-  // Backfill only counts if no real history covered this month
   if (!hasData && state.yoyData[currency]) {
     const arr = state.yoyData[currency][prevY];
     if (Array.isArray(arr) && arr.length === 12) {
@@ -3919,38 +3499,23 @@ function monthYoYValue(currency, ym) {
   return hasData ? round2(total) : null;
 }
 
-// Build SVG bar-chart for monthly totals. Inline SVG so no library needed.
-//
-// When state.yoyEnabled is true, each month also renders a thin outlined
-// bar for the same month one year earlier (sourced from history first,
-// then YoY backfill). The two bars share the slot: current year on the
-// left half, previous year on the right half, both at half the normal
-// width. The Y-axis is scaled to include both years' max so neither
-// gets clipped. The previous-year bar uses fill="none" + stroke so it
-// reads as a comparative reference rather than an equally-weighted bar.
 function renderMonthlyChartSVG(months, currency) {
   const W = 560, H = 140, P_TOP = 16, P_BOT = 28, P_LEFT = 8, P_RIGHT = 8;
   const yoyOn = state.yoyEnabled;
 
-  // Pre-compute previous-year values once so we can both scale and draw.
   const prevByIdx = months.map(m => yoyOn ? monthYoYValue(currency, m.ym) : null);
 
-  // Scale must include previous-year peaks too, otherwise they'd clip
-  // when the previous year was a stronger month than anything current.
   const allValues = months.map(m => m.total).concat(prevByIdx.filter(v => v !== null));
   const max = Math.max(1, ...allValues);
 
   const innerW = W - P_LEFT - P_RIGHT;
   const innerH = H - P_TOP - P_BOT;
   const slot = innerW / months.length;
-  // When YoY bars are visible, narrow the bars and place them side by
-  // side; otherwise use the original wider single-bar layout.
   const barW = yoyOn ? Math.max(2, slot * 0.225) : Math.max(3, slot * 0.45);
   const sym = currencySymbol(currency);
 
   const bars = months.map((m, i) => {
     const h = (m.total / max) * innerH;
-    // Current-year bar: left of slot center if YoY visible, else centered.
     const xCur = yoyOn
       ? P_LEFT + i * slot + (slot / 2 - barW - 1)
       : P_LEFT + i * slot + (slot - barW) / 2;
@@ -3965,12 +3530,6 @@ function renderMonthlyChartSVG(months, currency) {
         const arrowText = delta.pct ? `${delta.glyph} ${delta.pct}` : delta.glyph;
         const prevYear = Number(m.ym.split('-')[0]) - 1;
         tip += `\u2002\u00b7\u2002vs. ${prevYear}: ${fmt(prev)} ${sym} ${arrowText}`;
-        // Outlined bar for the previous year. SVG strokes are drawn
-        // centered on the path, so to keep the outer dimensions of the
-        // outline identical to the filled bar we inset the path by
-        // stroke-width/2 on each side. Without the inset the stroke
-        // would extend half a pixel below the chart baseline (which
-        // looked like the outline "sat too low").
         const STROKE = 1;
         const hPrev = (prev / max) * innerH;
         if (hPrev > 0) {
@@ -3982,7 +3541,6 @@ function renderMonthlyChartSVG(months, currency) {
         }
       }
     }
-    // Full-slot transparent hitbox so the tooltip works even between bars.
     const hitX = P_LEFT + i * slot;
     const labelX = P_LEFT + i * slot + slot / 2;
     return `<g>` +
@@ -3998,8 +3556,6 @@ function renderMonthlyChartSVG(months, currency) {
     `</div>`;
 }
 
-// Wire up tooltip behaviour for all bar charts inside the stats body.
-// Uses event delegation so it works after each renderStatistics() call.
 function attachChartTooltips() {
   const body = $('statsBody');
   if (!body || body.dataset.tooltipsBound === '1') return;
@@ -4023,8 +3579,6 @@ function attachChartTooltips() {
   }, true);
 }
 
-// Get the most recent invoice (across all currencies) for a given buyer name.
-// Used for the "last invoice to this buyer" hint when picking a customer.
 function findLastInvoiceForBuyer(buyerName) {
   if (!buyerName) return null;
   const target = buyerName.toLowerCase().trim();
@@ -4034,8 +3588,6 @@ function findLastInvoiceForBuyer(buyerName) {
   return null;
 }
 
-// Update the small caption under the buyer picker showing context for the
-// currently-selected buyer. Empty when no match in history.
 function updateBuyerHistoryHint() {
   const hint = $('buyerHistoryHint');
   if (!hint) return;
@@ -4043,7 +3595,6 @@ function updateBuyerHistoryHint() {
   const last = findLastInvoiceForBuyer(name);
   if (!last) { hint.textContent = ''; hint.hidden = true; return; }
   hint.hidden = false;
-  // Days since last invoice
   let daysAgo = null;
   if (last.date) {
     const diff = Date.now() - parseInvoiceDate(last.date).getTime();
@@ -4067,21 +3618,10 @@ function updateBuyerHistoryHint() {
     .replace('{total}', totalStr);
 }
 
-// Render the entire statistics modal body. Called when the modal opens
-// and when the period filter changes.
-// Stats view: 'overview' (default KPIs + chart + top buyers) or
-// 'quarters' (quarterly tax breakdown for one year).
 let statsView = 'overview';
-// Year shown in the quarters view (independent of period filter).
 let statsYear = new Date().getFullYear();
-// When non-null, the overview is replaced with a single-buyer drill-down view.
-// Reset by clicking the "back" button or switching tabs.
 let statsBuyerDrillDown = null;
 
-// Compute a quarterly breakdown for one year of snapshots, grouped by
-// tax mode. Returns:
-//   { quarters: [{ q, S: {net, tax}, AE: {net}, Z: {net}, E: {net}, O: {net} }, ...],
-//     yearTotals: { S: {net, tax}, AE: {net}, Z: {net}, E: {net}, O: {net} } }
 function computeQuarterlyBreakdown(snapshots, year) {
   const empty = () => ({
     S:  { net: 0, tax: 0 },
@@ -4101,7 +3641,6 @@ function computeQuarterlyBreakdown(snapshots, year) {
     const q = Math.floor(d.getMonth() / 3);
     const mode = (s.form && s.form.taxmode) || 'S';
 
-    // Reconstruct net + tax from items where possible, like computeKPIs does.
     const items = s.form && Array.isArray(s.form.items) ? s.form.items : [];
     let net = 0, tax = 0;
     for (const it of items) {
@@ -4109,7 +3648,7 @@ function computeQuarterlyBreakdown(snapshots, year) {
       net += line;
       if (mode === 'S') tax += line * (Number(it.vat) || 0) / 100;
     }
-    if (net === 0) net = Number(s.total) || 0; // fallback: gross only
+    if (net === 0) net = Number(s.total) || 0;
 
     const target = quarters[q][mode] || quarters[q].O;
     target.net += net;
@@ -4120,7 +3659,6 @@ function computeQuarterlyBreakdown(snapshots, year) {
     if (mode === 'S') yt.tax += tax;
   }
 
-  // Round everything for display
   const round = (obj) => {
     for (const k of Object.keys(obj)) {
       obj[k].net = round2(obj[k].net);
@@ -4136,7 +3674,6 @@ function computeQuarterlyBreakdown(snapshots, year) {
   };
 }
 
-// Years available in the history, for the quarter-view year selector.
 function availableYearsInHistory() {
   const set = new Set();
   for (const s of state.history) {
@@ -4145,10 +3682,9 @@ function availableYearsInHistory() {
     if (!Number.isNaN(d.getTime())) set.add(d.getFullYear());
   }
   if (set.size === 0) set.add(new Date().getFullYear());
-  return Array.from(set).sort((a, b) => b - a); // newest first
+  return Array.from(set).sort((a, b) => b - a);
 }
 
-// Render the overview (existing) view body.
 function renderStatisticsOverview() {
   const period = $('statsPeriod').value;
   const filtered = filterByPeriod(state.history, period);
@@ -4165,7 +3701,6 @@ function renderStatisticsOverview() {
     return;
   }
 
-  // A currency can have references in this period but no invoices.
   const groups = groupByCurrency(filtered);
   for (const cur of Object.keys(state.yoyData)) {
     if (!groups.has(cur) && referenceMonths(cur, period).length > 0) groups.set(cur, []);
@@ -4179,9 +3714,6 @@ function renderStatisticsOverview() {
     .map(([cur, list]) => {
       const refs = referenceMonths(cur, period);
       const refTotal = round2(refs.reduce((sum, r) => sum + r.value, 0));
-      // References are gross sums with no VAT or invoice count, so they go 1:1
-      // into total and net (as in computeYoYBaseline). Tax and the per-invoice
-      // average stay based on real invoices.
       const kpi = computeKPIs(list);
       kpi.total = round2(kpi.total + refTotal);
       kpi.net = round2(kpi.net + refTotal);
@@ -4189,8 +3721,6 @@ function renderStatisticsOverview() {
     })
     .sort((a, b) => b.kpi.total - a.kpi.total);
 
-  // Compute YoY baselines per currency when enabled. Returns null when
-  // the period doesn't support YoY (e.g. "all time").
   const prevWindow = state.yoyEnabled ? periodWindow(period, 1) : null;
   const yoyByCurrency = {};
   if (prevWindow) {
@@ -4199,11 +3729,6 @@ function renderStatisticsOverview() {
     }
   }
 
-  // Helper: render one KPI card with optional YoY arrow.
-  // Tax KPI gets no arrow when the previous-period tax is zero (typical
-  // for a freelancer with mostly reverse-charge — the comparison is
-  // statistically empty).
-  // A null value (average with no invoices) renders as a dash, without an arrow.
   const kpiCard = (labelKey, value, sym, prev) => {
     let arrowHTML = '';
     if (state.yoyEnabled && prev !== undefined && value !== null) {
@@ -4260,9 +3785,6 @@ function renderStatisticsOverview() {
       </div>`;
   }).join('');
 
-  // YoY hint banner: when toggle is on but there's no comparable data
-  // anywhere (no history overlap AND no backfill), nudge the user to
-  // backfill. Skip banner when YoY isn't supported by the period.
   let yoyBanner = '';
   if (state.yoyEnabled && prevWindow) {
     const anyData = ordered.some(({ cur }) => yoyByCurrency[cur] !== null);
@@ -4279,12 +3801,9 @@ function renderStatisticsOverview() {
 
   body.innerHTML = yoyBanner + blocks;
   attachChartTooltips();
-  // Scope to the freshly injected subtree — the global pass re-renders
-  // items/pickers/totals page-wide, which is wasted work here.
   applyTranslations(body);
 }
 
-// Render the quarterly tax-breakdown view.
 function renderStatisticsQuarters() {
   const body = $('statsBody');
   if (!body) return;
@@ -4294,7 +3813,6 @@ function renderStatisticsQuarters() {
     return;
   }
 
-  // Snapshots in the selected year only
   const inYear = state.history.filter(s => {
     if (!s.date) return false;
     const d = parseInvoiceDate(s.date);
@@ -4311,15 +3829,12 @@ function renderStatisticsQuarters() {
     .map(([cur, list]) => ({ cur, list, breakdown: computeQuarterlyBreakdown(list, statsYear) }))
     .sort((a, b) => b.list.length - a.list.length);
 
-  // Helper: render a value cell, falling back to "—" when 0.
   const cell = (val, sym) => val > 0
     ? `${fmt(val)} ${esc(sym)}`
     : `<span class="qb-zero">—</span>`;
 
   const blocks = ordered.map(({ cur, list, breakdown }) => {
     const sym = currencySymbol(cur);
-    // Find which modes actually have data for this currency, so we don't
-    // render empty columns. Always show 'S' even if zero.
     const modesWithData = new Set(['S']);
     for (const qb of breakdown.quarters) {
       if (qb.AE.net > 0) modesWithData.add('AE');
@@ -4332,7 +3847,6 @@ function renderStatisticsQuarters() {
     const showE  = modesWithData.has('E');
     const showO  = modesWithData.has('O');
 
-    // Build header row: Quarter | Standard Net | Standard VAT | [Reverse Charge] | [Zero] | [Exempt] | [Out of Scope]
     const headers = [
       `<th>${esc(t('qb_quarter'))}</th>`,
       `<th class="num">${esc(t('qb_standard_net'))}</th>`,
@@ -4343,7 +3857,6 @@ function renderStatisticsQuarters() {
     if (showE)  headers.push(`<th class="num">${esc(t('qb_exempt'))}</th>`);
     if (showO)  headers.push(`<th class="num">${esc(t('qb_out_of_scope'))}</th>`);
 
-    // Body rows
     const bodyRows = breakdown.quarters.map(qb => {
       const cells = [
         `<td>${esc(t('qb_q' + qb.q))}</td>`,
@@ -4357,7 +3870,6 @@ function renderStatisticsQuarters() {
       return `<tr>${cells.join('')}</tr>`;
     }).join('');
 
-    // Total row
     const yt = breakdown.yearTotals;
     const totalCells = [
       `<td><strong>${esc(t('qb_year_total'))}</strong></td>`,
@@ -4385,17 +3897,12 @@ function renderStatisticsQuarters() {
   body.innerHTML = blocks;
 }
 
-// The buyer's invoices within the selected statistics period. Matches
-// case-insensitively, trimmed — same logic as updateBuyerHistoryHint.
 function buyerSnapshotsInPeriod(buyerName) {
   const target = (buyerName || '').toLowerCase().trim();
   return filterByPeriod(state.history, $('statsPeriod').value).filter(s =>
     (s.buyerName || '').toLowerCase().trim() === target);
 }
 
-// Render a single-buyer drill-down view: the buyer's invoices in the selected
-// period, plus per-buyer KPIs (count, total, avg, first/last invoice).
-// Read-only — no cloning from this view.
 function renderStatisticsBuyer(buyerName) {
   const body = $('statsBody');
   if (!body) return;
@@ -4415,13 +3922,11 @@ function renderStatisticsBuyer(buyerName) {
     return;
   }
 
-  // Group by currency since a buyer may have invoices in multiple
   const groups = groupByCurrency(matched);
   const ordered = Array.from(groups.entries())
     .map(([cur, list]) => ({ cur, list, kpi: computeKPIs(list) }))
     .sort((a, b) => b.kpi.total - a.kpi.total);
 
-  // Date range across all currencies (first / last invoice for this buyer)
   const datedSorted = matched
     .filter(s => s.date)
     .sort((a, b) => parseInvoiceDate(a.date).getTime() - parseInvoiceDate(b.date).getTime());
@@ -4435,7 +3940,6 @@ function renderStatisticsBuyer(buyerName) {
 
   const blocks = ordered.map(({ cur, list, kpi }) => {
     const sym = currencySymbol(cur);
-    // Sort newest first for the invoice list
     const sortedList = list.slice().sort((a, b) => {
       const ta = a.date ? parseInvoiceDate(a.date).getTime() : a.ts;
       const tb = b.date ? parseInvoiceDate(b.date).getTime() : b.ts;
@@ -4483,8 +3987,6 @@ function renderStatisticsBuyer(buyerName) {
   applyTranslations(body);
 }
 
-// Update the visibility of the period-vs-year controls and the active-tab
-// button styling based on statsView.
 function updateStatsViewControls() {
   const periodWrap = $('statsPeriodWrap');
   const yearWrap   = $('statsYearWrap');
@@ -4496,7 +3998,6 @@ function updateStatsViewControls() {
   if (quartersBtn) quartersBtn.classList.toggle('active', statsView === 'quarters');
 }
 
-// Populate the year selector with years available in history.
 function refreshStatsYearSelector() {
   const sel = $('statsYear');
   if (!sel) return;
@@ -4505,7 +4006,6 @@ function refreshStatsYearSelector() {
   sel.innerHTML = years.map(y => `<option value="${y}"${y === statsYear ? ' selected' : ''}>${y}</option>`).join('');
 }
 
-// Dispatcher: routes to the appropriate view renderer.
 function renderStatistics() {
   updateStatsViewControls();
   if (statsView === 'overview' && statsBuyerDrillDown) {
@@ -4520,7 +4020,6 @@ function renderStatistics() {
 function setStatsView(v) {
   if (v !== 'overview' && v !== 'quarters') return;
   statsView = v;
-  // Switching tabs always exits drill-down mode
   statsBuyerDrillDown = null;
   if (v === 'quarters') refreshStatsYearSelector();
   renderStatistics();
@@ -4547,13 +4046,10 @@ function updateYoYToggleButton() {
   btn.setAttribute('aria-pressed', state.yoyEnabled ? 'true' : 'false');
 }
 
-// Open the backfill modal for entering 12 monthly gross totals.
 function openYoYBackfillModal() {
   const modal = $('yoyBackfillModal');
   if (!modal) return;
 
-  // Year selector: previous year by default; allow the user to backfill
-  // older years too. Show last 5 years.
   const thisYear = new Date().getFullYear();
   const yearSel = $('yoyBackfillYear');
   yearSel.innerHTML = '';
@@ -4562,8 +4058,6 @@ function openYoYBackfillModal() {
   }
   yearSel.value = String(thisYear - 1);
 
-  // Currency selector: pre-fill with currencies present in history,
-  // plus EUR as fallback. User can also type a custom 3-letter code.
   const curSel = $('yoyBackfillCurrency');
   const cursInHistory = new Set();
   for (const s of state.history) cursInHistory.add(s.currency || 'EUR');
@@ -4573,8 +4067,6 @@ function openYoYBackfillModal() {
     curSel.insertAdjacentHTML('beforeend', `<option value="${esc(cur)}">${esc(cur)}</option>`);
   }
 
-  // Hook year/currency change to repopulate the input fields with any
-  // previously-saved data for that combination.
   const repopulate = () => {
     const cur = curSel.value;
     const yr = Number(yearSel.value);
@@ -4611,7 +4103,6 @@ async function saveYoYBackfill() {
     if (v > 0) anyNonZero = true;
   }
   if (!anyNonZero) {
-    // Saving all zeros = clear this year/currency combo
     await saveYoYYear(cur, yr, null);
     toast(t('msg_yoy_cleared'), 'ok');
   } else {
@@ -4623,33 +4114,19 @@ async function saveYoYBackfill() {
 }
 
 // -------- Stats: CSV export --------
-//
-// What gets exported is "what you see":
-//   Overview tab        → all snapshots in current period filter
-//   Quarters tab        → quarterly breakdown table for the selected year
-//   Buyer drill-down    → all snapshots for that buyer, all currencies
-//
-// CSV format: UTF-8 with BOM (so Excel reads umlauts correctly), semicolon
-// separators (so European Excel doesn't fight comma decimals), all fields
-// quoted per RFC 4180.
 
-// Quote a single CSV field: wrap in double quotes, escape internal quotes.
 function csvField(v) {
   if (v === null || v === undefined) return '""';
   return '"' + String(v).replace(/"/g, '""') + '"';
 }
 
-// Build a CSV string from a header row + body rows.
 function buildCSV(headers, rows) {
   const sep = ';';
   const lines = [headers.map(csvField).join(sep)];
   for (const row of rows) lines.push(row.map(csvField).join(sep));
-  // BOM for Excel UTF-8 detection + CRLF line endings (RFC 4180)
   return '\ufeff' + lines.join('\r\n') + '\r\n';
 }
 
-// Reconstruct net + tax for a single snapshot (mirrors computeKPIs / quarter
-// breakdown logic). Returns { net, tax }.
 function snapshotNetTax(s) {
   const items = s.form && Array.isArray(s.form.items) ? s.form.items : [];
   const mode = s.form && s.form.taxmode;
@@ -4663,17 +4140,14 @@ function snapshotNetTax(s) {
   return { net: round2(net), tax: round2(tax) };
 }
 
-// Format a number for CSV: decimal point, two fraction digits, no thousands.
 function csvNum(n) {
   return (Math.round((Number(n) || 0) * 100) / 100).toFixed(2);
 }
 
-// Export the current overview view: all snapshots in the active period.
 async function exportOverviewCSV() {
   const period = $('statsPeriod').value;
   const filtered = filterByPeriod(state.history, period);
   if (filtered.length === 0) { toast(t('msg_csv_no_data'), 'err'); return; }
-  // Newest first
   const sorted = filtered.slice().sort((a, b) => {
     const ta = a.date ? parseInvoiceDate(a.date).getTime() : a.ts;
     const tb = b.date ? parseInvoiceDate(b.date).getTime() : b.ts;
@@ -4704,7 +4178,6 @@ async function exportOverviewCSV() {
   toast(t('msg_csv_exported'), 'ok');
 }
 
-// Export the quarterly tax breakdown for the selected year.
 async function exportQuartersCSV() {
   const inYear = state.history.filter(s => {
     if (!s.date) return false;
@@ -4739,7 +4212,6 @@ async function exportQuartersCSV() {
   toast(t('msg_csv_exported'), 'ok');
 }
 
-// Export the buyer drill-down: the drilled buyer's invoices in the selected period.
 async function exportBuyerCSV() {
   if (!statsBuyerDrillDown) { toast(t('msg_csv_no_data'), 'err'); return; }
   const matched = buyerSnapshotsInPeriod(statsBuyerDrillDown);
@@ -4766,14 +4238,12 @@ async function exportBuyerCSV() {
     ];
   });
   const csv = buildCSV(headers, rows);
-  // Sanitize buyer name for filename
   const slug = statsBuyerDrillDown.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
   if (!(await downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }),
     `erechnung-buyer-${slug || 'export'}.csv`))) return;
   toast(t('msg_csv_exported'), 'ok');
 }
 
-// Dispatcher: exports based on the active stats view.
 function exportStatsCSV() {
   if (state.history.length === 0) { toast(t('msg_csv_no_data'), 'err'); return; }
   if (statsView === 'quarters') {
@@ -4788,7 +4258,6 @@ function exportStatsCSV() {
 function openStatsModal() {
   const modal = $('statsModal');
   if (!modal) return;
-  // Always start at overview, no drill-down
   statsBuyerDrillDown = null;
   statsView = 'overview';
   openModal(modal);
@@ -4802,16 +4271,8 @@ function closeStatsModal() {
 }
 
 // -------- Items --------
-// Fields where Enter commits the row and starts the next one.
 const ENTER_ADDS_ROW_FIELDS = ['desc', 'price', 'vat'];
 
-// Quantity and unit price are held at two decimals — the precision the PDF
-// prints and the only precision the XML can carry (BilledQuantity and
-// ChargeAmount are both written with toFixed(2)). Keeping more in state
-// would desynchronize them from LineTotalAmount, which is computed from the
-// stored value: qty 1.555 x 10.00 would print/emit 1.56 x 10.00 against a
-// line total of 15.55, and EN 16931's line cross-check would reject it.
-// Every path that puts a number into an item funnels through here.
 function itemAmount(v, fallback) {
   const n = Number(v);
   return round2(Number.isFinite(n) ? n : fallback);
@@ -4830,8 +4291,6 @@ function addItem(data = {}) {
   renderItems();
 }
 
-// Insert a new line item directly after the given index. Returns the new
-// item's id so callers can focus its first input after the re-render.
 function addItemAfter(idx, data = {}) {
   const item = {
     id: crypto.randomUUID(),
@@ -4846,10 +4305,6 @@ function addItemAfter(idx, data = {}) {
   return item.id;
 }
 
-// Rewrite every item's VAT rate to the standard rate of the current seller
-// country. Called from the s_country input listener. Items are overwritten
-// unconditionally — switching country is an explicit signal and the per-item
-// rate is cheap to re-edit if a line really needs a custom percentage.
 function applyCountryDefaultVat() {
   const rate = defaultVatForCountry($('s_country').value);
   if (!state.items.length) return;
@@ -4860,13 +4315,9 @@ function applyCountryDefaultVat() {
   if (changed) renderItems();
 }
 
-// Inline-delete-confirmation state. At most one row is ever in the
-// confirming state; tracked here so Escape and outside-click can clear it.
 const REMOVE_CONFIRM_TIMEOUT_MS = 3000;
 let _removeConfirmBtn = null;
 let _removeConfirmTimer = null;
-// The remove button swaps its own aria-label between "remove" and "confirm",
-// so both spellings have to re-append the row number rendered into data-line.
 function _removeLabel(btn, key) {
   const line = btn.dataset.line;
   return t(key) + (line ? ' · ' + line : '');
@@ -4891,34 +4342,18 @@ function armRemoveConfirm(btn) {
   _removeConfirmTimer = setTimeout(resetRemoveConfirm, REMOVE_CONFIRM_TIMEOUT_MS);
 }
 
-// Standard VAT-rate choices for the per-line select. If a line carries a
-// rate outside this list (history clone, country default like 5.5%), an
-// extra option is added for it so the select still shows the truth.
 const VAT_SELECT_RATES = [0, 7, 19, 20, 21];
 
-// The price and quantity fields are type=text (not type=number) so they
-// accept a comma as the decimal separator regardless of the browser's locale
-// — a type=number input silently rejects whichever separator it doesn't
-// expect, which is what made typing "12,50" appear to "break the math".
 function parseDecimal(raw) {
   const s = String(raw).trim().replace(',', '.');
   return s === '' ? NaN : Number(s);
 }
 
-// Quantity is a text field so it accepts a comma decimal separator, which
-// means the native number-input spinner is gone — this reimplements it for
-// both the keyboard (Up/Down) and the hover-revealed arrow buttons. A step
-// moves in whole units and snaps a fractional value to the next whole one,
-// exactly like a type=number with step=1 would, while typing still allows
-// any decimal.
 function stepQty(input, dir) {
   const cur = parseDecimal(input.value);
   const base = Number.isFinite(cur) ? cur : 0;
   const next = dir > 0 ? Math.floor(base) + 1 : Math.ceil(base) - 1;
   input.value = String(Math.max(0, next));
-  // Programmatic value changes fire no input event, so raise one: it carries
-  // the new quantity into state, the totals and the live preview through the
-  // same path a keystroke takes.
   input.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
@@ -4927,8 +4362,6 @@ function renderItems() {
   if (!container) return;
   container.innerHTML = '';
 
-  // Empty state: hide the column header + totals + add-line button, show
-  // the centered hint card with its own "+ Add first line" CTA instead.
   const empty = state.items.length === 0;
   const head = document.getElementById('itemsHead');
   const emptyCard = document.getElementById('itemsEmpty');
@@ -4949,12 +4382,6 @@ function renderItems() {
     const vatOptions = rates
       .map(r => `<option value="${r}"${Number(it.vat) === r ? ' selected' : ''}>${r}%</option>`)
       .join('');
-    // Every control is wrapped in its own <label>. The visible caption is
-    // hidden on desktop (the .items-head row already names the columns) but
-    // shows on narrow screens, where .items-head is display:none and the
-    // fields would otherwise be three unlabelled numbers. The appended line
-    // number is screen-reader-only, so identical columns stay tellable apart
-    // without repeating "Line 2" five times on screen.
     const line = esc(t('aria_item_line', { n: state.items.indexOf(it) + 1 }));
     const cap = (key) => `<span class="cell-label">${esc(t(key))}</span>`
       + `<span class="visually-hidden"> · ${line}</span>`;
@@ -4992,9 +4419,6 @@ function renderItems() {
     row.querySelectorAll('[data-k]').forEach(el => {
       const isNumeric = (k) => k === 'qty' || k === 'price' || k === 'vat';
       const isAmount = (k) => k === 'qty' || k === 'price';
-      // On every keystroke, update from a finite number — skip mid-edit
-      // invalid states (empty / lone minus / trailing dot) so the on-screen
-      // totals don't flicker to 0 between digits.
       const parseField = () => (el.tagName === 'SELECT'
         ? Number(el.value)
         : parseDecimal(el.value));
@@ -5010,30 +4434,21 @@ function renderItems() {
         calcTotals();
         updateItemsFreshHint();
       });
-      // On commit (blur / Enter), force a final value so an intentionally
-      // cleared field becomes 0 instead of carrying the previous number.
       el.addEventListener('change', () => {
         const k = el.dataset.k;
         if (!isNumeric(k)) return;
         const n = parseField();
         const v = Number.isFinite(n) ? n : 0;
         it[k] = isAmount(k) ? round2(v) : v;
-        // Normalize the displayed text so a typed "12,50" reads back as
-        // "12.5" — the text field won't self-correct like type=number does.
         if (k === 'price' || k === 'qty') el.value = String(it[k]);
         calcTotals();
       });
-      // Up/Down on the quantity field steps in whole units (see stepQty).
       el.addEventListener('keydown', (ev) => {
         if (el.dataset.k !== 'qty') return;
         if (ev.key !== 'ArrowUp' && ev.key !== 'ArrowDown') return;
         ev.preventDefault();
         stepQty(el, ev.key === 'ArrowUp' ? 1 : -1);
       });
-      // Enter on the description, unit price or VAT field inserts a new row
-      // right after and jumps focus to its description input. Quantity is
-      // left out on purpose — Up/Down already act there. Cmd/Ctrl+Enter is
-      // the global "create PDF" shortcut, so it must pass through.
       el.addEventListener('keydown', (ev) => {
         if (ev.key !== 'Enter' || ev.metaKey || ev.ctrlKey) return;
         if (!ENTER_ADDS_ROW_FIELDS.includes(el.dataset.k)) return;
@@ -5046,9 +4461,6 @@ function renderItems() {
         if (target) target.focus();
       });
     });
-    // The stepper buttons mirror the keyboard arrows. mousedown is swallowed
-    // so clicking one keeps the caret in the quantity field instead of moving
-    // focus to the button.
     const qtyInput = row.querySelector('input[data-k="qty"]');
     row.querySelectorAll('[data-qty-step]').forEach(btn => {
       btn.addEventListener('mousedown', ev => ev.preventDefault());
@@ -5065,10 +4477,6 @@ function renderItems() {
         renderItems();
       } else {
         armRemoveConfirm(removeBtn);
-        // Force focus to the button so Esc reaches our reset logic and not
-        // the previously-focused input (macOS Safari/Firefox don't auto-focus
-        // buttons on mouse-click, which otherwise causes a date/number input
-        // to receive native Esc behavior and blur).
         removeBtn.focus();
       }
     });
@@ -5078,9 +4486,6 @@ function renderItems() {
   if (typeof schedulePreviewRender === 'function') schedulePreviewRender();
 }
 
-// Show the fresh-form hint only when the items area is in its pristine
-// default (one empty row) AND there is at least one history entry to
-// duplicate from. Hidden otherwise.
 function updateItemsFreshHint() {
   const hint = document.getElementById('itemsFreshHint');
   if (!hint) return;
@@ -5090,19 +4495,12 @@ function updateItemsFreshHint() {
   hint.hidden = !(fresh && state.history.length > 0);
 }
 
-// Screen readers get no notification when the totals recompute, but the
-// figures change on every keystroke — announcing each intermediate value
-// would be unusable. Wait for the typing to settle, then say the total
-// once, and only if it actually moved.
 const TOTAL_ANNOUNCE_DELAY_MS = 900;
 let _totalAnnounceTimer = null;
 let _lastAnnouncedTotal = null;
 function announceTotal(text) {
   const host = document.getElementById('totalsAnnounce');
   if (!host) return;
-  // The first call is whatever the form loaded with, not a change the user
-  // made. Record it as the baseline and stay quiet, so nobody is greeted by
-  // "Total 0.00" on page load.
   if (_lastAnnouncedTotal === null) { _lastAnnouncedTotal = text; return; }
   if (_totalAnnounceTimer) clearTimeout(_totalAnnounceTimer);
   _totalAnnounceTimer = setTimeout(() => {
@@ -5114,14 +4512,6 @@ function announceTotal(text) {
 }
 
 function calcTotals() {
-  // EN 16931 canonical computation. Single source of truth for the screen
-  // totals, history snapshots, the XML monetary summation, and the PDF.
-  //   1. Per line: lineNet = round(qty * price)               [BR-CO-22]
-  //   2. Per VAT group: basis = sum(lineNet);
-  //      categoryTax = round(basis * rate / 100)              [BR-CO-17]
-  //   3. Header line total = sum(lineNet) = sum(basis); tax total = sum(categoryTax);
-  //      grand = lineTotal + taxTotal.
-  // Defensive round2() on running sums absorbs FP drift on already-rounded inputs.
   const mode = $('r_taxmode').value;
   const groups = {};
   let net = 0;
@@ -5144,8 +4534,6 @@ function calcTotals() {
 
   const sym = currencySymbol($('r_currency')?.value || 'EUR');
 
-  // Per-rate net rows ("Net @ 19%") sorted by rate. In non-standard tax
-  // modes all lines collapse into the 0% group, so a single net row shows.
   const vatRows = document.getElementById('vatRows');
   if (vatRows) {
     vatRows.innerHTML = Object.values(groups)
@@ -5164,14 +4552,12 @@ function calcTotals() {
 
   announceTotal(`${fmt(grand)} ${sym}`);
 
-  // Amber tax-mode note (Items tab): visible only for non-standard modes.
   const noteEl = $('taxNote');
   const noteBox = document.getElementById('taxNoteBox');
   const noteText = mode === 'S' ? '' : t('rc_note' + (mode === 'AE' ? '' : '_' + mode));
   if (noteEl) noteEl.textContent = noteText;
   if (noteBox) noteBox.hidden = !noteText || state.items.length === 0;
 
-  // Per-line totals (gross in standard mode, net otherwise).
   const itemsHost = document.getElementById('items');
   if (itemsHost) {
     for (const rowEl of itemsHost.querySelectorAll('.item-row')) {
@@ -5192,8 +4578,6 @@ const drop = $('drop');
 const fileInput = $('file');
 
 drop.addEventListener('click', () => fileInput.click());
-// role="button" carries no behaviour of its own — a real button would, but
-// its content model rules out the two <div>s inside. Wire the keys by hand.
 drop.addEventListener('keydown', (e) => {
   if (e.key !== 'Enter' && e.key !== ' ') return;
   e.preventDefault();
@@ -5218,9 +4602,6 @@ function setFile(f) {
 }
 
 // -------- Country normalization (ISO 3166-1 alpha-2) --------
-// Originally declared inside buildXML(), which meant the alias map was
-// rebuilt and re-frozen on every invoice render. They have no closure
-// dependencies, so they live here at module scope.
 const COUNTRY_ALIAS_MAP = Object.freeze({
   "ALLEMAGNE":"DE","AMERICA":"US","AMERIKA":"US","AT":"AT","AU":"AU",
   "AUSTRALIA":"AU","AUSTRALIE":"AU","AUSTRALIEN":"AU","AUSTRIA":"AT",
@@ -5273,8 +4654,6 @@ const COUNTRY_ALIAS_MAP = Object.freeze({
   "ÉTATS-UNIS":"US","ÖSTERREICH":"AT","ČESKO":"CZ",
 });
 
-// ISO 3166-1 alpha-3 → alpha-2. EN 16931 / Factur-X CountryID is alpha-2 only,
-// so user-typed alpha-3 input is converted before XML emission.
 const ISO_ALPHA3_TO_ALPHA2 = Object.freeze({
   AFG:'AF',ALA:'AX',ALB:'AL',DZA:'DZ',ASM:'AS',AND:'AD',AGO:'AO',AIA:'AI',
   ATA:'AQ',ATG:'AG',ARG:'AR',ARM:'AM',ABW:'AW',AUS:'AU',AUT:'AT',AZE:'AZ',
@@ -5317,13 +4696,10 @@ function normalizeCountry(input) {
   const key = input.trim().toUpperCase().replace(/\s+/g, ' ').replace(/\.$/, '');
   if (key in COUNTRY_ALIAS_MAP) return COUNTRY_ALIAS_MAP[key];
   if (key in ISO_ALPHA3_TO_ALPHA2) return ISO_ALPHA3_TO_ALPHA2[key];
-  // Fall through: any unknown 2-letter uppercase code (e.g. exotic ISO codes)
   if (/^[A-Z]{2}$/.test(key)) return key;
   throw new Error(t('err_country_unknown', { input }));
 }
 
-// ISO code -> human-readable English name. Used by layout renderers to print
-// "Germany" rather than "DE" on invoices. Falls back to the input if unknown.
 const COUNTRY_NAMES = Object.freeze({
   DE: 'Germany', FR: 'France', AT: 'Austria', CH: 'Switzerland',
   IT: 'Italy', ES: 'Spain', NL: 'Netherlands', BE: 'Belgium',
@@ -5343,9 +4719,6 @@ export function countryName(code) {
   return COUNTRY_NAMES[code?.toUpperCase()] || code;
 }
 
-// Default standard VAT rate per seller country, used to pre-fill item VAT
-// fields when the user switches the seller's country. Anything not listed
-// falls back to 20 (the most common EU rate).
 const DEFAULT_VAT_BY_COUNTRY = Object.freeze({
   DE: 19, AT: 20, FR: 20, BE: 21, NL: 21, ES: 21, IT: 22, LU: 17,
   PT: 23, IE: 23, DK: 25, SE: 25, FI: 25.5, PL: 23, CZ: 21, HU: 27,
@@ -5358,19 +4731,13 @@ function defaultVatForCountry(cc) {
   return DEFAULT_VAT_BY_COUNTRY[k] ?? 20;
 }
 
-// Validates business rules that depend on tax categories
 function validateInvoiceForReverseCharge(seller, buyer, itemsXML, taxBreakdownXML) {
   const combined = String(itemsXML || '') + String(taxBreakdownXML || '');
   const usesReverseCharge = /<ram:CategoryCode>AE<\/ram:CategoryCode>/.test(combined);
   if (!usesReverseCharge) return;
-  // BR-AE-02: Seller VAT identifier (BT-31) is required on reverse-charge invoices.
-  // BT-32 (Seller tax registration ID) and BT-63 (tax representative VAT ID) are
-  // also acceptable substitutes per the rule, but this app doesn't have UI fields
-  // for them — SIRET maps to BT-30 (legal registration), which is NOT a substitute.
   if (!seller.vat) {
     throw new Error(t('err_rc_seller_vat'));
   }
-  // BR-AE-04: Buyer VAT identifier (BT-48) is required — no substitute permitted.
   if (!buyer.vat) {
     throw new Error(t('err_rc_buyer_vat'));
   }
@@ -5396,15 +4763,12 @@ function buildXML() {
   if (state.items.length === 0) throw new Error(t('err_no_items'));
 
   const totals = calcTotals();
-  // VAT-rate groups are computed canonically inside calcTotals (BR-CO-17 etc.);
-  // reuse them so the breakdown is consistent with the header monetary summation.
   const taxGroups = totals.groups;
 
   const reverseChargeNote = mode === 'S' ? '' : tInvoice('rc_note' + (mode === 'AE' ? '' : '_' + mode));
 
   const guidelineID = 'urn:cen.eu:en16931:2017';
 
-  // Build line items XML
   const itemsXML = state.items.map((it, i) => {
     const lineNet = round2((Number(it.qty) || 0) * (Number(it.price) || 0));
     const rate = mode === 'S' ? (Number(it.vat) || 0) : 0;
@@ -5437,7 +4801,6 @@ function buildXML() {
     </ram:IncludedSupplyChainTradeLineItem>`;
   }).join('');
 
-  // Exemption reason codes per VAT mode (EN 16931 / CEF VATEX list)
   const exemptionCodes = {
     AE: 'VATEX-EU-AE',
     Z: '',
@@ -5445,10 +4808,6 @@ function buildXML() {
     O: 'VATEX-EU-O',
   };
 
-  // Tax breakdown XML. Category quirks per EN 16931:
-  //   Z (BR-Z-10): must NOT carry an exemption reason text or code.
-  //   O (BR-O-5 + breakdown counterpart): must NOT carry a VAT rate at all,
-  //     but DOES need an exemption reason (VATEX-EU-O covers the code).
   const taxBreakdownXML = Object.values(taxGroups).map(g => `
       <ram:ApplicableTradeTax>
         <ram:CalculatedAmount>${g.amount.toFixed(2)}</ram:CalculatedAmount>
@@ -5593,10 +4952,6 @@ function buildXML() {
 }
 
 // -------- Floating layers: spring presence --------
-// Menus, popovers and the tooltip grow out of their trigger and shrink back
-// into it along the same path (apple-design §7). transform-origin points at
-// the trigger: fixed in CSS for the two menus, measured for the rest. Each
-// layer's `open` is its logical state; `hidden` lags until the exit ends.
 const _layers = {};
 function layer(id) {
   const from = {
@@ -5609,26 +4964,20 @@ function layer(id) {
 }
 
 // -------- Field tooltips --------
-// Single shared popover positioned next to whichever .tooltip-btn was clicked.
-// Closes on Esc, outside-click, or re-click of the same button.
 let _tipOwner = null;
 function showTooltip(btn) {
   const pop = document.getElementById('tooltipPopover');
   if (!pop) return;
   const key = btn.getAttribute('data-tip-key');
   pop.textContent = t(key);
-  // show() unhides at once (scale doesn't affect offsetWidth/Height), so the
-  // measurements below are of the real box.
   const tip = layer('tooltipPopover');
   const wasOpen = tip.open;
   tip.show();
-  // Position after layout so we have measured dimensions.
   const rect = btn.getBoundingClientRect();
   const popW = pop.offsetWidth;
   const popH = pop.offsetHeight;
   let left = rect.left;
   let top = rect.bottom + 6;
-  // Clamp into viewport with a small margin.
   const margin = 8;
   if (left + popW > window.innerWidth - margin) left = window.innerWidth - popW - margin;
   if (left < margin) left = margin;
@@ -5636,8 +4985,6 @@ function showTooltip(btn) {
   if (flipped) top = rect.top - popH - 6;
   pop.style.left = left + 'px';
   pop.style.top = top + 'px';
-  // Grow out of the "?" itself; re-aimed only for a fresh open, so moving
-  // between two tooltips doesn't swing the origin mid-flight.
   if (!wasOpen) {
     pop.style.transformOrigin = `${rect.left + rect.width / 2 - left}px ${flipped ? '100%' : '0'}`;
     tip.motion.set({ y: flipped ? 2 : -2 });
@@ -5654,30 +5001,22 @@ function hideTooltip() {
 document.addEventListener('click', (e) => {
   const btn = e.target.closest('.tooltip-btn');
   if (btn) {
-    // Don't let the surrounding <label> focus its associated input.
     e.preventDefault();
     e.stopPropagation();
     if (_tipOwner === btn) { hideTooltip(); return; }
     showTooltip(btn);
     return;
   }
-  // Click outside an active tooltip dismisses it.
   if (_tipOwner && !e.target.closest('#tooltipPopover')) hideTooltip();
 });
 
 // -------- Actions --------
 
-// Toast — transient feedback in the top-right stack. Replaces the legacy
-// bottom-bar status. kind ∈ {'', 'ok', 'err'}; errors linger longer so
-// they're actually readable. Stack is capped at TOAST_MAX_VISIBLE; oldest
-// is evicted when full.
 const TOAST_MAX_VISIBLE = 4;
 const TOAST_DURATION = { ok: 2000, err: 5000, '': 2500 };
 const TOAST_FROM = { y: -8, opacity: 0 };
 const _toastMotion = new WeakMap();
 
-// FLIP for the stack: whatever `mutate` does to the host, the toasts that
-// stay slide from where they were to where they now are instead of jumping.
 function flipToasts(host, mutate) {
   const stay = [...host.children].filter(el => !el.dataset.leaving);
   const before = new Map(stay.map(el => [el, el.offsetTop]));
@@ -5691,8 +5030,6 @@ function flipToasts(host, mutate) {
   }
 }
 
-// Leaves the way it came in (up and out). It is taken out of the flow at
-// once, so the rest of the stack closes the gap while it fades.
 function dismissToast(el) {
   if (!el.isConnected || el.dataset.leaving) return;
   const host = el.parentElement;
@@ -5708,7 +5045,6 @@ function dismissToast(el) {
 function toast(msg, kind = '') {
   const host = document.getElementById('toastHost');
   if (!host) return;
-  // Evict the oldest when full (newest is prepended, so oldest is last).
   const live = [...host.children].filter(el => !el.dataset.leaving);
   for (let i = TOAST_MAX_VISIBLE - 1; i < live.length; i++) dismissToast(live[i]);
   const el = document.createElement('div');
@@ -5728,10 +5064,6 @@ function toast(msg, kind = '') {
 const PREVIEW_ENABLED_KEY = 'erechnung:preview_enabled:v1';
 const PREVIEW_WIDTH_KEY = 'erechnung:preview_width:v1';
 
-// Side-by-side iframe preview of the rendered PDF, refreshed on a 300 ms
-// debounce after any form change. Re-renders are paused while the cursor
-// is over the preview pane so the user can scroll inside the PDF viewer
-// without the iframe reloading underneath them.
 const PREVIEW_DEBOUNCE_MS = 300;
 const PREVIEW_MEDIA_QUERY = window.matchMedia('(min-width: 1024px)');
 let previewBlobUrl = null;
@@ -5739,7 +5071,7 @@ let previewRenderTimer = null;
 let previewInFlight = false;
 let previewPending = false;
 let previewHovering = false;
-let previewEnabled = true; // wired to a toolbar toggle in the next step
+let previewEnabled = true;
 let previewResizing = false;
 
 function isPreviewActive() {
@@ -5767,8 +5099,6 @@ async function renderPreviewNow() {
   let failed = false;
   try {
     const bytes = await generatePreviewPDFBytes();
-    // If the user toggled the preview off while the render was in flight,
-    // skip applying the result and free the bytes immediately.
     if (!previewEnabled) return;
     const blob = new Blob([bytes], { type: 'application/pdf' });
     if (previewBlobUrl) URL.revokeObjectURL(previewBlobUrl);
@@ -5776,24 +5106,17 @@ async function renderPreviewNow() {
     const iframe = document.getElementById('previewFrame');
     const empty = document.getElementById('previewEmpty');
     if (iframe) {
-      // #view=Fit forces the embedded PDF viewer (Chrome, Safari, Firefox)
-      // to scale the page to fit the iframe instead of opening at 100 %.
       iframe.src = previewBlobUrl + '#view=Fit';
       iframe.hidden = false;
     }
     if (empty) empty.hidden = true;
   } catch (e) {
-    // A failed render leaves the previous PDF on screen, which looks current
-    // and is not. Say so rather than only logging it — the export path has
-    // its own validation, so this is about the preview lying, not about the
-    // invoice being wrong.
     failed = true;
     console.warn('[preview] render failed:', e?.message || e);
   } finally {
     previewInFlight = false;
     if (statusEl) statusEl.hidden = true;
     if (errEl) errEl.hidden = !failed;
-    // If a change came in during the in-flight render, run again.
     if (previewPending && !previewHovering) schedulePreviewRender();
   }
 }
@@ -5812,19 +5135,14 @@ function setupPreviewListeners() {
       if (previewPending) schedulePreviewRender();
     });
   }
-  // Re-evaluate when the viewport crosses the 1024 px threshold.
   PREVIEW_MEDIA_QUERY.addEventListener('change', () => {
     if (isPreviewActive()) schedulePreviewRender();
   });
-  // WebKit's PDF viewer keeps the scale it loaded with, so a column that
-  // narrows clips the page. Only a real render refits it. Width 0 means hidden;
-  // coming back from that is covered by the media-query listener above.
   if (pane) {
     let lastWidth = 0;
     new ResizeObserver(([entry]) => {
       const width = Math.round(entry.contentRect.width);
       if (!width || width === lastWidth) return;
-      // A drag renders once on release instead of reloading the PDF mid-drag.
       if (lastWidth && !previewResizing) schedulePreviewRender();
       lastWidth = width;
       if (IS_DESKTOP) syncPreviewResizerAria();
@@ -5852,7 +5170,6 @@ async function setPreviewEnabled(v) {
   if (previewEnabled) {
     schedulePreviewRender();
   } else {
-    // Tear down current iframe content and free the blob.
     if (previewRenderTimer) { clearTimeout(previewRenderTimer); previewRenderTimer = null; }
     const iframe = document.getElementById('previewFrame');
     if (iframe) { iframe.src = 'about:blank'; iframe.hidden = true; }
@@ -5864,9 +5181,6 @@ async function setPreviewEnabled(v) {
   }
 }
 
-// Desktop app: the divider between form and preview. The CSS limits (see
-// .preview-resizer in styles.css) are what actually constrain the column; the
-// clamp only keeps the stored value and the ARIA range inside them.
 const PREVIEW_MIN_WIDTH = 360;
 const FORM_MIN_WIDTH = 600;
 const PREVIEW_RESIZE_KEY_STEP = 20;
@@ -5883,9 +5197,6 @@ function syncPreviewResizerAria() {
   handle.setAttribute('aria-valuenow', Math.round($('previewPane').getBoundingClientRect().width));
 }
 
-// The width is written as the pane's own flex-basis, not as a custom
-// property on #appCard: a property set there inherits into the whole form,
-// and changing it every frame of a drag recalculates style for all of it.
 function applyPreviewWidth(px) {
   $('previewPane').style.flexBasis = px + 'px';
 }
@@ -5897,19 +5208,11 @@ function setPreviewWidth(px) {
   return width;
 }
 
-// Past either limit the divider follows with growing resistance instead of
-// stopping dead (apple-design §9), and on release springs back to the limit
-// with the pointer's velocity — the one place in the app a spring may
-// bounce, because the gesture carried momentum. While the pointer or the
-// spring is moving, html.preview-resizing lifts the CSS width limits and
-// keeps the PDF from re-rendering; it renders once, after the settle.
 const PREVIEW_RUBBER_DIMENSION = 120;
 
 async function setupPreviewResizer() {
   const handle = $('previewResizer');
   const pane = $('previewPane');
-  // Applied unclamped: a width saved in a large window comes back once the
-  // window is large enough again, and CSS limits it until then.
   const saved = Number(await store.get(PREVIEW_WIDTH_KEY));
   if (saved > 0) applyPreviewWidth(saved);
   syncPreviewResizerAria();
@@ -5919,10 +5222,9 @@ async function setupPreviewResizer() {
   let startX = 0;
   let startRaw = 0;
   let startWidth = 0;
-  let history = [];  // recent { t, w } samples for the release velocity
+  let history = [];
 
   const limits = () => [PREVIEW_MIN_WIDTH, previewMaxWidth()];
-  // Raw (pointer-driven) width -> on-screen width, rubber-banded past a limit.
   const toVisual = (raw) => {
     const [min, max] = limits();
     if (raw < min) return min - rubberband(min - raw, PREVIEW_RUBBER_DIMENSION);
@@ -5945,12 +5247,9 @@ async function setupPreviewResizer() {
     syncPreviewResizerAria();
     if (Math.round(width) === Math.round(startWidth)) return;
     store.set(PREVIEW_WIDTH_KEY, String(Math.round(width)));
-    // Not schedulePreviewRender: a release at a limit can leave the cursor
-    // over the pane, and the hover pause would keep the PDF at its old scale.
     if (previewRenderTimer) { clearTimeout(previewRenderTimer); previewRenderTimer = null; }
     renderPreviewNow();
   };
-  // Spring to `target` (already a legal width); finish once it settles.
   const settleTo = async (target, opts) => {
     if (reducedMotion()) { spring.jump(target); finish(target); return; }
     if (await spring.to(target, opts)) finish(target);
@@ -5960,7 +5259,6 @@ async function setupPreviewResizer() {
     if (e.button !== 0) return;
     e.preventDefault();
     handle.setPointerCapture(e.pointerId);
-    // Grabbing it mid-spring takes over from where it is on screen.
     const current = pane.getBoundingClientRect().width;
     if (!spring.running) startWidth = current;
     spring.stop();
@@ -6001,8 +5299,6 @@ async function setupPreviewResizer() {
     if (!spring.running) { startWidth = from; spring.jump(pane.getBoundingClientRect().width); }
     const target = Math.min(Math.max(from + dir * PREVIEW_RESIZE_KEY_STEP, min), max);
     begin();
-    // Already at the limit: a small push past it and back says "this is the
-    // end" instead of the key doing nothing at all.
     if (Math.abs(target - from) < 0.5) settleTo(target, { velocity: dir * 420, ...springConfig('bounce') });
     else settleTo(target, springConfig('fast'));
   });
@@ -6015,11 +5311,6 @@ function applyPreviewEnabledUI() {
   if (btn) btn.setAttribute('aria-pressed', String(previewEnabled));
 }
 
-// Hands a finished file to the user. Resolves true once it is saved, false
-// if the user cancelled the desktop save dialog or the write failed (already
-// toasted) — callers must not record the invoice number or a history entry
-// for a file that never landed. The browser path cannot observe the download,
-// so it always reports success.
 async function downloadBlob(blob, filename) {
   if (IS_DESKTOP) return saveBlobDesktop(blob, filename);
   const url = URL.createObjectURL(blob);
@@ -6041,26 +5332,17 @@ $('btnXML').addEventListener('click', async () => {
   }
 });
 
-// Validate popover: a checklist above the action bar showing ✓ passes and
-// ⚠ problems. It is also what the export pre-flight renders into, so there
-// is exactly one surface in the UI that answers "what is wrong with this
-// invoice" — the checklist and the export must never disagree.
 function closeValidatePopover() {
   const pop = document.getElementById('validatePopover');
   if (!pop || !layer('validatePopover').open) return;
   const hadFocus = pop.contains(document.activeElement);
   layer('validatePopover').hide();
-  // Only reclaim focus if it was actually inside — closing on an outside
-  // click must not yank the caret out of whatever the user just clicked.
   if (hadFocus) document.getElementById('btnValidate')?.focus();
 }
 function isValidatePopoverOpen() {
   return layer('validatePopover').open;
 }
 
-// Where each field lives, so a problem can point at something reachable.
-// The seller inputs are the awkward case: they sit inside the seller-chip
-// dropdown's edit form and are not in the tab order until it is open.
 const PROBLEM_FIELD_TAB = { b: 'buyer', r: 'details' };
 
 function openSellerMenu() {
@@ -6073,9 +5355,6 @@ function openSellerMenu() {
   closeOverflowMenu();
 }
 
-// Bring a field on screen and put the caret in it: switch tabs, open the
-// seller dropdown into edit mode, expand a collapsed <details> — whatever it
-// takes for the field named in a warning to actually be there.
 function revealField(id) {
   if (!id) return false;
   const el = document.getElementById(id);
@@ -6096,9 +5375,6 @@ function revealField(id) {
   return true;
 }
 
-// The single source of truth for invoice problems. `blocking` mirrors the
-// throws in buildXML() — those stop the export; the rest is advice. Each
-// entry carries the field it is about so the export can jump straight to it.
 function collectInvoiceProblems() {
   const mode = $('r_taxmode').value;
   const nums = state.items.map(it => (Number(it.qty) || 0) * (Number(it.price) || 0));
@@ -6114,17 +5390,12 @@ function collectInvoiceProblems() {
     { bad: mode === 'AE' && !$('b_vat').value.trim(), key: 'validate_rc_buyer_vat', field: 'b_vat', blocking: true },
     { bad: state.items.length === 0, key: 'validate_missing_items', tab: 'items', blocking: true },
     { bad: mode === 'S' && !$('s_vat').value.trim(), key: 'validate_recommend_seller_vat', field: 's_vat' },
-    // BR-O-2/-3/-4: an invoice that is entirely out of scope must not carry
-    // seller or buyer VAT identifiers. Advisory — emission isn't blocked.
     { bad: mode === 'O' && !!($('s_vat').value.trim() || $('b_vat').value.trim()), key: 'validate_o_vat_ids', field: 's_vat' },
     { bad: !nums.every(x => x >= 0), key: 'validate_negative_amounts', tab: 'items' },
     { bad: !!iban && !isValidIBAN(iban), key: 'validate_invalid_iban', field: 's_iban' },
   ].filter(p => p.bad);
 }
 
-// Render a checklist into the popover. `problems` are the entries above;
-// `passes` are the reassuring ✓ lines the manual Validate run adds.
-// Problems with a field become buttons that take the user there.
 function renderValidatePopover(problems, passes, footKey, trigger = $('btnValidate')) {
   const pop = document.getElementById('validatePopover');
   if (!pop) return;
@@ -6143,13 +5414,9 @@ function renderValidatePopover(problems, passes, footKey, trigger = $('btnValida
   const v = layer('validatePopover');
   const fresh = !v.open;
   v.show();
-  // Both sit in .action-bar, so offsetLeft is in one coordinate space and
-  // unaffected by the scale the popover is animating. Set before the first
-  // paint; re-aimed only on a fresh open.
   if (fresh) pop.style.transformOrigin = `${trigger.offsetLeft + trigger.offsetWidth / 2 - pop.offsetLeft}px 100%`;
 }
 
-// Clicking a problem jumps to the field it is about.
 document.getElementById('validatePopover').addEventListener('click', (e) => {
   const jump = e.target.closest('.v-jump');
   if (!jump) return;
@@ -6169,10 +5436,6 @@ $('btnValidate').addEventListener('click', () => {
   if (!pop) return;
   if (layer('validatePopover').open) { closeValidatePopover(); return; }
 
-  // The checklist reports three groups, each of which contributes either its
-  // problems or one reassuring ✓ line: XML well-formedness, the field rules,
-  // and the IBAN. The field and IBAN rules come from collectInvoiceProblems()
-  // so this and the export pre-flight can never drift apart.
   const found = collectInvoiceProblems();
   const ibanProblems = found.filter(p => p.key === 'validate_invalid_iban');
   const fieldProblems = found.filter(p => p.key !== 'validate_invalid_iban');
@@ -6182,16 +5445,11 @@ $('btnValidate').addEventListener('click', () => {
   try {
     const xml = buildXML();
     const doc = new DOMParser().parseFromString(xml, 'application/xml');
-    // Firefox emits <parsererror> in a non-default namespace; querySelector
-    // without explicit namespace syntax won't match it. getElementsByTagName
-    // is namespace-agnostic and catches all engines.
     const errNode = doc.getElementsByTagName('parsererror')[0]
       || (doc.documentElement && doc.documentElement.tagName === 'parsererror' ? doc.documentElement : null);
     if (errNode) xmlProblems.push({ key: 'validate_xml_syntax_error', blocking: true });
     else passes.push(t('validate_pass_xml'));
   } catch (e) {
-    // buildXML() throws on the same conditions fieldProblems already spells
-    // out, field by field — only an unexplained throw is worth its own line.
     if (!fieldProblems.some(p => p.blocking)) {
       xmlProblems.push({ key: 'msg_error', blocking: true });
     }
@@ -6203,18 +5461,10 @@ $('btnValidate').addEventListener('click', () => {
 
   renderValidatePopover([...xmlProblems, ...fieldProblems, ...ibanProblems],
     passes, 'validate_footer');
-  // Move into the checklist so a screen reader reads it out and Tab carries
-  // on into the jump buttons. The export path deliberately does not do this:
-  // there, focus belongs on the offending field.
   pop.focus();
 });
 
 // -------- Font loader: 5 monospace options embedded as base64 --------
-// All font data lives in FONT_DATA (defined at the bottom of this script).
-// The tool runs fully offline; no network calls at runtime.
-// Descriptions are deliberately bilingual (German · English) so the font
-// dropdown is readable to both audiences without expanding the i18n surface
-// for what is essentially a marketing blurb.
 const FONT_OPTIONS = {
   'courier-prime':  { label: 'Courier Prime',  description: 'Klassische Schreibmaschine · classic typewriter' },
   'ibm-plex-mono':  { label: 'IBM Plex Mono',  description: 'Moderne Slab-Serifen · modern slab serifs' },
@@ -6225,11 +5475,6 @@ const FONT_OPTIONS = {
 const DEFAULT_FONT_KEY = 'courier-prime';
 const FONT_KEY = 'erechnung:font:v1';
 
-// Per-font cache of decoded SFNT byte buffers (~50–80 KB each). Bounded by
-// the 5 entries in FONT_OPTIONS, so at worst ~300 KB resident if the user
-// previews every font in a session. Not actively evicted — acceptable for a
-// browser app that re-reads on reload; revisit if this ever runs in an
-// embedded / constrained environment.
 const _fontDataCache = {};
 
 async function getCurrentFontKey() {
@@ -6237,7 +5482,6 @@ async function getCurrentFontKey() {
   return v && FONT_OPTIONS[v] ? v : DEFAULT_FONT_KEY;
 }
 
-// Decode a base64 string into a Uint8Array (browser-safe, no Buffer).
 function base64ToBytes(b64) {
   const bin = atob(b64);
   const out = new Uint8Array(bin.length);
@@ -6267,28 +5511,22 @@ async function loadInvoiceFonts(pdfDoc) {
     const monoBold = await pdfDoc.embedFont(fontTables.bold, { subset: true });
     return { mono, monoBold, synthBold: false };
   }
-  // Hard fallback: PDF built-in Courier (always available, no network).
   const mono     = await pdfDoc.embedFont(StandardFonts.Courier);
   const monoBold = await pdfDoc.embedFont(StandardFonts.CourierBold);
   return { mono, monoBold, synthBold: false };
 }
 
-// Minimal WOFF -> SFNT (TTF) decoder. WOFF1 wraps SFNT tables with optional
-// zlib compression per table. We use DecompressionStream where available.
 function woffToSfnt(woff) {
   const dv = new DataView(woff.buffer, woff.byteOffset, woff.byteLength);
-  // WOFF header: signature 'wOFF' (0x774F4646)
   const sig = dv.getUint32(0, false);
   if (sig !== 0x774F4646) throw new Error('Not a WOFF file');
   const flavor = dv.getUint32(4, false);
   const numTables = dv.getUint16(12, false);
-  // Compute SFNT header values
   const log2 = (n) => Math.floor(Math.log2(n));
   const entrySelector = log2(numTables);
   const searchRange = (1 << entrySelector) * 16;
   const rangeShift = numTables * 16 - searchRange;
 
-  // Read WOFF table directory
   const tables = [];
   let woffOff = 44;
   for (let i = 0; i < numTables; i++) {
@@ -6301,18 +5539,11 @@ function woffToSfnt(woff) {
     woffOff += 20;
   }
 
-  // Decompress tables synchronously? We need sync. Use pako-like via DecompressionStream
-  // — but DecompressionStream is async. Use a small inflate implementation instead.
-  // For simplicity here: use a tiny synchronous inflate (puff-like). To avoid bundling
-  // a full inflater, we use the trick: most modern browsers also expose `pako` via CDN.
-  // Cleaner: just refuse compressed tables and inflate via the global `pako` if present,
-  // otherwise emit them as-is (which only works for uncompressed tables — rare).
 const inflate = (compressed, originalLen) => {
   if (compressed.length === originalLen) return compressed;
   return pako.inflate(compressed);
 };
 
-  // Decompress and lay out SFNT
   const decompressed = [];
   for (const t of tables) {
     const compressed = woff.subarray(t.offset, t.offset + t.compLength);
@@ -6320,7 +5551,6 @@ const inflate = (compressed, originalLen) => {
     decompressed.push({ ...t, data });
   }
 
-  // Build SFNT
   const sfntHeaderSize = 12;
   const sfntDirSize = 16 * numTables;
   let totalSize = sfntHeaderSize + sfntDirSize;
@@ -6334,7 +5564,6 @@ const inflate = (compressed, originalLen) => {
   outDv.setUint16(8, entrySelector, false);
   outDv.setUint16(10, rangeShift, false);
 
-  // Sort tables by tag (SFNT requires this)
   decompressed.sort((a, b) => a.tag - b.tag);
   let dataOffset = sfntHeaderSize + sfntDirSize;
   let dirOffset = sfntHeaderSize;
@@ -6351,9 +5580,6 @@ const inflate = (compressed, originalLen) => {
 }
 
 // -------- PDF generation: dispatcher --------
-// generateInvoicePDF() prepares a shared invoice context, then hands off to
-// the layout renderer chosen by the user. To add or modify layouts, edit
-// the LAYOUT BLOCK at the bottom (search for "INVOICE LAYOUT BLOCK").
 
 const LAYOUT_KEY = 'erechnung:layout:v1';
 
@@ -6371,18 +5597,11 @@ async function generateInvoicePDF() {
   return pdfDoc;
 }
 
-// Lightweight preview-only render. Skips XML embedding, PDF/A-3 output
-// intent, XMP injection, and the deterministic trailer ID — purely the
-// layout output, ready to be displayed in the side-by-side iframe.
-// Returns raw PDF bytes.
 async function generatePreviewPDFBytes() {
   const pdfDoc = await generateInvoicePDF();
   return pdfDoc.save({ useObjectStreams: false });
 }
 
-// Collect every piece of data the layout renderers need: form values,
-// totals, fonts, and a small kit of formatting/drawing helpers shared
-// across all layouts.
 async function buildInvoiceContext(pdfDoc) {
   const fonts = await loadInvoiceFonts(pdfDoc);
 
@@ -6426,8 +5645,6 @@ async function buildInvoiceContext(pdfDoc) {
   };
 }
 
-// Drawing kit reused by every renderer. Returns a small object exposing
-// a current-page handle plus draw helpers and constants.
 export function makeDrawKit(pdfDoc, fonts, opts = {}) {
   const { mono, monoBold, synthBold } = fonts;
   const INK = rgb(0.08, 0.08, 0.08);
@@ -6482,8 +5699,6 @@ export function makeDrawKit(pdfDoc, fonts, opts = {}) {
     page.drawLine({ start: { x: x1, y }, end: { x: x2, y }, thickness, color: INK });
   }
 
-  // Start a fresh page; all draw helpers target it from here on. The `page`
-  // getter below is what keeps renderers seeing the current page.
   function newPage() {
     page = pdfDoc.addPage([PAGE_W, PAGE_H]);
     return page;
@@ -6514,7 +5729,6 @@ function srgbIccBytes() {
   return out;
 }
 
-// Adds a PDF/A-compliant sRGB OutputIntent to the catalog
 function addPDFAOutputIntent(pdfDoc) {  
   const iccBytes = srgbIccBytes();
 
@@ -6535,7 +5749,6 @@ function addPDFAOutputIntent(pdfDoc) {
   pdfDoc.catalog.set(PDFName.of('OutputIntents'), pdfDoc.context.obj([oiRef]));
 }
 
-// Sets a /ID entry in the trailer (required by PDF/A)
 function setPDFTrailerID(pdfDoc) {
   const idBytes = new Uint8Array(16);
   crypto.getRandomValues(idBytes);
@@ -6566,7 +5779,7 @@ async function embedFacturXIntoPDF(pdfDoc, xml) {
   pdfDoc.setProducer(producer);
   pdfDoc.setCreator(producer);
 
-  addPDFAOutputIntent(pdfDoc);                              // ← NEU
+  addPDFAOutputIntent(pdfDoc);
 
   try {
     injectFacturXMP(pdfDoc, 'EN 16931', {
@@ -6580,11 +5793,6 @@ async function embedFacturXIntoPDF(pdfDoc, xml) {
 $('btnPDF').addEventListener('click', async () => {
   const btn = $('btnPDF');
 
-  // Pre-flight. buildXML() throws on the first thing it finds, which used to
-  // surface as a single vanishing toast naming a field that might be on
-  // another tab or inside the closed seller dropdown. Run the shared
-  // checklist first instead: show every blocking problem at once in the same
-  // popover the Validate button uses, and take the user to the first one.
   const blocking = collectInvoiceProblems().filter(p => p.blocking);
   if (blocking.length > 0) {
     renderValidatePopover(blocking, [], 'validate_footer_blocking', $('btnPDF'));
@@ -6611,9 +5819,7 @@ $('btnPDF').addEventListener('click', async () => {
     const outBytes = await pdfDoc.save({ useObjectStreams: false });
     const blob = new Blob([outBytes], { type: 'application/pdf' });
     if (!(await downloadBlob(blob, outName))) return;
-    // Record this invoice number so the next suggestion increments correctly
     await recordInvoiceNumber($('r_number').value);
-    // Save snapshot to history (no-op when disabled)
     await recordHistoryEntry();
     toast(`${t('msg_pdf_done')} ${outName}\n${t('msg_pdf_done_2')}`, 'ok');
   } catch (e) {
@@ -6625,13 +5831,7 @@ $('btnPDF').addEventListener('click', async () => {
   }
 });
 
-// Inject Factur-X conformance metadata into the PDF XMP stream
 function injectFacturXMP(pdfDoc, conformance, meta = {}) {
-  // pdf-lib exposes the metadata stream via the catalog. We build an XMP
-  // packet that declares Factur-X compliance AND mirrors the Info dictionary
-  // (dc:title, dc:creator, xmp:CreateDate, pdf:Producer) \u2014 strict PDF/A-3
-  // verifiers expect the standard Dublin Core / XMP basic schema fields
-  // present in XMP, not only in the legacy Info dictionary.
   const xmpEsc = (s) => String(s || '')
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const isoDate = (d) => {
@@ -6748,20 +5948,16 @@ async function exportData() {
     layout: layoutKey || null,
     yoy_data: state.yoyData || {},
     yoy_enabled: state.yoyEnabled,
-    // v5+
     history: Array.isArray(state.history) ? state.history : [],
     history_enabled: state.historyEnabled,
     number_pattern: numberPattern || null,
     lang: localStorage.getItem(LANG_KEY),
     invoice_lang: localStorage.getItem(INVOICE_LANG_KEY),
     theme: localStorage.getItem(THEME_KEY),
-    // v6+
     preview_enabled: previewEnabled,
-    // v7+ (redesign 1a)
     text_presets: state.textPresets,
     selected_presets: state.selectedPreset,
     due_days: state.dueDays,
-    // v8+
     preview_width: previewWidth > 0 ? previewWidth : null,
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
@@ -6770,22 +5966,15 @@ async function exportData() {
   toast(`${t('msg_backup_export')} 1 ${t('msg_backup_seller')}, ${payload.buyers.length} ${t('msg_backup_buyers')}, ${payload.footnotes.length} ${t('msg_backup_footnotes')}.`, 'ok');
 }
 
-// Validate every section of a backup payload before it touches storage or
-// state. Returns a sanitized copy (sections with wrong shape are dropped,
-// arrays are filtered to well-formed entries) plus an `issues` list for
-// console diagnostics. The shape checks here are about preventing crashes
-// downstream — they don't try to validate semantic correctness.
 function sanitizeBackupPayload(raw) {
   const issues = [];
   const clean = { format: raw.format };
   if (isFiniteNum(raw.version)) clean.version = raw.version;
   if (raw.exported_at !== undefined) clean.exported_at = raw.exported_at;
-  // seller: flat object of string fields.
   if (raw.seller !== undefined && raw.seller !== null) {
     if (isPlainObject(raw.seller)) clean.seller = raw.seller;
     else issues.push('seller');
   }
-  // boilerplate: { lang: { intro, payment_note, greeting, signature, footnote } }
   if (raw.boilerplate !== undefined) {
     if (isPlainObject(raw.boilerplate)) {
       const out = {};
@@ -6795,14 +5984,12 @@ function sanitizeBackupPayload(raw) {
       clean.boilerplate = out;
     } else issues.push('boilerplate');
   }
-  // buyers: array of objects with at least a string `name`.
   if (raw.buyers !== undefined) {
     if (Array.isArray(raw.buyers)) {
       clean.buyers = raw.buyers.filter(b => isPlainObject(b) && typeof b.name === 'string');
       if (clean.buyers.length !== raw.buyers.length) issues.push('buyers (partial)');
     } else issues.push('buyers');
   }
-  // footnotes: array of { name: string, text: string }.
   if (raw.footnotes !== undefined) {
     if (Array.isArray(raw.footnotes)) {
       clean.footnotes = raw.footnotes.filter(f =>
@@ -6811,7 +5998,6 @@ function sanitizeBackupPayload(raw) {
       if (clean.footnotes.length !== raw.footnotes.length) issues.push('footnotes (partial)');
     } else issues.push('footnotes');
   }
-  // last_invoice: stringified counter (or legacy full invoice number).
   if (raw.last_invoice !== undefined && raw.last_invoice !== null) {
     if (typeof raw.last_invoice === 'string' || isFiniteNum(raw.last_invoice)) {
       clean.last_invoice = String(raw.last_invoice);
@@ -6821,10 +6007,8 @@ function sanitizeBackupPayload(raw) {
     if (typeof raw.filename_pattern === 'string') clean.filename_pattern = raw.filename_pattern;
     else issues.push('filename_pattern');
   }
-  // font / layout: enum-check happens at restore time, just forward.
   if (raw.font !== undefined) clean.font = raw.font;
   if (raw.layout !== undefined) clean.layout = raw.layout;
-  // yoy_data: { CUR: { YEAR: number[12] } }
   if (raw.yoy_data !== undefined) {
     if (isPlainObject(raw.yoy_data)) {
       const out = {};
@@ -6847,7 +6031,6 @@ function sanitizeBackupPayload(raw) {
     } else issues.push('yoy_data');
   }
   if (typeof raw.yoy_enabled === 'boolean') clean.yoy_enabled = raw.yoy_enabled;
-  // history: array of snapshots; require ts (number) and form (object).
   if (raw.history !== undefined) {
     if (Array.isArray(raw.history)) {
       clean.history = raw.history.filter(h =>
@@ -6859,7 +6042,6 @@ function sanitizeBackupPayload(raw) {
   if (typeof raw.history_enabled === 'boolean') clean.history_enabled = raw.history_enabled;
   if (typeof raw.preview_enabled === 'boolean') clean.preview_enabled = raw.preview_enabled;
   if (isFiniteNum(raw.preview_width) && raw.preview_width > 0) clean.preview_width = raw.preview_width;
-  // text_presets (v7): validated down to the known three-block shape.
   if (raw.text_presets !== undefined) {
     const presets = sanitizeTextPresets(raw.text_presets);
     if (presets) {
@@ -6877,16 +6059,12 @@ function sanitizeBackupPayload(raw) {
     if (typeof raw.number_pattern === 'string') clean.number_pattern = raw.number_pattern;
     else issues.push('number_pattern');
   }
-  // lang / invoice_lang / theme: enum/null checks happen at restore time.
   if (raw.lang !== undefined) clean.lang = raw.lang;
   if (raw.invoice_lang !== undefined) clean.invoice_lang = raw.invoice_lang;
   if (Object.prototype.hasOwnProperty.call(raw, 'theme')) clean.theme = raw.theme;
   return { payload: clean, issues };
 }
 
-// Staged import: file selection only parses + sanitizes and shows a
-// confirmation summary in the backup modal. Nothing is applied until the
-// user explicitly clicks "Restore backup".
 let _pendingBackup = null;
 
 async function stageBackupImport(file) {
@@ -6901,7 +6079,6 @@ async function stageBackupImport(file) {
     }
     const { payload, issues } = sanitizeBackupPayload(raw);
     _pendingBackup = { payload, issues };
-    // Summary lines
     const summary = document.getElementById('backupPendingSummary');
     if (summary) {
       const sellerName = (payload.seller && payload.seller.name) || '—';
@@ -6957,17 +6134,14 @@ async function applyBackupPayload(payload, issues) {
     const footnoteCount = Array.isArray(payload.footnotes) ? payload.footnotes.length : 0;
 
     if (payload.seller) {
-      // Newer format: stammdaten only. Older format: merged seller+boilerplate.
       await store.set(STORAGE_KEY, JSON.stringify(payload.seller));
       applySellerStammdaten(payload.seller);
       updateSellerChip();
     }
-    // Per-language boilerplate (v2)
     if (payload.boilerplate && typeof payload.boilerplate === 'object') {
       await store.set(BOILERPLATE_KEY, JSON.stringify(payload.boilerplate));
       await loadBoilerplateForLang(effectiveInvoiceLang());
     } else if (payload.seller && (payload.seller.intro !== undefined || payload.seller.payment_note !== undefined)) {
-      // Legacy v1 backup: seller had boilerplate inside. Migrate to effective invoice language.
       const legacyBoilerplate = {
         intro: payload.seller.intro,
         payment_note: payload.seller.payment_note,
@@ -6987,8 +6161,6 @@ async function applyBackupPayload(payload, issues) {
       state.footnotes = payload.footnotes;
       await store.set(FOOTNOTES_KEY, JSON.stringify(state.footnotes));
     }
-    // Text-block presets (v7). Backups older than v7 keep the current
-    // presets; their legacy footnotes were already stored above.
     if (payload.text_presets) {
       state.textPresets = payload.text_presets;
       if (isPlainObject(payload.selected_presets)) {
@@ -7028,8 +6200,6 @@ async function applyBackupPayload(payload, issues) {
       await store.set(LAYOUT_KEY, payload.layout);
       $('invoiceLayoutSelect').value = payload.layout;
     }
-    // YoY backfill (v4+): restore both data and the toggle state.
-    // Older backups won't have these keys; that's fine, leave defaults.
     if (payload.yoy_data && typeof payload.yoy_data === 'object') {
       state.yoyData = payload.yoy_data;
       await persistYoYData();
@@ -7038,8 +6208,6 @@ async function applyBackupPayload(payload, issues) {
       state.yoyEnabled = payload.yoy_enabled;
       await persistYoYEnabled();
     }
-    // History, history-toggle, number pattern, lang, theme (v5+).
-    // Older backups won't have these keys; leave existing values untouched.
     if (Array.isArray(payload.history)) {
       state.history = payload.history;
       await persistHistory();
@@ -7079,14 +6247,9 @@ async function applyBackupPayload(payload, issues) {
         applyTheme(payload.theme);
       }
     }
-    // Preview toggle (v6+). The setter persists and applies UI in one go.
-    // (v6 backups may also carry seller_collapsed — the collapsible seller
-    // section no longer exists, so that flag is ignored.)
     if (typeof payload.preview_enabled === 'boolean') {
       await setPreviewEnabled(payload.preview_enabled);
     }
-    // Preview width (v8+). Only the desktop app has the divider; the browser
-    // just keeps the value so a later export doesn't lose it.
     if (payload.preview_width) {
       await store.set(PREVIEW_WIDTH_KEY, String(payload.preview_width));
       if (IS_DESKTOP) setPreviewWidth(payload.preview_width);
@@ -7102,31 +6265,14 @@ async function applyBackupPayload(payload, issues) {
 
 // -------- Seller configured check --------
 
-// True if seller stammdaten contain enough data to be considered "configured"
-// — at minimum a name and one of (address, city, country). Gates first-run
-// onboarding and the seller-chip empty label.
 function isSellerConfigured() {
   const s = collectSellerStammdaten();
   return Boolean(s.name && (s.line1 || s.city || s.country));
 }
 
 
-// -------- Help modal: bundled README rendering --------
-//
-// We keep the README content as a string literal so the build stays
-// single-file. A tiny Markdown renderer handles the subset used by the
-// README: headings (#, ##, ###), unordered lists (- and *), inline code
-// (`x`), bold (**x**), italic (*x*), links ([t](url)), paragraphs.
+// -------- Help topics + Markdown --------
 
-// Help topics: eight searchable entries rendered into the two-pane help
-// modal. English-only by design — translating the docs would multiply the
-// bundle size, so the help body stays English even when the UI is de/fr.
-// The "Keyboard shortcuts" topic must stay in sync with the actual keydown
-// bindings in setupKeyboardShortcuts().
-// Help content, per UI language. The modal is the only place in the app
-// that carried untranslated English, which in a tool built around German
-// e-invoicing obligations was the wrong place for it. helpTopics() picks
-// the current language and falls back to English.
 const HELP_TOPICS = {
   en: [
     { id: 'start', title: 'Getting started', md: `Set up your seller profile once — it appears on every invoice you create. It lives behind the identity chip at the top of the form.
@@ -7281,8 +6427,6 @@ Ces touches agissent *à l'intérieur* d'une ligne, là où les précédentes s'
 };
 
 
-// Render a small subset of Markdown to HTML. Handles: # headings, lists,
-// **bold**, *italic*, \`code\`, [link](url), and paragraphs.
 function renderMarkdown(md) {
   const lines = md.split('\n');
   const out = [];
@@ -7330,30 +6474,22 @@ function renderMarkdown(md) {
   return out.join('\n');
 }
 
-// Allow http(s), mailto, tel, anchors, and relative paths; reject everything
-// else (javascript:, data:, vbscript:, file:, ...). The markdown body is bundled
-// today, so this is prophylactic — if any user-controlled text ever flows in,
-// `[click](javascript:alert(1))` won't become a working XSS vector.
 function isSafeHref(url) {
   const normalized = String(url || '').trim().toLowerCase();
   if (!normalized) return false;
   if (normalized.startsWith('#')) return true;
   if (normalized.startsWith('/') || normalized.startsWith('./') || normalized.startsWith('../')) return true;
   const schemeMatch = normalized.match(/^([a-z][a-z0-9+\-.]*):/);
-  if (!schemeMatch) return true; // scheme-less → treated as relative
+  if (!schemeMatch) return true;
   const scheme = schemeMatch[1];
   return scheme === 'http' || scheme === 'https' || scheme === 'mailto' || scheme === 'tel';
 }
 
-// Inline Markdown: **bold**, *italic*, \`code\`, [text](url).
 function inlineMD(text) {
   let s = esc(text);
-  // Code first so its content doesn't get further mangled
   s = s.replace(/`([^`]+)`/g, '<code>$1</code>');
-  // Bold then italic (bold wraps double * which would otherwise eat italic)
   s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
   s = s.replace(/(?<!\*)\*([^*]+)\*(?!\*)/g, '<em>$1</em>');
-  // Links — sanitize URL schemes; unsafe hrefs collapse to '#'.
   s = s.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, label, url) => {
     const href = isSafeHref(url) ? url : '#';
     return `<a href="${href}" target="_blank" rel="noopener">${label}</a>`;
@@ -7363,24 +6499,12 @@ function inlineMD(text) {
 
 
 // -------- Modal focus management --------
-// Every modal is a `.modal` backdrop wrapping one `.modal-content` dialog
-// box. openModal/closeModal are the only supported way to toggle one: they
-// own the ARIA wiring, the focus move in, the Tab trap and the focus
-// restore. Toggling `.open`/`hidden` by hand skips all of that and leaves
-// keyboard users tabbing through the form behind the overlay.
-//
-// Modals stack (stats -> YoY backfill, history -> past invoice), so the open
-// ones are kept on a stack and only the topmost one stays interactive.
 const _modalStack = [];
 
 function _dialogBoxOf(modal) {
   return modal.querySelector('.modal-content') || modal;
 }
 
-// Focusable *and* actually on screen. The offscreen helpers this app relies
-// on — the .visually-hidden file inputs, the mirrored #r_due and layout
-// selects — are 1x1px clipped boxes, so a plain size test is not enough to
-// keep focus from landing somewhere invisible.
 function _visibleFocusables(root) {
   const sel = 'a[href], button:not([disabled]), input:not([disabled]),'
     + ' select:not([disabled]), textarea:not([disabled]), summary,'
@@ -7394,26 +6518,15 @@ function _visibleFocusables(root) {
   });
 }
 
-// `inert` removes a subtree from the tab order, from the accessibility tree
-// and from pointer events in one attribute — everything below the topmost
-// modal gets it. #toastHost stays outside .app-shell on purpose so an error
-// raised while a modal is open is still announced.
 function _applyInertLayers() {
   const top = _modalStack.length ? _modalStack[_modalStack.length - 1].modal : null;
   const shell = document.querySelector('.app-shell');
   if (shell) shell.toggleAttribute('inert', !!top);
   document.querySelectorAll('.modal').forEach(m => {
-    // A modal on its way out stays on screen for its exit but must not take
-    // input any more.
     m.toggleAttribute('inert', (!!top && m !== top) || m.classList.contains('closing'));
   });
 }
 
-// Enter/exit (apple-design §7, §12): the backdrop (scrim and dialog
-// together) fades while the dialog box rises out of a slight scale, and
-// leaves along the same path. Both are springs, so Esc while a modal is
-// still opening reverses it from wherever it is. The page behind is pushed
-// back a little; under a stacked modal its parent dialog steps back too.
 const _modalMotion = new WeakMap();
 const MODAL_FROM = { scale: 0.96, y: 8 };
 let _shellMotion = null;
@@ -7443,8 +6556,6 @@ function openModal(modal) {
   const box = _dialogBoxOf(modal);
   box.setAttribute('role', 'dialog');
   box.setAttribute('aria-modal', 'true');
-  // Name the dialog from its own heading, so a screen reader announces what
-  // opened instead of a bare "dialog".
   const h = box.querySelector('h2, .help-sidebar-title');
   if (h && !box.hasAttribute('aria-labelledby')) {
     if (!h.id) h.id = (modal.id || 'modal') + 'Title';
@@ -7469,11 +6580,6 @@ function openModal(modal) {
   mm.box.to({ y: 0 });
   pushBackLayers();
 
-  // Focus the dialog box itself rather than guessing at a first control.
-  // A screen reader then announces the dialog's name and contents, and focus
-  // can never land somewhere invisible — #historyEnable, for one, is an
-  // opacity:0 checkbox stretched over its switch track, so "first focusable"
-  // would silently swallow the focus with nothing on screen to show for it.
   box.focus();
 }
 
@@ -7483,8 +6589,6 @@ function closeModal(modal) {
   const entry = i >= 0 ? _modalStack[i] : null;
   if (i >= 0) _modalStack.splice(i, 1);
 
-  // `open` goes at once (it is what the Esc cascade checks); `hidden` waits
-  // for the exit to finish, and only if nothing reopened it meanwhile.
   modal.classList.remove('open');
   modal.classList.add('closing');
   _applyInertLayers();
@@ -7499,8 +6603,6 @@ function closeModal(modal) {
     mm.box.set({ scale: 1, y: 0 });
   });
 
-  // Hand focus back to whatever opened the modal, so closing does not dump
-  // the user at the top of the document.
   const opener = entry && entry.opener;
   if (opener && opener.isConnected && typeof opener.focus === 'function'
       && !opener.closest('[inert]')) {
@@ -7508,9 +6610,6 @@ function closeModal(modal) {
   }
 }
 
-// Tab containment. `inert` already takes the page behind out of the tab order
-// in current browsers; this closes the cycle explicitly so Tab wraps inside
-// the dialog instead of stepping out into the browser chrome.
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Tab' || _modalStack.length === 0) return;
   const box = _modalStack[_modalStack.length - 1].box;
@@ -7554,7 +6653,6 @@ function renderHelpTopics() {
   const noResults = document.getElementById('helpNoResults');
   if (!host) return;
   const topics = filteredHelpTopics();
-  // If the active topic fell out of the filter, activate the first match.
   const active = topics.find(tp => tp.id === helpTopicId) || topics[0] || null;
   if (active) helpTopicId = active.id;
   host.innerHTML = topics
@@ -7606,13 +6704,12 @@ function closeHistoryModal() {
 }
 
 
-// -------- Embed-XML modal (was "upload mode" in the output section) --------
+// -------- Embed-XML modal --------
 
 function openEmbedModal() {
   const modal = $('embedModal');
   if (!modal) return;
   openModal(modal);
-  // Reset previous selection
   state.pdfFile = null;
   $('fname').textContent = '';
 }
@@ -7622,9 +6719,6 @@ function closeEmbedModal() {
   closeModal(modal);
 }
 
-// Run the embed-XML-into-existing-PDF action. Used by the modal's
-// "Embed" button. Skips PDF generation: just loads the user's PDF and
-// embeds the current invoice's XML into it.
 async function runEmbedXML() {
   if (!state.pdfFile) {
     toast(t('msg_pdf_select_first'), 'err');
@@ -7642,8 +6736,6 @@ async function runEmbedXML() {
     setPDFTrailerID(pdfDoc);
 
     const outName = resolveFilenamePattern($('r_filename').value) + '.pdf';
-    // Same save options as the generate path (btnPDF) so both outputs get
-    // identical PDF structure for downstream validators.
     const finalBytes = await pdfDoc.save({ useObjectStreams: false });
     const blob = new Blob([finalBytes], { type: 'application/pdf' });
     if (!(await downloadBlob(blob, outName))) return;
@@ -7663,10 +6755,6 @@ async function runEmbedXML() {
 
 // -------- Redesign shell: fonts, tabs, menus, seller chip, onboarding --------
 
-// UI font: IBM Plex Mono, reusing the WOFF data already embedded for the
-// PDF pipeline (FONT_DATA). Injected as @font-face at runtime so the app
-// stays a single offline file with no CDN fetch. Weight 700 comes from the
-// bold cut; intermediate weights fall back to browser synthesis.
 function injectUIFontFaces() {
   try {
     const data = FONT_DATA['ibm-plex-mono'];
@@ -7691,13 +6779,8 @@ function injectUIFontFaces() {
   }
 }
 
-// --- Tabs (Buyer / Items / Invoice info) ---
 const TAB_KEYS = ['buyer', 'items', 'details'];
 
-// The active underline is one element that slides between tabs on a
-// spring, and the incoming panel enters from the side the tab order points
-// to (apple-design §7/§8). Added from JS so index.html keeps its structure;
-// without it the CSS border on .tab.active still marks the tab.
 let _activeTabKey = null;
 let _tabIndicator = null;
 const _panelMotion = {};
@@ -7715,8 +6798,6 @@ function ensureTabIndicator() {
   tabs.appendChild(el);
   tabs.classList.add('has-indicator');
   _tabIndicator = new ElementMotion(el, 'fast');
-  // Tab widths change with the UI language and once the UI font arrives;
-  // follow them without animating.
   new ResizeObserver(() => {
     const to = tabIndicatorTarget();
     if (to && !_tabIndicator.running) _tabIndicator.set(to);
@@ -7737,8 +6818,6 @@ function setActiveTab(key, focusTab) {
     const active = btn.dataset.tab === key;
     btn.classList.toggle('active', active);
     btn.setAttribute('aria-selected', String(active));
-    // Roving tabindex: one stop for the whole tablist, Arrow keys move
-    // within it. Tab from the tablist lands in the panel, not on tab two.
     btn.tabIndex = active ? 0 : -1;
     if (active && focusTab) btn.focus();
   });
@@ -7762,9 +6841,6 @@ function setActiveTab(key, focusTab) {
 document.querySelectorAll('#tabs .tab').forEach(btn => {
   btn.addEventListener('click', () => setActiveTab(btn.dataset.tab));
 });
-// Arrow/Home/End navigation, per the ARIA tabs pattern. Selection follows
-// focus, which is the right call here: switching a tab has no cost beyond
-// showing a different panel.
 document.getElementById('tabs').addEventListener('keydown', (e) => {
   const current = document.querySelector('#tabs .tab.active');
   if (!current) return;
@@ -7779,13 +6855,6 @@ document.getElementById('tabs').addEventListener('keydown', (e) => {
   setActiveTab(TAB_KEYS[next], true);
 });
 
-// --- Floating action bar + scroll edges (apple-design §12) ---
-// The action bar floats over the tab panels. This keeps three things in
-// step with the layout: the panel's bottom padding (bar height), the bar's
-// right inset (the panel's scrollbar, 0 for overlay scrollbars) and the
-// scroll-edge shades, which show only where content really runs under the
-// chrome. At <=720px the page scrolls instead of the panel, so the window
-// is what gets measured there.
 (function setupScrollChrome() {
   const col = document.querySelector('.form-col');
   const panels = document.getElementById('tabPanels');
@@ -7819,7 +6888,6 @@ document.getElementById('tabs').addEventListener('keydown', (e) => {
   narrow.addEventListener('change', measure);
 })();
 
-// --- Overflow menu (⋯) ---
 function isOverflowMenuOpen() {
   return layer('overflowMenu').open;
 }
@@ -7834,7 +6902,6 @@ document.getElementById('overflowToggle').addEventListener('click', () => {
   if (open) closeSellerMenu();
 });
 
-// --- Seller identity chip + dropdown ---
 function sellerInitials(name) {
   const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return '–';
@@ -7843,8 +6910,6 @@ function sellerInitials(name) {
   return (first + last).toUpperCase();
 }
 
-// Refresh the chip label/avatar and the read-mode key/value list from the
-// current s_* field values. Called after load, save, import, onboarding.
 function updateSellerChip() {
   const s = collectSellerStammdaten();
   const initials = sellerInitials(s.name);
@@ -7874,7 +6939,6 @@ function isSellerMenuOpen() {
 }
 function closeSellerMenu() {
   if (!layer('sellerMenu').open) return;
-  // Leaving while editing = cancel (restore the pre-edit snapshot).
   if (!document.getElementById('sellerEdit').hidden) cancelSellerEdit();
   layer('sellerMenu').hide();
   document.getElementById('sellerChip')?.setAttribute('aria-expanded', 'false');
@@ -7884,8 +6948,6 @@ document.getElementById('sellerChip').addEventListener('click', () => {
   else closeSellerMenu();
 });
 
-// Edit mode keeps the live s_* inputs (the pipeline reads them by id), so
-// Cancel restores a snapshot taken when editing started.
 let _sellerEditSnapshot = null;
 function startSellerEdit() {
   _sellerEditSnapshot = collectSellerStammdaten();
@@ -7914,7 +6976,6 @@ document.getElementById('sellerRerunBtn').addEventListener('click', () => {
   openOnboarding();
 });
 
-// Close floating layers on outside click.
 document.addEventListener('click', (e) => {
   if (isOverflowMenuOpen() && !e.target.closest('#overflowMenu') && !e.target.closest('#overflowToggle')) {
     closeOverflowMenu();
@@ -7922,18 +6983,12 @@ document.addEventListener('click', (e) => {
   if (isSellerMenuOpen() && !e.target.closest('#sellerMenu') && !e.target.closest('#sellerChip')) {
     closeSellerMenu();
   }
-  // #btnPDF is excluded too: a blocked export renders its pre-flight into
-  // this same popover, and that click is still bubbling when this runs —
-  // without the exclusion the popover would open and shut in one gesture.
   if (isValidatePopoverOpen() && !e.target.closest('#validatePopover')
       && !e.target.closest('#btnValidate') && !e.target.closest('#btnPDF')) {
     closeValidatePopover();
   }
 });
 
-// --- Due-date chips (+14d / +30d / +60d / +90d, single-select) ---
-// The hidden r_due input stays the single source the XML/PDF pipeline
-// reads; it is always issue date + dueDays.
 async function loadDueDays() {
   try {
     const v = await store.get(DUE_DAYS_KEY);
@@ -7978,7 +7033,6 @@ document.querySelectorAll('#dueChips button').forEach(btn => {
 });
 $('r_date').addEventListener('change', applyDueDays);
 
-// --- Delivery date: optional period ("+ Make it a period") ---
 function updateDeliveryPeriodUI() {
   const hasEnd = Boolean($('r_delivery_end').value);
   $('r_delivery_end').hidden = !hasEnd;
@@ -8000,7 +7054,6 @@ $('clearDeliveryEnd').addEventListener('click', () => {
   updateDeliveryPeriodUI();
 });
 
-// --- Collapsible-section summaries + layout segmented control ---
 function updateSummaryValues() {
   const cur = document.getElementById('currencySummary');
   if (cur) cur.textContent = $('r_currency').value;
@@ -8030,7 +7083,6 @@ function renderLayoutSegment() {
   });
 }
 
-// --- Onboarding (two-step first-run setup) ---
 let onboardingStep = 0;
 
 function renderOnboardingStep() {
@@ -8044,8 +7096,6 @@ function renderOnboardingStep() {
 
 function openOnboarding() {
   onboardingStep = 0;
-  // Pre-clear (fresh-eyes preview); an existing profile stays untouched
-  // until "Finish setup" writes the new values.
   ['ob_company', 'ob_vat', 'ob_country', 'ob_iban'].forEach(id => { $(id).value = ''; });
   $('ob_pattern').value = DEFAULT_NUMBER_PATTERN;
   $('ob_start').value = '1';
@@ -8072,8 +7122,6 @@ document.getElementById('obLoadDemo').addEventListener('click', () => {
   $('ob_company').value = 'Demo Beratung GmbH';
   $('ob_vat').value = 'DE123456789';
   $('ob_country').value = 'DE';
-  // Placeholder IBAN: all-zero body with mod-97 checksum (36) so it
-  // validates structurally but cannot map to any real account.
   $('ob_iban').value = 'DE36000000000000000000';
 });
 document.getElementById('obContinue').addEventListener('click', () => {
@@ -8098,22 +7146,16 @@ document.getElementById('obFinish').addEventListener('click', async () => {
     toast(t('msg_number_setup_start_invalid'), 'err');
     return;
   }
-  // Step 1 values → seller fields (other master data stays editable via
-  // the seller chip). Only overwrite what the user actually entered.
   if ($('ob_company').value.trim()) $('s_name').value = $('ob_company').value.trim();
   if ($('ob_vat').value.trim())     $('s_vat').value = $('ob_vat').value.trim();
   if ($('ob_country').value.trim()) $('s_country').value = $('ob_country').value.trim().toUpperCase();
   if ($('ob_iban').value.trim())    $('s_iban').value = $('ob_iban').value.trim();
   await store.set(STORAGE_KEY, JSON.stringify(collectSellerStammdaten()));
 
-  // Step 2 values → number pattern + counter. Counter stores "last used",
-  // so persist start - 1 to make the very next invoice equal `start`.
   const pattern = ($('ob_pattern').value || '').trim() || DEFAULT_NUMBER_PATTERN;
   await store.set(NUMBER_PATTERN_KEY, pattern);
   await setCounterValue(start - 1);
   $('r_number_pattern').value = pattern;
-  // Clear the field first so the next number comes from the new pattern +
-  // counter instead of incrementing whatever the init default put there.
   $('r_number').value = '';
   await applyNextInvoiceNumber();
   await updateSuggestNumberChipPreview();
@@ -8124,8 +7166,6 @@ document.getElementById('obFinish').addEventListener('click', async () => {
   toast(t('msg_setup_done'), 'ok');
 });
 
-// Returning users (e.g. moving from the browser build to the desktop app,
-// whose storage starts empty) restore everything from a backup instead.
 let backupFromOnboarding = false;
 document.getElementById('obImportBackup').addEventListener('click', () => {
   closeOnboarding();
@@ -8133,13 +7173,11 @@ document.getElementById('obImportBackup').addEventListener('click', () => {
   openBackupModal();
 });
 
-// --- Overflow menu items ---
 document.getElementById('rerunSetup').addEventListener('click', () => {
   closeOverflowMenu();
   openOnboarding();
 });
 
-// --- Backup & restore modal ---
 function updateBackupExportSummary() {
   const el = document.getElementById('backupExportSummary');
   if (!el) return;
@@ -8157,8 +7195,6 @@ function openBackupModal() {
 function closeBackupModal() {
   const modal = $('backupModal');
   closeModal(modal);
-  // Opened from onboarding's "Import a backup…": if nothing usable was
-  // restored, put the user back into setup rather than an unconfigured app.
   if (backupFromOnboarding) {
     backupFromOnboarding = false;
     if (!isSellerConfigured()) openOnboarding();
@@ -8176,35 +7212,24 @@ $('btnExport').addEventListener('click', exportData);
 $('importFile').addEventListener('change', (e) => {
   if (e.target.files[0]) {
     stageBackupImport(e.target.files[0]);
-    e.target.value = ''; // reset so re-import of same file works
+    e.target.value = '';
   }
 });
 document.getElementById('backupCancelImport').addEventListener('click', cancelBackupImport);
 document.getElementById('backupConfirmImport').addEventListener('click', confirmBackupImport);
 
-// --- Help search ---
 document.getElementById('helpSearch').addEventListener('input', (e) => {
   helpSearchTerm = e.target.value;
   renderHelpTopics();
 });
 
-// --- Boilerplate autosave (intro / payment note / greeting / signature /
-//     footnote persist per invoice language as the user types) ---
 ['r_intro', 'r_payment_note', 'r_greeting', 'r_signature', 'r_footnote'].forEach(id => {
   $(id).addEventListener('input', scheduleBoilerplateSave);
 });
 
 // -------- Desktop app (Tauri shell): native save, self-update --------
-// The same bundle runs as the single-file browser build and inside the Tauri
-// shell in src-tauri/. Everything here is gated on IS_DESKTOP; the browser
-// build never touches window.__TAURI__ and makes no network calls. The shell
-// injects window.__TAURI__ (withGlobalTauri), so no @tauri-apps/* package is
-// bundled into the browser artifact.
 const IS_DESKTOP = typeof window !== 'undefined' && !!window.__TAURI__;
 
-// WKWebView drops <a download> clicks, so the desktop app saves through the
-// native save panel instead. A bare filename lets macOS open the panel in the
-// last-used folder. The dialog plugin adds the chosen path to the fs scope.
 async function saveBlobDesktop(blob, filename) {
   try {
     const path = await window.__TAURI__.dialog.save({ defaultPath: filename });
@@ -8218,9 +7243,6 @@ async function saveBlobDesktop(blob, filename) {
   }
 }
 
-// Updates come from the GitHub Releases feed configured in tauri.conf.json
-// (latest.json → signed .app.tar.gz). The updater verifies the signature
-// against the embedded public key before installing.
 let pendingUpdate = null;
 let updateInstalling = false;
 
@@ -8237,7 +7259,6 @@ async function checkForUpdates({ quiet }) {
     }
     openUpdateModal(update);
   } catch (e) {
-    // A launch-time check that fails (offline, GitHub down) stays silent.
     console.warn('[erechnung] Update check failed:', e);
     if (!quiet) toast(t('msg_update_check_failed') + ' ' + (e && e.message ? e.message : e), 'err');
   }
@@ -8304,7 +7325,6 @@ function setupDesktopShell() {
   $('updateModal').addEventListener('click', (e) => {
     if (e.target === $('updateModal')) closeUpdateModal();
   });
-  // Give the first render a head start; an update prompt can wait a moment.
   setTimeout(() => checkForUpdates({ quiet: true }), 3000);
 }
 
@@ -8312,13 +7332,7 @@ function setupDesktopShell() {
 document.getElementById('addItem').addEventListener('click', () => addItem());
 document.getElementById('addFirstLine').addEventListener('click', () => addItem());
 
-// Top-bar modal openers
 $('openHistory').addEventListener('click', openHistoryModal);
-// "New invoice" throws away the buyer, every line item and the free-text
-// fields, and there is nothing to undo it with — so it arms an inline
-// confirmation first, the same pattern Delete customer and Clear history
-// use. A form that is already pristine skips the prompt: there is nothing
-// to lose and nagging about it would just be friction.
 function isInvoiceDirty() {
   if ($('b_name').value.trim() || $('b_line1').value.trim()) return true;
   if (['r_project', 'r_category', 'r_note'].some(id => $(id).value.trim())) return true;
@@ -8362,7 +7376,6 @@ $('helpModal').addEventListener('click', (e) => {
   if (e.target === $('helpModal')) closeHelpModal();
 });
 
-// Embed-XML modal (was the upload mode in the old output section)
 $('btnEmbed').addEventListener('click', openEmbedModal);
 $('embedClose').addEventListener('click', closeEmbedModal);
 $('btnEmbedRun').addEventListener('click', runEmbedXML);
@@ -8376,7 +7389,6 @@ document.getElementById('r_currency').addEventListener('change', () => {
   updateSummaryValues();
 });
 
-// Buyer picker events
 $('buyerPicker').addEventListener('change', (e) => {
   const idx = e.target.value;
   if (idx === '') {
@@ -8392,8 +7404,6 @@ $('buyerPicker').addEventListener('change', (e) => {
   updateBuyerHistoryHint();
 });
 $('saveBuyer').addEventListener('click', saveBuyer);
-// Delete uses the confirm-arm pattern: first click reveals an inline
-// "Delete this customer? Yes / No" row, only Yes actually deletes.
 $('deleteBuyer').addEventListener('click', () => {
   $('deleteBuyer').hidden = true;
   $('buyerDeleteConfirm').hidden = false;
@@ -8406,10 +7416,6 @@ $('buyerDeleteNo').addEventListener('click', () => {
   $('buyerDeleteConfirm').hidden = true;
   updateBuyerActionUI();
 });
-// Update history hint as the user types in the name field. If the typed
-// (or datalist-picked) value matches a past buyer exactly and the rest of
-// the address block is still empty, autofill the remaining fields from the
-// most recent matching history snapshot. Never overwrites existing input.
 $('b_name').addEventListener('input', () => {
   const name = $('b_name').value.trim();
   if (name && buyerAddressEmpty()) {
@@ -8422,8 +7428,6 @@ $('b_name').addEventListener('input', () => {
   updateBuyerHistoryHint();
 });
 
-// History picker events. "Clear all" arms an inline confirm row instead
-// of deleting immediately.
 $('historyClearAll').addEventListener('click', () => {
   if (state.history.length === 0) return;
   $('historyClearAll').hidden = true;
@@ -8453,7 +7457,6 @@ $('historyEnable').addEventListener('change', async (e) => {
   await persistHistoryEnabled();
 });
 
-// Past-invoice modal events
 $('historyAddPast').addEventListener('click', openPastInvoiceModal);
 $('pastSave').addEventListener('click', savePastInvoice);
 $('pastCancel').addEventListener('click', closePastInvoiceModal);
@@ -8463,7 +7466,6 @@ $('pastInvoiceModal').addEventListener('click', (e) => {
   if (e.target === $('pastInvoiceModal')) closePastInvoiceModal();
 });
 
-// Statistics modal events
 $('openStats').addEventListener('click', openStatsModal);
 $('statsClose').addEventListener('click', closeStatsModal);
 $('statsPeriod').addEventListener('change', renderStatistics);
@@ -8481,9 +7483,6 @@ $('yoyBackfillSave').addEventListener('click', saveYoYBackfill);
 $('yoyBackfillModal').addEventListener('click', (e) => {
   if (e.target === $('yoyBackfillModal')) closeYoYBackfillModal();
 });
-// Delegated click handler for the stats body: catches buyer-drill-down
-// clicks in the top buyers list, the back button in the drill-down view,
-// and the "set previous year reference" button in the YoY hint banner.
 $('statsBody').addEventListener('click', (e) => {
   const buyerBtn = e.target.closest('.stats-buyer-btn');
   if (buyerBtn) {
@@ -8500,25 +7499,18 @@ $('statsBody').addEventListener('click', (e) => {
     openYoYBackfillModal();
     return;
   }
-  // Empty-state CTA: "Create your first invoice" just closes the modal.
   if (e.target.closest('#statsEmptyCta')) closeStatsModal();
 });
-// Click backdrop or press Esc to close
 $('statsModal').addEventListener('click', (e) => {
   if (e.target === $('statsModal')) closeStatsModal();
 });
-// Global keyboard shortcuts. Esc always works; ⌘/Ctrl combos work anywhere;
-// bare keys (1/2/3, ?) only when focus is not inside a form field. This
-// list is documented in Help → "Keyboard shortcuts" — keep both in sync.
 document.addEventListener('keydown', (e) => {
   const tag = ((e.target && e.target.tagName) || '').toLowerCase();
   const isTyping = tag === 'input' || tag === 'textarea' || tag === 'select';
   const mod = e.metaKey || e.ctrlKey;
 
   if (e.key === 'Escape') {
-    // Tooltips are the lightest layer — close first if open.
     if (_tipOwner) { hideTooltip(); return; }
-    // Order: deepest/topmost layers first.
     const isOpen = (id) => { const m = $(id); return m && m.classList.contains('open'); };
     if (isOpen('embedModal')) { closeEmbedModal(); return; }
     if (isValidatePopoverOpen()) { closeValidatePopover(); return; }
@@ -8536,7 +7528,6 @@ document.addEventListener('keydown', (e) => {
       return;
     }
     if (isOpen('historyModal')) { closeHistoryModal(); return; }
-    // No layer open — Esc clears any pending inline confirmation.
     if (resetNewInvoiceConfirm()) { $('newInvoice').focus(); return; }
     if (_removeConfirmBtn) resetRemoveConfirm();
     return;
@@ -8562,13 +7553,9 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
-// Invoice number suggestion
 $('suggestNumber').addEventListener('click', applyNextInvoiceNumber);
 
-// Invoice number pattern editor
 $('numberPatternChips').addEventListener('click', (e) => {
-  // closest() lets the chip have child markup (icon, span) without breaking
-  // the handler — e.target would otherwise resolve to the inner node.
   const token = e.target.closest('[data-token]')?.dataset.token;
   if (!token) return;
   const input = $('r_number_pattern');
@@ -8580,10 +7567,8 @@ $('numberPatternChips').addEventListener('click', (e) => {
 $('saveNumberPattern').addEventListener('click', async () => {
   const pattern = $('r_number_pattern').value.trim() || DEFAULT_NUMBER_PATTERN;
   await saveNumberPattern(pattern);
-  // Rechnungsnummer-Feld auf das neue Pattern setzen
   const counter = await getCounterValue();
   $('r_number').value = resolveNumberPattern(pattern, counter + 1);
-  // Chip-Vorschau und Dateinamen-Vorschau auch aktualisieren
   updateSuggestNumberChipPreview();
   updateFilenamePreview();
   toast(`${t('msg_pattern_saved')} ${pattern}`, 'ok');
@@ -8595,22 +7580,17 @@ async function updateSuggestNumberChipPreview() {
   $('suggestNumber').textContent = `↻ ${preview}`;
 }
 
-// Live-Update: bei jeder Pattern-Änderung
 $('r_number_pattern').addEventListener('input', updateSuggestNumberChipPreview);
 
-// "edit pattern" link toggles the inline pattern editor.
 $('numberPatternToggle').addEventListener('click', () => {
   const body = $('numberPatternBody');
   body.hidden = !body.hidden;
 });
 
-// Load pattern into the field on init
 (async () => {
   $('r_number_pattern').value = await getNumberPattern();
 })();
 
-// Filename pattern: chips insert tokens at cursor, live preview updates on
-// any field change. The pattern autosaves (debounced) — no explicit button.
 let _filenameSaveTimer = null;
 function scheduleFilenamePatternSave() {
   if (_filenameSaveTimer) clearTimeout(_filenameSaveTimer);
@@ -8636,22 +7616,12 @@ $('r_filename').addEventListener('input', () => {
   updateFilenamePreview();
   scheduleFilenamePatternSave();
 });
-// Also update preview when invoice fields change
 ['r_number', 'r_project', 'b_name', 'r_date', 'r_category', 's_name'].forEach(id => {
   $(id).addEventListener('input', updateFilenamePreview);
 });
 
-// === INVOICE LAYOUT START ===
-// Layouts werden zur Buildzeit eingespielt — siehe vite.config.js
 import { LAYOUTS, DEFAULT_LAYOUT } from './layouts.js';
-// === INVOICE LAYOUT END ===
 
-// Theme: Light / Dark / Auto segmented control in the overflow menu.
-// pref: null = auto, 'light', 'dark'. Stored preference stays the same
-// (absence of THEME_KEY = auto) so older backups keep working.
-// With { animate: true } a real light/dark flip cross-fades through a view
-// transition instead of jumping in brightness (apple-design §14). Where the
-// API is missing the switch simply happens at once.
 function applyTheme(pref, { animate = false } = {}) {
   const isDark = pref === 'dark' || (pref === null && window.matchMedia('(prefers-color-scheme: dark)').matches);
   const root = document.documentElement;
@@ -8678,12 +7648,10 @@ document.querySelectorAll('#themeSegment button').forEach(btn => {
     applyTheme(pref, { animate: true });
   });
 });
-// Listen for system theme changes when in auto mode
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
   if (!localStorage.getItem(THEME_KEY)) applyTheme(null, { animate: true });
 });
 
-// UI language: DE / EN / FR segmented control in the overflow menu.
 function updateLangSegment() {
   document.querySelectorAll('#langSegment button').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.lang === CURRENT_LANG);
@@ -8696,15 +7664,12 @@ document.querySelectorAll('#langSegment button').forEach(btn => {
   });
 });
 
-// Invoice output language — independent of UI
 $('invoiceLangSelect').addEventListener('change', (e) => setInvoiceLang(e.target.value));
 
-// Invoice font selector
 $('invoiceFontSelect').addEventListener('change', async (e) => {
   await store.set(FONT_KEY, e.target.value);
 });
 
-// Invoice layout selector
 $('invoiceLayoutSelect').addEventListener('change', async (e) => {
   await store.set(LAYOUT_KEY, e.target.value);
   updateFilenamePreview();
@@ -8712,30 +7677,22 @@ $('invoiceLayoutSelect').addEventListener('change', async (e) => {
 
 
 // -------- Bootstrap --------
-// One place that wires up async startup work, in a defined order, with a
-// single error path. Everything that needs to be ready before the user
-// touches the UI happens here.
 async function init() {
-  // 1. Render-blocking visual state (no flash of wrong theme/language/font).
   injectUIFontFaces();
   applyTheme(localStorage.getItem(THEME_KEY));
   updateLangSegment();
   $('invoiceLangSelect').value = INVOICE_LANG || '';
   applyTranslations();
 
-  // 2. Defaults the user can immediately edit.
   $('r_date').value = todayLocalISO();
   addItem({ desc: '', qty: 1, price: 0 });
   setActiveTab('buyer');
 
-  // 3. Populate the (hidden) layout dropdown; the visible segmented control
-  //    renders from it after the persisted value is loaded below.
   const layoutSel = $('invoiceLayoutSelect');
   layoutSel.innerHTML = Object.entries(LAYOUTS)
     .map(([k, v]) => `<option value="${esc(k)}">${esc(v.label)}</option>`)
     .join('');
 
-  // 4. Load persisted state in parallel — these are independent of each other.
   await Promise.all([
     loadSeller(),
     loadBuyers(),
@@ -8750,24 +7707,16 @@ async function init() {
     (async () => { layoutSel.value = await getCurrentLayout(); })(),
   ]);
 
-  // 5. Sync the default item's VAT rate to the (now-loaded) seller country.
-  //    The initial addItem ran before loadSeller, so a persisted non-DE
-  //    seller would otherwise show 19% by accident.
   applyCountryDefaultVat();
 
-  // 6. Auto-fill the invoice number if the field is still empty, then refresh
-  //    the filename preview (which depends on the number).
   await applyNextInvoiceNumber();
   updateFilenamePreview();
 
-  // 7. History + buyer UI — after translations + load so labels are correct.
   $('historyEnable').checked = state.historyEnabled;
   renderHistoryPicker();
   renderBuyerPicker();
   updateBuyerHistoryHint();
 
-  // 8. Shell state derived from loaded values: seller chip, due chips,
-  //    delivery period, layout segment, section summaries, preset UI.
   updateSellerChip();
   applyDueDays();
   updateDeliveryPeriodUI();
@@ -8776,19 +7725,15 @@ async function init() {
   setupTextPresetUI();
   applyPresetTextsIfEmpty();
 
-  // 9. Wire up inline-validation listeners and run once over current state.
   setupInlineValidation();
   refreshInlineValidation();
 
-  // 10. First-run gate: no configured seller → open the two-step onboarding.
   if (!isSellerConfigured()) openOnboarding();
 
-  // 11. Live preview pane: load persisted toggle, attach listeners, render.
   await loadPreviewEnabled();
   setupPreviewListeners();
   schedulePreviewRender();
 
-  // 12. Desktop app only: update menu entry + quiet check on launch.
   if (IS_DESKTOP) setupDesktopShell();
 }
 

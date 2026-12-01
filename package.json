@@ -17,8 +17,10 @@
   },
   "scripts": {
     "dev": "vite",
+    "prebuild": "npm run lint:comments",
     "build": "vite build",
     "build:app": "vite build --mode app",
+    "lint:comments": "node scripts/lint-comments.mjs",
     "tauri": "tauri",
     "app:dev": "tauri dev",
     "app:build": "tauri build --bundles app,dmg",
