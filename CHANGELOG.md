@@ -1,3 +1,36 @@
+## [2.2.0] - 2026-12-01
+
+### Changed
+
+- **Seller details change only when you save them.** Edits in the seller
+  menu no longer affect the invoice, the preview or your line items until
+  you click Save, and Cancel really discards them. Saving a new country
+  still updates the VAT rate of your line items.
+- **XML downloads are checked like PDF exports.** If something required is
+  missing, the checklist opens and takes you to the field instead of
+  showing an error message.
+- **Clearer validation.** An unknown country is named in the checklist and
+  takes you to the field. The checklist now says "These stop the export"
+  whenever it lists something that does.
+- **Statistics match your invoices to the cent.** Net and VAT are taken
+  from each invoice as it was created, and older invoices without line
+  items now count towards the net total everywhere.
+- **Past invoices you add by hand** keep their net and VAT split and no
+  longer get an invented line item. Loading one from history leaves the
+  items empty.
+- **Fewer near-empty last pages.** Page breaks in all three layouts are now
+  measured instead of estimated, so the totals block only moves to its own
+  page when it really doesn't fit, and long descriptions with large prices
+  are never cut off at the bottom.
+
+### Fixed
+
+- **Loading an invoice from history** now also highlights its layout in the
+  layout selector.
+- **First-run setup with a country other than Germany** now sets that
+  country's VAT rate on the first line item.
+- **Update notes in the desktop app** show wrapped list items correctly.
+
 ## [2.1.0] - 2026-11-30
 
 ### Changed
