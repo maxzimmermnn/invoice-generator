@@ -24,12 +24,12 @@
 ### Country and VAT defaults
 
 - Defaults are deliberately asymmetric: seller country **DE**, buyer country **FR**. The app was first built for a German seller billing French clients, and users elsewhere overwrite both on first use.
-- Changing the seller country **overwrites every item's VAT rate** with that country's standard rate (`DEFAULT_VAT_BY_COUNTRY`, fallback 20 %, the most common EU rate). Switching country is an explicit signal, and a per-line rate is cheap to re-edit. This runs only on real user input: programmatic changes from `loadSeller` fire no `input` event, so persisted items aren't clobbered.
+- Changing the seller country **overwrites every item's VAT rate** with that country's standard rate (`DEFAULT_VAT_BY_COUNTRY`, fallback 20 %, the most common EU rate). Switching country is an explicit signal, and a per-line rate is cheap to re-edit. This runs when a changed seller country is saved, from the seller edit form or onboarding (`setSeller()`), not while typing. Loading the seller or importing a backup doesn't retune, so persisted items aren't overwritten. The initial empty line item is added only after persisted state has loaded, so it starts with the seller country's rate rather than being patched afterwards.
 - The per-line VAT select offers 0/7/19/20/21. A rate outside that list (a history clone, a country default like 5.5 %) gets an extra option, so the select still shows the real value.
 
 ### Buyers
 
-- `state.buyers` stays in insertion order, because the recent-customer chips (the last four, newest first) depend on it. The pickers sort by name for display, with each option keeping its original array index as its value.
+- Every saved buyer has a stable `id` (assigned on load, save and backup import, so older data is migrated in place). The picker, the chips and the past-invoice buyer select are keyed by it, never by array position. `state.buyers` stays in insertion order because the recent-customer chips (the last four, newest first) depend on it. The pickers sort by name for display only.
 
 ### "New invoice"
 

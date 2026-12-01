@@ -18,3 +18,5 @@ Non-obvious decisions about this codebase live here, not in code comments ([ADR 
 | [12](0012-motion-and-materials.md) | Springs, motion, materials |
 | [13](0013-live-preview-and-resizer.md) | Live preview and the desktop divider |
 | [14](0014-ui-shell-and-theme.md) | Shell layout, theme tokens, type |
+| [15](0015-invoice-object.md) | The pipeline reads an invoice object, not the DOM |
+| [16](0016-modules-and-startup.md) | Topic modules and a fixed start-up order |

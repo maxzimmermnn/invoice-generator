@@ -1,0 +1,149 @@
+import { updateFilenamePreview } from './filename.js';
+import { $ } from './helpers.js';
+import { t } from './i18n.js';
+import { COUNTER_KEY } from './state.js';
+import { store } from './storage.js';
+import { toast } from './toast.js';
+
+export const NUMBER_PATTERN_KEY = 'erechnung:number_pattern:v1';
+export const DEFAULT_NUMBER_PATTERN = '{yyyy}-{counter:5}';
+
+async function getCounterValue() {
+  const stored = store.get(COUNTER_KEY);
+  if (!stored) return 0;
+  const legacy = String(stored).match(/(\d+)\s*$/);
+  if (legacy) return parseInt(legacy[1], 10);
+  return parseInt(stored, 10) || 0;
+}
+
+export async function setCounterValue(n) {
+  store.set(COUNTER_KEY, String(n));
+}
+
+async function getNumberPattern() {
+  const v = store.get(NUMBER_PATTERN_KEY);
+  return v || DEFAULT_NUMBER_PATTERN;
+}
+
+export function resolveNumberPattern(pattern, counterValue) {
+  const now = new Date();
+  const yyyy = String(now.getFullYear());
+  const yy = yyyy.slice(-2);
+  const mm = String(now.getMonth() + 1).padStart(2, '0');
+  const dd = String(now.getDate()).padStart(2, '0');
+  let result = pattern || DEFAULT_NUMBER_PATTERN;
+  result = result.replace(/\{yyyy\}/g, yyyy);
+  result = result.replace(/\{yy\}/g, yy);
+  result = result.replace(/\{mm\}/g, mm);
+  result = result.replace(/\{dd\}/g, dd);
+  result = result.replace(/\{counter(?::(\d+))?\}/g, (_, pad) => {
+    const width = pad ? parseInt(pad, 10) : 5;
+    return String(counterValue).padStart(width, '0');
+  });
+  return result;
+}
+
+function patternToCounterRegex(pattern) {
+  const p = pattern || DEFAULT_NUMBER_PATTERN;
+  const escape = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  let out = '';
+  let i = 0;
+  let hasCounter = false;
+  while (i < p.length) {
+    if (p[i] === '{') {
+      const close = p.indexOf('}', i);
+      if (close === -1) { out += escape('{'); i++; continue; }
+      const tok = p.slice(i + 1, close);
+      i = close + 1;
+      if (tok === 'yyyy') out += '\\d{4}';
+      else if (tok === 'yy' || tok === 'mm' || tok === 'dd') out += '\\d{2}';
+      else if (tok === 'counter') { out += '(\\d+)'; hasCounter = true; }
+      else if (tok.startsWith('counter:')) {
+        const n = parseInt(tok.slice('counter:'.length), 10);
+        out += Number.isFinite(n) && n > 0 ? `(\\d{${n},})` : '(\\d+)';
+        hasCounter = true;
+      } else {
+        out += escape('{' + tok + '}');
+      }
+    } else {
+      out += escape(p[i]);
+      i++;
+    }
+  }
+  return hasCounter ? new RegExp('^' + out + '$') : null;
+}
+
+async function suggestNextInvoiceNumber() {
+  const pattern = await getNumberPattern();
+  const counter = await getCounterValue();
+  return resolveNumberPattern(pattern, counter + 1);
+}
+
+export async function applyNextInvoiceNumber() {
+  const current = $('r_number').value.trim();
+  if (current) {
+    const m = current.match(/^(.*?)(\d+)([^\d]*)$/);
+    if (m) {
+      const [, prefix, num, suffix] = m;
+      const next = String(parseInt(num, 10) + 1).padStart(num.length, '0');
+      $('r_number').value = `${prefix}${next}${suffix}`;
+      updateFilenamePreview();
+      return;
+    }
+  }
+  $('r_number').value = await suggestNextInvoiceNumber();
+  updateFilenamePreview();
+}
+
+export async function recordInvoiceNumber(num) {
+  const pattern = await getNumberPattern();
+  const re = patternToCounterRegex(pattern);
+  if (!re) return;
+  const m = String(num).trim().match(re);
+  if (!m || !m[1]) return;
+  const value = parseInt(m[1], 10);
+  if (!Number.isFinite(value)) return;
+  const current = await getCounterValue();
+  if (value > current) await setCounterValue(value);
+}
+
+async function saveNumberPattern(pattern) {
+  store.set(NUMBER_PATTERN_KEY, pattern);
+}
+
+export async function updateSuggestNumberChipPreview() {
+  const pattern = ($('r_number_pattern').value || '').trim() || DEFAULT_NUMBER_PATTERN;
+  const counter = await getCounterValue();
+  const preview = resolveNumberPattern(pattern, counter + 1);
+  $('suggestNumber').textContent = `↻ ${preview}`;
+}
+
+export function setupNumbering() {
+  $('suggestNumber').addEventListener('click', applyNextInvoiceNumber);
+  $('numberPatternChips').addEventListener('click', (e) => {
+    const token = e.target.closest('[data-token]')?.dataset.token;
+    if (!token) return;
+    const input = $('r_number_pattern');
+    const pos = input.selectionStart ?? input.value.length;
+    input.value = input.value.slice(0, pos) + token + input.value.slice(pos);
+    input.focus();
+    input.setSelectionRange(pos + token.length, pos + token.length);
+  });
+  $('saveNumberPattern').addEventListener('click', async () => {
+    const pattern = $('r_number_pattern').value.trim() || DEFAULT_NUMBER_PATTERN;
+    await saveNumberPattern(pattern);
+    const counter = await getCounterValue();
+    $('r_number').value = resolveNumberPattern(pattern, counter + 1);
+    updateSuggestNumberChipPreview();
+    updateFilenamePreview();
+    toast(`${t('msg_pattern_saved')} ${pattern}`, 'ok');
+  });
+  $('r_number_pattern').addEventListener('input', updateSuggestNumberChipPreview);
+  $('numberPatternToggle').addEventListener('click', () => {
+    const body = $('numberPatternBody');
+    body.hidden = !body.hidden;
+  });
+  (async () => {
+    $('r_number_pattern').value = await getNumberPattern();
+  })();
+}

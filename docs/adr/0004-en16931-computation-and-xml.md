@@ -9,9 +9,9 @@ Invoices are Factur-X / ZUGFeRD EN 16931 (Comfort). A validator rejects totals t
 
 ## Decision
 
-### Totals: `calcTotals()` is the single source of truth
+### Totals: `computeTotals()` is the single source of truth
 
-The same computation feeds the on-screen totals, history snapshots, the XML monetary summation and the PDF:
+`computeTotals(items, mode)` is a pure function. `calcTotals()` runs it on the form's items and renders the result. The same computation feeds the on-screen totals, the `net`/`tax` stored on history snapshots (and statistics recomputed for older snapshots), the XML monetary summation and the PDF:
 
 1. Per line: `lineNet = round(qty × price)` (BR-CO-22).
 2. Per VAT group: `basis = Σ lineNet`, `categoryTax = round(basis × rate / 100)` (BR-CO-17).
@@ -45,5 +45,5 @@ EN 16931 `CountryID` is ISO 3166-1 alpha-2 only. A typed alpha-3 code (DEU/FRA/U
 
 ## Consequences
 
-- Any new number entering an item must go through `itemAmount()`, and any new total must come from `calcTotals()`.
+- Any new number entering an item must go through `itemAmount()`, and any new total must come from `computeTotals()`.
 - None of the PDF/A steps can be skipped without failing verapdf.

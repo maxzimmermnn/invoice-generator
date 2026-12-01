@@ -8,13 +8,17 @@
 ### Keys and migrations
 
 - Keys follow `erechnung:<name>:v1`, and the version suffix is the migration boundary. `migrateLocalStorageKey(old, new, transform?)` handles renames and schema bumps. It is idempotent (a no-op once the new key exists) and **synchronous**, because some of the keys it migrates (lang, invoice_lang, theme) are read synchronously at init.
-- Theme and language are read with `localStorage.getItem()` directly at init, not through the async `store`. They must be known before first paint to avoid showing the wrong theme or language. A missing theme key means "auto", which keeps older backups valid.
+- `store` is a **synchronous** wrapper around `localStorage` that swallows access errors (private mode, blocked storage). Being synchronous, it can answer before first paint, so theme and language go through it like every other key. Only `migrateLocalStorageKey()` and the pre-paint theme script in `index.html` touch `localStorage` directly. A missing theme key means "auto", which keeps older backups valid.
 - `store.set` failures are logged rather than thrown. The usual cause is `QuotaExceededError` as history, YoY data and buyers approach the ~5 MB limit.
 
 ### Seller data
 
 - The seller's master data ("Stammdaten") lives in one key. The five default texts (intro, payment note, greeting, signature, footnote) live in a **per-invoice-language** map and autosave as the user types (debounced).
-- `collectSeller()` still produces the old merged shape (master data + texts) for backup export, so older app versions can read new backups. On import, a legacy backup whose seller object carries the texts is migrated into the effective invoice language.
+- History snapshots store the seller in the old merged shape (master data + the five texts, `collectSeller()` / `buildHistorySnapshot()`), so older app versions can still read history from new backups. Backup export itself writes the stored keys as they are. On import, a legacy backup whose seller object carries the texts is migrated into the effective invoice language.
+
+### Invoice settings
+
+Invoice font, layout and invoice language each have exactly one copy (`state.font`, `state.layout`, `INVOICE_LANG`) and one setter (`setInvoiceFont`, `setInvoiceLayout`, `setInvoiceLang`). The setter validates, persists and syncs every control that shows the value: the font select, the layout segmented control and summary, the filename preview, the language select. PDF and XML generation read the state, never a `<select>`. A history clone calls `setInvoiceLang(lang, { reloadBoilerplate: false })`, because reloading the per-language texts would overwrite the snapshot's. At startup `loadInvoiceSettings()` reads the stored values without writing defaults back, so a backup only carries settings the user actually chose.
 
 ### Text-block presets
 

@@ -1,0 +1,43 @@
+.toast-host {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 360px;
+}
+.toast {
+  font-size: 0.75rem;
+  border-radius: 8px;
+  padding: 10px 14px;
+  background: var(--panel);
+  color: var(--text-muted);
+  box-shadow: var(--shadow-menu);
+  border: 1px solid var(--border-strong);
+  white-space: pre-line;
+}
+.toast.ok  { background: var(--success-bg); color: var(--success-text); border-color: transparent; }
+.toast.err { background: var(--warn-bg); color: var(--warn-text); border-color: transparent; }
+
+.tooltip-popover {
+  position: fixed;
+  z-index: 110;
+  max-width: 280px;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  background: var(--text);
+  color: var(--card);
+  border-radius: 8px;
+  padding: 8px 11px;
+  box-shadow: var(--shadow-menu);
+}
+
+input.invalid, textarea.invalid { border-color: var(--accent-fg) !important; }
+.field-error {
+  display: block;
+  font-size: 0.6875rem;
+  color: var(--accent-fg);
+  margin-top: 3px;
+}

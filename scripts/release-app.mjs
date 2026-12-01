@@ -42,8 +42,7 @@ if (start !== -1) {
   const rest = changelog.slice(start);
   const next = rest.indexOf('\n## [', 1);
   notes = (next === -1 ? rest : rest.slice(0, next))
-    .split('\n').slice(1).join('\n').trim()
-    .replace(/\n {2,}(?=\S)/g, ' ');
+    .split('\n').slice(1).join('\n').trim();
 }
 
 const feed = {

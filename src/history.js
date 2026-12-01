@@ -1,0 +1,376 @@
+import { applyBuyer, buyerByName, renderBuyerNamesMemory, renderRecentCustomerChips, updateBuyerActionUI, updateBuyerHistoryHint } from './buyers.js';
+import { applyDueDays, setInvoiceFont, setInvoiceLayout, updateDeliveryPeriodUI, updateSummaryValues } from './details.js';
+import { updateFilenamePreview } from './filename.js';
+import { FONT_OPTIONS } from './font-loader.js';
+import { $, currencySymbol, esc, nullishToString, parseInvoiceDate, todayLocalISO } from './helpers.js';
+import { CURRENT_LANG, setInvoiceLang, t } from './i18n.js';
+import { calcTotals, itemAmount, renderItems, updateItemsFreshHint } from './items.js';
+import { LAYOUTS } from './layouts.js';
+import { closeModal, openModal } from './modals.js';
+import { applyNextInvoiceNumber } from './numbering.js';
+import { HISTORY_ENABLED_KEY, HISTORY_KEY, HISTORY_LIMIT, state } from './state.js';
+import { filterByPeriod } from './stats.js';
+import { store } from './storage.js';
+import { toast } from './toast.js';
+import { fmt } from './utils.js';
+
+export async function loadHistory() {
+  try {
+    const v = store.get(HISTORY_KEY);
+    if (v) state.history = JSON.parse(v) || [];
+  } catch (e) {
+    console.warn('[erechnung] Failed to load history:', e?.message || e);
+    state.history = [];
+  }
+  try {
+    const v = store.get(HISTORY_ENABLED_KEY);
+    state.historyEnabled = v === null || v === undefined ? true : v !== 'false';
+  } catch (e) {
+    console.warn('[erechnung] Failed to load history-enabled flag:', e?.message || e);
+    state.historyEnabled = true;
+  }
+  renderBuyerNamesMemory();
+  updateDuplicateLastVisibility();
+  updateItemsFreshHint();
+}
+
+export async function persistHistory() {
+  const ok = store.set(HISTORY_KEY, JSON.stringify(state.history));
+  if (!ok) toast(t('msg_save_failed'), 'err');
+  return ok;
+}
+
+export async function persistHistoryEnabled() {
+  const ok = store.set(HISTORY_ENABLED_KEY, String(state.historyEnabled));
+  if (!ok) toast(t('msg_save_failed'), 'err');
+  return ok;
+}
+
+function buildHistorySnapshot(invoice) {
+  const { texts, totals } = invoice;
+  return {
+    v: 1,
+    ts: Date.now(),
+    number: invoice.number,
+    date: invoice.date,
+    total: totals.grand,
+    net: totals.net,
+    tax: totals.tax,
+    currency: invoice.currency,
+    buyerName: invoice.buyer.name,
+    form: {
+      seller: { ...invoice.seller, ...texts },
+      buyer: invoice.buyer,
+      items: invoice.items.map(it => ({
+        desc: it.desc, qty: it.qty, unit: it.unit,
+        price: it.price, vat: it.vat,
+      })),
+      number: invoice.number,
+      date: invoice.date,
+      delivery: invoice.delivery,
+      deliveryEnd: invoice.deliveryEnd,
+      due: invoice.due,
+      project: invoice.project,
+      category: invoice.category,
+      taxmode: invoice.mode,
+      currency: invoice.currency,
+      intro: texts.intro,
+      paymentNote: texts.payment_note,
+      greeting: texts.greeting,
+      signature: texts.signature,
+      footnote: texts.footnote,
+      invoiceLang: invoice.invoiceLang,
+      font: invoice.font,
+      layout: invoice.layout,
+    },
+  };
+}
+
+export async function recordHistoryEntry(invoice, mode = 'exported') {
+  if (!state.historyEnabled) return;
+  const snap = buildHistorySnapshot(invoice);
+  snap.status = mode;
+  state.history.unshift(snap);
+  if (state.history.length > HISTORY_LIMIT) {
+    state.history.length = HISTORY_LIMIT;
+  }
+  await persistHistory();
+  renderHistoryPicker();
+  renderBuyerNamesMemory();
+  updateDuplicateLastVisibility();
+  updateItemsFreshHint();
+}
+
+const historyFilter = { search: '', period: 'all' };
+
+function resetHistoryFilter() {
+  historyFilter.search = '';
+  historyFilter.period = 'all';
+  const s = document.getElementById('historySearch');
+  const p = document.getElementById('historyPeriod');
+  if (s) s.value = '';
+  if (p) p.value = 'all';
+  renderHistoryPicker();
+}
+
+function getSnapshotStatus(snap) {
+  if (snap.status === 'draft' || snap.status === 'exported') return snap.status;
+  return snap.imported ? 'draft' : 'exported';
+}
+
+function snapshotSearchHaystack(s) {
+  const parts = [
+    s.number || '',
+    s.date || '',
+    s.buyerName || '',
+    `${fmt(s.total)} ${currencySymbol(s.currency)}`,
+    s.form?.project || '',
+    s.form?.category || '',
+  ];
+  return parts.join(' ').toLowerCase();
+}
+
+function getFilteredHistory() {
+  const period = historyFilter.period || 'all';
+  const tokens = (historyFilter.search || '').toLowerCase().trim().split(/\s+/).filter(Boolean);
+  const indexed = state.history.map((snap, idx) => ({ snap, idx }));
+  let out = indexed;
+  if (period !== 'all') {
+    const allowed = new Set(filterByPeriod(state.history, period));
+    out = out.filter(({ snap }) => allowed.has(snap));
+  }
+  if (tokens.length) {
+    out = out.filter(({ snap }) => {
+      const hay = snapshotSearchHaystack(snap);
+      return tokens.every(tok => hay.includes(tok));
+    });
+  }
+  return out;
+}
+
+export function updateHistoryCountLabel() {
+  const el = document.getElementById('historyCount');
+  if (!el) return;
+  el.textContent = t('history_count_label', {
+    n: String(state.history.length),
+    limit: String(HISTORY_LIMIT),
+  });
+}
+
+let _historyConfirmIdx = null;
+
+export function renderHistoryPicker() {
+  const list = $('historyList');
+  if (!list) return;
+  updateHistoryCountLabel();
+  list.innerHTML = '';
+  if (state.history.length === 0) {
+    _historyConfirmIdx = null;
+    list.innerHTML = `<li class="history-row-empty">
+      <div class="empty-state">
+        <h3>${esc(t('empty_history_title'))}</h3>
+        <p>${esc(t('empty_history_body'))}</p>
+        <button type="button" class="primary" id="emptyHistoryCta">${esc(t('empty_history_cta'))}</button>
+      </div>
+    </li>`;
+    document.getElementById('emptyHistoryCta')?.addEventListener('click', closeHistoryModal);
+    return;
+  }
+  const filtered = getFilteredHistory();
+  if (filtered.length === 0) {
+    list.innerHTML = `<li class="history-row-empty">
+      <div class="empty-state">
+        <h3>${esc(t('empty_filter_title'))}</h3>
+        <p>${esc(t('empty_filter_body'))}</p>
+        <button type="button" class="tiny-btn" id="emptyFilterCta">${esc(t('empty_filter_cta'))}</button>
+      </div>
+    </li>`;
+    document.getElementById('emptyFilterCta')?.addEventListener('click', resetHistoryFilter);
+    return;
+  }
+  const formatTotal = (n, currency) => `${fmt(n)} ${currencySymbol(currency)}`.trim();
+  const formatDate = (iso) => {
+    if (!iso) return '';
+    try { return parseInvoiceDate(iso).toLocaleDateString(CURRENT_LANG); } catch { return iso; }
+  };
+  for (const { snap: e, idx: i } of filtered) {
+    const li = document.createElement('li');
+    li.className = 'history-row';
+    li.dataset.idx = String(i);
+    const status = getSnapshotStatus(e);
+    const statusLabel = t('history_status_' + status);
+    const confirming = _historyConfirmIdx === i;
+    const actions = confirming
+      ? `<span class="note-small">${esc(t('confirm_delete_short'))}</span>
+         <button class="link-accent history-delete-yes" type="button" data-idx="${i}">${esc(t('confirm_yes'))}</button>
+         <button class="link-muted history-delete-no" type="button" data-idx="${i}">${esc(t('confirm_no'))}</button>`
+      : `<button class="link-accent history-reload-btn" type="button" data-idx="${i}">${esc(t('btn_history_reload'))}</button>
+         <button class="link-faint history-delete-btn" type="button" data-idx="${i}">${esc(t('btn_delete'))}</button>`;
+    li.innerHTML = `
+      <div class="h-num">${esc(e.number || '—')}</div>
+      <div class="h-buyer"><span class="h-buyer-name">${esc(e.buyerName || '—')}</span><span class="status-pill ${status}">${esc(statusLabel)}</span></div>
+      <div class="h-date">${esc(formatDate(e.date))}</div>
+      <div class="h-total">${esc(formatTotal(e.total, e.currency))}</div>
+      <div class="history-row-actions">${actions}</div>
+    `;
+    list.appendChild(li);
+  }
+  list.querySelectorAll('.history-reload-btn').forEach(btn => {
+    btn.addEventListener('click', () => cloneFromHistory(Number(btn.dataset.idx)));
+  });
+  list.querySelectorAll('.history-delete-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      _historyConfirmIdx = Number(btn.dataset.idx);
+      renderHistoryPicker();
+    });
+  });
+  list.querySelectorAll('.history-delete-no').forEach(btn => {
+    btn.addEventListener('click', () => {
+      _historyConfirmIdx = null;
+      renderHistoryPicker();
+    });
+  });
+  list.querySelectorAll('.history-delete-yes').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const idx = Number(btn.dataset.idx);
+      _historyConfirmIdx = null;
+      await deleteHistoryEntry(idx);
+    });
+  });
+}
+
+export async function applyHistorySnapshot(snap) {
+  const f = snap.form || {};
+
+  applyBuyer(f.buyer || {});
+  $('buyerPicker').value = buyerByName(f.buyer && f.buyer.name)?.id || '';
+
+  state.items = (f.items || []).map(it => ({
+    id: crypto.randomUUID(),
+    desc: it.desc || '',
+    qty: itemAmount(it.qty, 1),
+    unit: it.unit || 'C62',
+    price: itemAmount(it.price, 0),
+    vat: it.vat ?? 20,
+  }));
+  renderItems();
+
+  $('r_project').value = nullishToString(f.project);
+  $('r_category').value = nullishToString(f.category);
+  if (f.taxmode) $('r_taxmode').value = f.taxmode;
+  if (f.currency) $('r_currency').value = f.currency;
+
+  $('r_intro').value = nullishToString(f.intro);
+  $('r_payment_note').value = nullishToString(f.paymentNote);
+  $('r_greeting').value = nullishToString(f.greeting);
+  $('r_signature').value = nullishToString(f.signature);
+  $('r_footnote').value = nullishToString(f.footnote);
+
+  if (f.invoiceLang !== undefined) setInvoiceLang(f.invoiceLang, { reloadBoilerplate: false });
+  if (f.font && FONT_OPTIONS[f.font]) setInvoiceFont(f.font);
+  if (f.layout && LAYOUTS[f.layout]) setInvoiceLayout(f.layout);
+
+  $('r_number').value = '';
+  $('r_date').value = todayLocalISO();
+  $('r_delivery').value = '';
+  $('r_delivery_end').value = '';
+
+  await applyNextInvoiceNumber();
+
+  calcTotals();
+  updateFilenamePreview();
+  updateBuyerHistoryHint();
+  applyDueDays();
+  updateDeliveryPeriodUI();
+  updateBuyerActionUI();
+  renderRecentCustomerChips();
+  updateSummaryValues();
+}
+
+async function cloneFromHistory(idx) {
+  if (idx === undefined || !state.history[idx]) {
+    toast(t('msg_history_no_select'), 'err'); return;
+  }
+  const snap = state.history[idx];
+  await applyHistorySnapshot(snap);
+  closeHistoryModal();
+  toast(snap.imported ? t('msg_history_clone_partial') : t('msg_history_cloned'), 'ok');
+}
+
+export function updateDuplicateLastVisibility() {
+  const btn = document.getElementById('duplicateLast');
+  if (!btn) return;
+  btn.setAttribute('aria-disabled', String(state.history.length === 0));
+}
+
+async function deleteHistoryEntry(idx) {
+  if (idx === undefined || !state.history[idx]) {
+    toast(t('msg_history_no_select'), 'err'); return;
+  }
+  state.history.splice(idx, 1);
+  await persistHistory();
+  renderHistoryPicker();
+  renderBuyerNamesMemory();
+  updateDuplicateLastVisibility();
+  updateItemsFreshHint();
+  toast(t('msg_history_deleted'), 'ok');
+}
+
+async function clearAllHistory() {
+  if (state.history.length === 0) return;
+  state.history = [];
+  await persistHistory();
+  renderHistoryPicker();
+  renderBuyerNamesMemory();
+  updateDuplicateLastVisibility();
+  updateItemsFreshHint();
+  toast(t('msg_history_cleared'), 'ok');
+}
+
+function openHistoryModal() {
+  const modal = $('historyModal');
+  if (!modal) return;
+  openModal(modal);
+  renderHistoryPicker();
+}
+export function closeHistoryModal() {
+  const modal = $('historyModal');
+  if (!modal) return;
+  closeModal(modal);
+}
+
+export function setupHistory() {
+  $('openHistory').addEventListener('click', openHistoryModal);
+  $('historyClose').addEventListener('click', closeHistoryModal);
+  $('historyModal').addEventListener('click', (e) => {
+    if (e.target === $('historyModal')) closeHistoryModal();
+  });
+  $('historyClearAll').addEventListener('click', () => {
+    if (state.history.length === 0) return;
+    $('historyClearAll').hidden = true;
+    const label = document.getElementById('historyClearConfirmLabel');
+    if (label) label.textContent = t('clear_all_confirm', { count: String(state.history.length) });
+    $('historyClearConfirm').hidden = false;
+  });
+  $('historyClearYes').addEventListener('click', async () => {
+    $('historyClearConfirm').hidden = true;
+    $('historyClearAll').hidden = false;
+    await clearAllHistory();
+  });
+  $('historyClearNo').addEventListener('click', () => {
+    $('historyClearConfirm').hidden = true;
+    $('historyClearAll').hidden = false;
+  });
+  $('historySearch').addEventListener('input', (e) => {
+    historyFilter.search = e.target.value;
+    renderHistoryPicker();
+  });
+  $('historyPeriod').addEventListener('change', (e) => {
+    historyFilter.period = e.target.value;
+    renderHistoryPicker();
+  });
+  $('historyEnable').addEventListener('change', async (e) => {
+    state.historyEnabled = e.target.checked;
+    await persistHistoryEnabled();
+  });
+}

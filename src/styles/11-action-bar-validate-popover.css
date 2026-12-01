@@ -1,0 +1,75 @@
+.action-bar {
+  grid-row: 5;
+  align-self: end;
+  z-index: 2;
+  display: flex;
+  gap: 10px;
+  padding: 18px 30px;
+  position: relative;
+  flex-wrap: wrap;
+  margin-right: var(--scrollbar-w, 0px);
+  background: var(--material-bar);
+  -webkit-backdrop-filter: var(--material-filter);
+  backdrop-filter: var(--material-filter);
+  border-radius: 0 0 0 14px;
+}
+.app-card.preview-off .action-bar { border-radius: 0 0 14px 14px; }
+html.desktop .action-bar { border-radius: 0; }
+.action-bar .btn-outline { background: var(--card); }
+
+.tabs { z-index: 1; }
+.tabs::after,
+.action-bar::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 10px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+.tabs::after { top: 100%; margin-top: 1px; background: linear-gradient(var(--scroll-edge), transparent); }
+.action-bar::before { bottom: 100%; background: linear-gradient(transparent, var(--scroll-edge)); }
+.form-col.edge-top .tabs::after,
+.form-col.edge-bottom .action-bar::before { opacity: 1; }
+
+.validate-popover {
+  position: absolute;
+  bottom: 64px;
+  left: 30px;
+  background: var(--material-menu);
+  -webkit-backdrop-filter: var(--material-filter-menu);
+  backdrop-filter: var(--material-filter-menu);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  box-shadow: var(--shadow-menu);
+  padding: 14px 16px;
+  width: 340px;
+  max-width: calc(100vw - 60px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 40;
+  font-size: 0.75rem;
+}
+.validate-popover:focus { outline: none; }
+.validate-popover .v-title { font-weight: 700; color: var(--text); }
+.validate-popover .v-ok    { color: var(--text-muted); }
+.validate-popover .v-warn  { color: var(--warn-text); }
+.validate-popover .v-foot  { font-size: 0.6875rem; color: var(--text-faint); margin-top: 4px; }
+
+.validate-popover .v-jump {
+  font-family: inherit;
+  font-size: inherit;
+  text-align: left;
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 3px;
+}
+.validate-popover .v-jump:hover { color: var(--accent-fg); }
+.validate-popover .v-blocking { color: var(--accent-fg); font-weight: 600; }
