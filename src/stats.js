@@ -49,7 +49,7 @@ export function snapshotNetTax(s) {
   if (isFiniteNum(s.net) && isFiniteNum(s.tax)) return { net: s.net, tax: s.tax };
   const items = s.form && Array.isArray(s.form.items) ? s.form.items : [];
   if (items.length === 0) return { net: round2(Number(s.total) || 0), tax: 0 };
-  const { net, tax } = computeTotals(items, s.form && s.form.taxmode);
+  const { net, tax } = computeTotals(items, (s.form && s.form.taxmode) || 'S');
   return { net, tax };
 }
 
