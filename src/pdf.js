@@ -75,11 +75,16 @@ export function makeDrawKit(pdfDoc, fonts, opts = {}) {
       let current = '';
       for (const word of words) {
         const test = current ? current + ' ' + word : word;
-        if (widthAt(test, font, size) > maxWidth && current) {
-          result.push(current);
-          current = word;
-        } else {
-          current = test;
+        if (widthAt(test, font, size) <= maxWidth) { current = test; continue; }
+        if (current) result.push(current);
+        current = '';
+        for (const ch of word) {
+          if (current && widthAt(current + ch, font, size) > maxWidth) {
+            result.push(current);
+            current = ch;
+          } else {
+            current += ch;
+          }
         }
       }
       if (current) result.push(current);

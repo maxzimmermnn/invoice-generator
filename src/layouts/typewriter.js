@@ -42,14 +42,14 @@ export async function renderInvoiceTypewriter(pdfDoc, ctx) {
   drawLabel(tI('pdf_billed_to'), colBuyerX, topY);
   drawLabel(tI('pdf_from'), colSellerX, topY, 'right');
 
+  const partyColW = (contentW - 24) / 2;
+  const fitCol = (lines, font) => lines.flatMap(ln => wrapText(ln, font, SIZE_BODY, partyColW));
   let yBuyer = topY - RULE_NAME_GAP;
   let ySeller = topY - RULE_NAME_GAP;
-  if (buyer.name)  { drawText(buyer.name, colBuyerX, yBuyer, monoBold, SIZE_BODY); yBuyer -= LINE_H; }
-  if (buyer.name2) { drawText(buyer.name2, colBuyerX, yBuyer, monoBold, SIZE_BODY); yBuyer -= LINE_H; }
-  if (seller.name)  { drawTextRight(seller.name, colSellerX, ySeller, monoBold, SIZE_BODY); ySeller -= LINE_H; }
-  if (seller.name2) { drawTextRight(seller.name2, colSellerX, ySeller, monoBold, SIZE_BODY); ySeller -= LINE_H; }
-  for (const ln of buyerAddr)  { drawText(ln, colBuyerX, yBuyer, mono, SIZE_BODY); yBuyer -= LINE_TIGHT; }
-  for (const ln of sellerAddr) { drawTextRight(ln, colSellerX, ySeller, mono, SIZE_BODY); ySeller -= LINE_TIGHT; }
+  for (const ln of fitCol([buyer.name, buyer.name2], monoBold)) { drawText(ln, colBuyerX, yBuyer, monoBold, SIZE_BODY); yBuyer -= LINE_H; }
+  for (const ln of fitCol([seller.name, seller.name2], monoBold)) { drawTextRight(ln, colSellerX, ySeller, monoBold, SIZE_BODY); ySeller -= LINE_H; }
+  for (const ln of fitCol(buyerAddr, mono))  { drawText(ln, colBuyerX, yBuyer, mono, SIZE_BODY); yBuyer -= LINE_TIGHT; }
+  for (const ln of fitCol(sellerAddr, mono)) { drawTextRight(ln, colSellerX, ySeller, mono, SIZE_BODY); ySeller -= LINE_TIGHT; }
 
   const headerBottom = Math.min(yBuyer, ySeller) - 14;
   drawRule(headerBottom, 0.4, M_L, colRight);

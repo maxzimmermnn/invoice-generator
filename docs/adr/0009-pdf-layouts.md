@@ -14,6 +14,10 @@
 
 The embedded fonts are subsets. Tab, U+202F (narrow no-break space, French number formatting) and U+2009 (thin space) have no glyph, so the draw kit maps them to a plain space in `widthAt`, `wrapText` and `drawText` (`pdfText()` in helpers.js, which also drops the other C0 control characters, as `xmlEsc()` does), and measuring and drawing agree. Every other character the chosen font lacks (ł Ś Ż İ Š č, Cyrillic, …) is a blocking problem that lists them ([ADR 10](0010-validation.md)).
 
+### Wrapping
+
+`wrapText()` breaks at spaces and **hard-breaks a word wider than the column** at the character that would overflow (trivial with monospace), so a long URL in a description no longer runs over quantity and price. Party names and address lines are wrapped to their column too: Modern wraps buyer and seller names to the address column widths, and Typewriter wraps both columns to half the content width (minus a gutter), because its right-aligned seller block otherwise collided with a long buyer line.
+
 ### Justified paragraphs
 
 `drawJustifiedLines()` stretches each wrapped line to fill the width by adding equal space between words. Three kinds of line stay left-aligned: the last line of a paragraph (otherwise a final "law)." gets spread across the page), single-word lines, and lines whose words already overflow. This works with monospace fonts because pdf-lib places each word at a fractional x position. `drawJustifiedParagraphs()` justifies paragraph by paragraph (split on hard line breaks), so each paragraph's last line stays left-aligned. It uses the same number of rows as `wrapText()`.
