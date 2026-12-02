@@ -187,7 +187,7 @@ export async function renderInvoiceDIN5008(pdfDoc, ctx) {
     drawTextRight(fmtMoney(totals.net), cTotalRight, yy, mono, SIZE);
     yy -= LINE;
     if (mode === 'S') {
-      const vatGroups = Object.values(totals.groups || {}).filter(g => g.basis > 0);
+      const vatGroups = Object.values(totals.groups || {}).filter(g => g.basis !== 0);
       for (const g of vatGroups) {
         const rateStr = g.rate % 1 === 0 ? String(g.rate) : fmt(g.rate);
         drawTextRight(`${tI('total_tax_S')} ${rateStr}%:`, totalLabelX, yy, mono, SIZE);

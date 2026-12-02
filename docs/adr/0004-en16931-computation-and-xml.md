@@ -32,6 +32,10 @@ Invoices are Factur-X / ZUGFeRD EN 16931 (Comfort). A validator rejects totals t
 - **AE** (reverse charge): BR-AE-02 requires the seller VAT ID (BT-31). BT-32 and BT-63 would also satisfy the rule, but the app has no fields for them, and SIRET maps to BT-30 (legal registration), which is not a substitute. BR-AE-04 requires the buyer VAT ID (BT-48), and nothing can stand in for it. Both block emission.
 - **Reverse-charge footnote heuristic.** If a picked footnote preset reads like a reverse-charge note (`reverse charge|autoliquidation|steuerschuldnerschaft`) but lacks the legal sentence (`Art. 196`), the sentence is prepended in the invoice language.
 
+### Negative amounts
+
+BR-27 forbids a negative item net price, so a negative unit price is a blocking problem whose message points to a negative quantity instead. A negative line total from a negative quantity (a discount or credit line) is valid and stays advice. All three layouts print every VAT group whose basis is not zero, negative ones included, so the PDF's breakdown matches the XML.
+
 ### Countries
 
 EN 16931 `CountryID` is ISO 3166-1 alpha-2 only. A typed alpha-3 code (DEU/FRA/USA) is collapsed to alpha-2 when the field loses focus, so what the user sees matches what is saved. It is also converted again before XML emission. Unknown but well-formed two-letter codes pass through. Inline VAT-ID validation also accepts an alpha-3 country that hasn't been collapsed yet, so the strict per-country pattern still applies while the field waits for its blur.

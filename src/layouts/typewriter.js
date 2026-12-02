@@ -176,7 +176,7 @@ export async function renderInvoiceTypewriter(pdfDoc, ctx) {
     drawTextRight(fmtMoney(totals.net), cTotalRight, yy, mono, SIZE_BODY);
     yy -= LINE_H * 1.4;
     if (mode === 'S') {
-      const vatGroups = Object.values(totals.groups || {}).filter(g => g.basis > 0);
+      const vatGroups = Object.values(totals.groups || {}).filter(g => g.basis !== 0);
       for (const g of vatGroups) {
         const rateStr = g.rate % 1 === 0 ? String(g.rate) : fmt(g.rate);
         const vatLine = `${tI('total_tax_S')} ${rateStr}%`;

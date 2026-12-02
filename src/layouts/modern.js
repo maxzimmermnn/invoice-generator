@@ -209,7 +209,7 @@ export async function renderInvoiceModern(pdfDoc, ctx) {
     drawTextRight(fmtMoney(totals.net), valueXRight, yy, mono, SIZE_BODY);
     yy -= LINE * 1.1;
     const vatGroups = mode === 'S'
-      ? Object.values(totals.groups || {}).filter(g => g.basis > 0)
+      ? Object.values(totals.groups || {}).filter(g => g.basis !== 0)
       : [];
     if (vatGroups.length > 0) {
       for (const g of vatGroups) {

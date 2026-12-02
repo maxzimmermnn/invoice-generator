@@ -107,7 +107,6 @@ function numberConflictProblem(invoice) {
 
 export function collectInvoiceProblems(invoice = collectInvoice()) {
   const { mode, seller, buyer, items } = invoice;
-  const nums = items.map(it => (Number(it.qty) || 0) * (Number(it.price) || 0));
   const iban = seller.iban;
   return [
     { bad: !invoice.number, key: 'validate_missing_number', field: 'r_number', blocking: true },
@@ -122,7 +121,8 @@ export function collectInvoiceProblems(invoice = collectInvoice()) {
     { bad: items.length === 0, key: 'validate_missing_items', tab: 'items', blocking: true },
     { bad: mode === 'S' && items.some(it => (Number(it.vat) || 0) === 0), key: 'validate_s_zero_rate', tab: 'items', blocking: true },
     { bad: mode === 'S' && !seller.vat, key: 'validate_recommend_seller_vat', field: 's_vat' },
-    { bad: !nums.every(x => x >= 0), key: 'validate_negative_amounts', tab: 'items' },
+    { bad: items.some(it => (Number(it.price) || 0) < 0), key: 'validate_negative_price', tab: 'items', blocking: true },
+    { bad: items.some(it => (Number(it.price) || 0) >= 0 && (Number(it.qty) || 0) < 0), key: 'validate_negative_amounts', tab: 'items' },
     { bad: !!iban && !isValidIBAN(iban), key: 'validate_invalid_iban', field: 's_iban' },
   ].filter(p => p.bad);
 }
