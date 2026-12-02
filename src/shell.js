@@ -9,7 +9,7 @@ import { THEME_KEY } from './i18n.js';
 import { requestDuplicateLast, resetNewInvoiceConfirm } from './invoice.js';
 import { _removeConfirmBtn, resetRemoveConfirm } from './items.js';
 import { _tipOwner, hideTooltip, layer } from './layers.js';
-import { isModalOpen } from './modals.js';
+import { closeModal, isModalOpen, topModal } from './modals.js';
 import { ElementMotion } from './motion.js';
 import { closeOnboarding } from './onboarding.js';
 import { closePastInvoiceModal } from './past-invoices.js';
@@ -19,6 +19,17 @@ import { store } from './storage.js';
 import { closeYoYBackfillModal } from './yoy.js';
 
 const TAB_KEYS = ['buyer', 'items', 'details'];
+const MODAL_CLOSERS = {
+  embedModal: () => closeEmbedModal(),
+  onboardingModal: () => closeOnboarding(),
+  updateModal: () => closeUpdateModal(),
+  backupModal: () => closeBackupModal(),
+  yoyBackfillModal: () => closeYoYBackfillModal(),
+  pastInvoiceModal: () => closePastInvoiceModal(),
+  helpModal: () => closeHelpModal(),
+  statsModal: () => (statsBuyerDrillDown ? setStatsBuyerDrillDown(null) : closeStatsModal()),
+  historyModal: () => closeHistoryModal(),
+};
 const IS_MAC = /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent || '');
 
 let _activeTabKey = null;
@@ -181,23 +192,16 @@ export function setupShell() {
 
     if (e.key === 'Escape') {
       if (_tipOwner) { hideTooltip(); return; }
-      const isOpen = (id) => { const m = $(id); return m && m.classList.contains('open'); };
-      if (isOpen('embedModal')) { closeEmbedModal(); return; }
+      const top = topModal();
+      if (top) {
+        const close = MODAL_CLOSERS[top.id];
+        if (close) close();
+        else closeModal(top);
+        return;
+      }
       if (isValidatePopoverOpen()) { closeValidatePopover(); return; }
       if (isOverflowMenuOpen()) { closeOverflowMenu(); return; }
       if (isSellerMenuOpen()) { closeSellerMenu(); return; }
-      if (isOpen('onboardingModal')) { closeOnboarding(); return; }
-      if (isOpen('updateModal')) { closeUpdateModal(); return; }
-      if (isOpen('backupModal')) { closeBackupModal(); return; }
-      if (isOpen('yoyBackfillModal')) { closeYoYBackfillModal(); return; }
-      if (isOpen('pastInvoiceModal')) { closePastInvoiceModal(); return; }
-      if (isOpen('helpModal')) { closeHelpModal(); return; }
-      if (isOpen('statsModal')) {
-        if (statsBuyerDrillDown) { setStatsBuyerDrillDown(null); return; }
-        closeStatsModal();
-        return;
-      }
-      if (isOpen('historyModal')) { closeHistoryModal(); return; }
       if (resetNewInvoiceConfirm()) { $('newInvoice').focus(); return; }
       if (_removeConfirmBtn) resetRemoveConfirm();
       return;
@@ -212,12 +216,12 @@ export function setupShell() {
       if (!isModalOpen()) requestDuplicateLast();
       return;
     }
-    if (e.key === '?' && !isTyping) {
+    if (e.key === '?' && !isTyping && !isModalOpen()) {
       e.preventDefault();
       openHelpModal();
       return;
     }
-    if (!isTyping && !mod && (e.key === '1' || e.key === '2' || e.key === '3')) {
+    if (!isTyping && !mod && !isModalOpen() && (e.key === '1' || e.key === '2' || e.key === '3')) {
       const map = { 1: 'buyer', 2: 'items', 3: 'details' };
       setActiveTab(map[e.key]);
     }

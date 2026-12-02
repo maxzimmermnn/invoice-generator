@@ -56,6 +56,10 @@ export function isModalOpen() {
   return _modalStack.length > 0;
 }
 
+export function topModal() {
+  return _modalStack.length ? _modalStack[_modalStack.length - 1].modal : null;
+}
+
 export function openModal(modal) {
   if (!modal || _modalStack.some(e => e.modal === modal)) return;
   const box = _dialogBoxOf(modal);
