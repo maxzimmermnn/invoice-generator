@@ -439,7 +439,9 @@ export function setStatsBuyerDrillDown(name) {
 
 function csvField(v) {
   if (v === null || v === undefined) return '""';
-  return '"' + String(v).replace(/"/g, '""') + '"';
+  let text = String(v);
+  if (/^[=+\-@\t\r]/.test(text) && !/^-?\d+(,\d+)?$/.test(text)) text = "'" + text;
+  return '"' + text.replace(/"/g, '""') + '"';
 }
 
 function buildCSV(headers, rows) {
@@ -450,7 +452,7 @@ function buildCSV(headers, rows) {
 }
 
 function csvNum(n) {
-  return (Math.round((Number(n) || 0) * 100) / 100).toFixed(2);
+  return round2(Number(n) || 0).toFixed(2).replace('.', ',');
 }
 
 async function exportOverviewCSV() {
