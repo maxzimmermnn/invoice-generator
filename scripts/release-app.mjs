@@ -14,9 +14,13 @@ const tag = `v${version}`;
 const env = { ...process.env };
 env.TAURI_SIGNING_PRIVATE_KEY ||= join(homedir(), '.tauri', 'invoice-generator.key');
 env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD ??= '';
-if (!env.TAURI_SIGNING_PRIVATE_KEY.includes('\n') && !existsSync(env.TAURI_SIGNING_PRIVATE_KEY)) {
-  console.error(`Signing key not found: ${env.TAURI_SIGNING_PRIVATE_KEY}`);
-  process.exit(1);
+const signingKey = env.TAURI_SIGNING_PRIVATE_KEY;
+if (/^[/~]/.test(signingKey) || signingKey.endsWith('.key')) {
+  env.TAURI_SIGNING_PRIVATE_KEY = signingKey.replace(/^~(?=\/)/, homedir());
+  if (!existsSync(env.TAURI_SIGNING_PRIVATE_KEY)) {
+    console.error('Signing key file not found (path from TAURI_SIGNING_PRIVATE_KEY).');
+    process.exit(1);
+  }
 }
 
 execSync('npx tauri build --bundles app,dmg', { stdio: 'inherit', env });
