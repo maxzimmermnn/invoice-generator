@@ -601,6 +601,7 @@
 }
 .ob-preview #obNumberPreview { font-size: 0.8125rem; color: var(--text); display: flex; flex-direction: column; gap: 4px; }
 #obStep2 .token-chip-row { margin-top: 12px; }
+.ob-warning { margin: 12px 0 0; }
 
 .embed-modal-content { width: 460px; }
 .drop {
