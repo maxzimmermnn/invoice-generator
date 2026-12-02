@@ -2,6 +2,7 @@ export const $ = (id) => document.getElementById(id);
 export const nullishToString = (value, fallback = '') => (value === undefined || value === null) ? fallback : String(value);
 export const esc = (s) => nullishToString(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
 export const xmlEsc = (s) => esc(nullishToString(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, ''));
+export const pdfText = (text) => nullishToString(text).replace(/[\t\u202F\u2009]/g, ' ').replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, '');
 export const normalizeVatId = (v) => nullishToString(v).replace(/\s+/g, '').toUpperCase();
 export const dateCompact = (iso) => iso ? iso.replace(/-/g, '') : '';
 export function parseInvoiceDate(iso) {

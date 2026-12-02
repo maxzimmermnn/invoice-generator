@@ -12,7 +12,7 @@
 
 ### Characters the fonts can't draw
 
-The embedded fonts are subsets. Tab, U+202F (narrow no-break space, French number formatting) and U+2009 (thin space) have no glyph, so the draw kit maps them to a plain space in `widthAt`, `wrapText` and `drawText` (`pdfText()`), and measuring and drawing agree.
+The embedded fonts are subsets. Tab, U+202F (narrow no-break space, French number formatting) and U+2009 (thin space) have no glyph, so the draw kit maps them to a plain space in `widthAt`, `wrapText` and `drawText` (`pdfText()` in helpers.js, which also drops the other C0 control characters, as `xmlEsc()` does), and measuring and drawing agree. Every other character the chosen font lacks (ł Ś Ż İ Š č, Cyrillic, …) is a blocking problem that lists them ([ADR 10](0010-validation.md)).
 
 ### Justified paragraphs
 

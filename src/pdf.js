@@ -1,7 +1,7 @@
 import { AFRelationship, PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRef, PDFString, rgb } from 'pdf-lib';
 import { countryName } from './countries.js';
 import { loadInvoiceFonts } from './font-loader.js';
-import { currencySymbol, xmlEsc } from './helpers.js';
+import { currencySymbol, pdfText, xmlEsc } from './helpers.js';
 import { tInvoice } from './i18n.js';
 import { collectInvoice } from './invoice.js';
 import { DEFAULT_LAYOUT, LAYOUTS } from './layouts.js';
@@ -52,8 +52,6 @@ async function buildInvoiceContext(pdfDoc, invoice) {
     tInvoice,
   };
 }
-
-export const pdfText = (text) => String(text).replace(/[\t\u202F\u2009]/g, ' ');
 
 export function makeDrawKit(pdfDoc, fonts, opts = {}) {
   const { mono, monoBold, synthBold } = fonts;

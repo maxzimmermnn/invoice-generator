@@ -22,9 +22,8 @@ function base64ToBytes(b64) {
   return out;
 }
 
-export async function loadInvoiceFonts(pdfDoc, fontKey) {
-  const key = FONT_OPTIONS[fontKey] ? fontKey : DEFAULT_FONT_KEY;
-  if (!_fontDataCache[key]) {
+function decodeFontTables(key) {
+  if (_fontDataCache[key] === undefined) {
     try {
       const data = FONT_DATA[key];
       if (!data) throw new Error('font data missing for ' + key);
@@ -37,7 +36,32 @@ export async function loadInvoiceFonts(pdfDoc, fontKey) {
       _fontDataCache[key] = false;
     }
   }
-  const fontTables = _fontDataCache[key];
+  return _fontDataCache[key];
+}
+
+const _charsetCache = {};
+
+export function fontCharacterSet(fontKey) {
+  const key = FONT_OPTIONS[fontKey] ? fontKey : DEFAULT_FONT_KEY;
+  if (_charsetCache[key] !== undefined) return _charsetCache[key];
+  const tables = decodeFontTables(key);
+  let set = null;
+  if (tables) {
+    try {
+      const bold = new Set(fontkit.create(tables.bold).characterSet);
+      set = new Set(fontkit.create(tables.reg).characterSet.filter(cp => bold.has(cp)));
+    } catch (e) {
+      console.warn(`Font "${key}" character set unavailable:`, e);
+    }
+  }
+  _charsetCache[key] = set;
+  return set;
+}
+
+export async function loadInvoiceFonts(pdfDoc, fontKey) {
+  const key = FONT_OPTIONS[fontKey] ? fontKey : DEFAULT_FONT_KEY;
+  fontCharacterSet(key);
+  const fontTables = decodeFontTables(key);
   if (fontTables && fontTables.reg) {
     pdfDoc.registerFontkit(fontkit);
     const mono     = await pdfDoc.embedFont(fontTables.reg,  { subset: true });

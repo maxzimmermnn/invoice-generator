@@ -1,5 +1,6 @@
 import { normalizeCountry } from './countries.js';
-import { $, esc, isValidIBAN, parseInvoiceDate } from './helpers.js';
+import { DEFAULT_FONT_KEY, fontCharacterSet, FONT_OPTIONS } from './font-loader.js';
+import { $, esc, isValidIBAN, nullishToString, parseInvoiceDate, pdfText } from './helpers.js';
 import { findNumberConflict } from './history.js';
 import { CURRENT_LANG, t } from './i18n.js';
 import { collectInvoice } from './invoice.js';
@@ -92,6 +93,31 @@ function formatSnapDate(snap) {
   try { return parseInvoiceDate(iso).toLocaleDateString(CURRENT_LANG); } catch { return iso; }
 }
 
+function printedTexts(invoice) {
+  return [
+    ...Object.values(invoice.seller || {}),
+    ...Object.values(invoice.buyer || {}),
+    invoice.number, invoice.project, invoice.category,
+    ...Object.values(invoice.texts || {}),
+    ...(invoice.items || []).map(it => it.desc),
+  ];
+}
+
+function unsupportedCharsProblem(invoice) {
+  const charset = fontCharacterSet(invoice.font);
+  if (!charset) return { bad: false };
+  const missing = new Set();
+  for (const text of printedTexts(invoice)) {
+    for (const ch of pdfText(nullishToString(text))) {
+      if (ch !== '\n' && !charset.has(ch.codePointAt(0))) missing.add(ch);
+    }
+  }
+  if (missing.size === 0) return { bad: false };
+  const font = (FONT_OPTIONS[invoice.font] || FONT_OPTIONS[DEFAULT_FONT_KEY]).label;
+  const chars = [...missing].slice(0, 20).join(' ') + (missing.size > 20 ? ' …' : '');
+  return { bad: true, key: 'validate_unsupported_chars', vars: { font, chars }, tab: 'details', blocking: true };
+}
+
 function numberConflictProblem(invoice) {
   const conflict = findNumberConflict(invoice);
   if (!conflict) return { bad: false };
@@ -111,6 +137,7 @@ export function collectInvoiceProblems(invoice = collectInvoice()) {
   return [
     { bad: !invoice.number, key: 'validate_missing_number', field: 'r_number', blocking: true },
     numberConflictProblem(invoice),
+    unsupportedCharsProblem(invoice),
     { bad: !invoice.date, key: 'validate_missing_date', field: 'r_date', blocking: true },
     { bad: !seller.name, key: 'validate_missing_seller_name', field: 's_name', blocking: true },
     { bad: !buyer.name, key: 'validate_missing_buyer_name', field: 'b_name', blocking: true },
