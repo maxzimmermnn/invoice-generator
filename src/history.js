@@ -105,9 +105,19 @@ export async function recordHistoryEntry(invoice, mode = 'exported') {
   if (!state.historyEnabled) return;
   const snap = buildHistorySnapshot(invoice);
   snap.status = mode;
-  state.history.unshift(snap);
-  if (state.history.length > HISTORY_LIMIT) {
-    state.history.length = HISTORY_LIMIT;
+  const number = nullishToString(snap.number).trim();
+  const buyer = buyerKey(snap.buyerName);
+  const existing = number
+    ? state.history.findIndex(s => nullishToString(s.number).trim() === number
+      && buyerKey(s.buyerName ?? s.form?.buyer?.name) === buyer)
+    : -1;
+  if (existing >= 0) {
+    state.history[existing] = snap;
+  } else {
+    state.history.unshift(snap);
+    if (state.history.length > HISTORY_LIMIT) {
+      state.history.length = HISTORY_LIMIT;
+    }
   }
   await persistHistory();
   renderHistoryPicker();
