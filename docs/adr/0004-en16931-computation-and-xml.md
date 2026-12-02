@@ -17,7 +17,7 @@ Invoices are Factur-X / ZUGFeRD EN 16931 (Comfort). A validator rejects totals t
 2. Per VAT group: `basis = Σ lineNet`, `categoryTax = round(basis × rate / 100)` (BR-CO-17).
 3. Header: line total = Σ lineNet = Σ basis; tax total = Σ categoryTax; grand = line total + tax total.
 
-`round2()` is also applied to running sums, to absorb floating-point drift on already-rounded inputs. `buildXML()` reuses `totals.groups` rather than regrouping, so the breakdown always matches the header summation.
+`round2()` rounds half away from zero, symmetric for negatives, via decimal-string shifting (`Math.round(abs + 'e2') + 'e-2'`), so a real half cent rounds up despite binary float error (42.50 × 19 % → 8.08, not 8.07). `round2()` is also applied to running sums, to absorb floating-point drift on already-rounded inputs. `buildXML()` reuses `totals.groups` rather than regrouping, so the breakdown always matches the header summation.
 
 ### Quantities and prices are held at two decimals
 
