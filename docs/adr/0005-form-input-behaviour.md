@@ -12,9 +12,12 @@
 
 ### Money and decimals
 
-- `parseMoneyInput()` accepts German (`1.234,56`) and English (`1,234.56`) styles and bare integers. The **last** `.` or `,` is the decimal separator and anything before it is grouping. The exception is a single separator followed by exactly three digits, which is read as grouping (`1.234` → 1234), because money in this app never has three decimals. Non-numeric input → 0.
+- **Two parsers** in `helpers.js`. Both strip spaces (including NBSP and U+202F) and currency symbols/codes. If both `.` and `,` occur, the **last** one is the decimal separator. A separator that occurs more than once is grouping.
+  - `parseMoney()` (unit prices, `parseMoneyInput()` for the YoY backfill): a single separator followed by exactly three digits is grouping (`1.500` → 1500), because money here never has three decimals, **unless the integer part is `0` or empty** (`0,125` → 0.125). Anything else is a decimal.
+  - `parseQuantity()`: the same, except a single separator is always a decimal (`1,500` hours → 1.5).
+  - Unparseable input returns `NaN`; `parseMoneyInput()` turns that into 0 for the backfill grid.
 - Price and quantity inputs are `type=text`, not `type=number`, so they accept a comma decimal regardless of the browser locale. `type=number` silently rejects whichever separator it doesn't expect, which made typing "12,50" look like it "broke the math".
-- During typing, item state only updates from a finite number, so intermediate states (empty, lone minus, trailing dot) don't flicker the totals to 0. On commit (blur/Enter) a cleared field becomes 0, and the text is normalised (`12,50` → `12.5`).
+- During typing, item state only updates from a finite number, so intermediate states (empty, lone minus, trailing dot) don't flicker the totals to 0. On commit (`change`, and before Enter adds a row and re-renders) a cleared field becomes 0 and the text is normalised (`12,50` → `12.5`). Input that can't be parsed **keeps the last committed value** (not whatever an intermediate keystroke parsed to) and marks the field invalid, instead of writing 0; Enter then doesn't add a row.
 - **Quantity stepper.** A text field loses the native spinner, so `stepQty()` reimplements it for ArrowUp/ArrowDown and the arrow buttons. A step moves in whole units and snaps a fraction to the next whole number, as `type=number step=1` would, while typing still allows any decimal. The arrows appear only while the field has focus, never on hover alone, because a click aimed at the end of the number to place the caret would otherwise step the value. Their gutter is always reserved, and mirrored on the left, so the number never shifts and stays centred under its column header. Programmatic steps dispatch an `input` event so the value takes the same path as a keystroke.
 
 ### Item rows
