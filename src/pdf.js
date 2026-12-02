@@ -1,4 +1,4 @@
-import { AFRelationship, PDFDocument, PDFHexString, PDFName, PDFString, rgb } from 'pdf-lib';
+import { AFRelationship, PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRef, PDFString, rgb } from 'pdf-lib';
 import { countryName } from './countries.js';
 import { loadInvoiceFonts } from './font-loader.js';
 import { currencySymbol } from './helpers.js';
@@ -171,7 +171,66 @@ export function setPDFTrailerID(pdfDoc) {
   pdfDoc.context.trailerInfo.ID = pdfDoc.context.obj([idObj, idObj]);
 }
 
+const INVOICE_ATTACHMENT_NAMES = ['factur-x.xml', 'zugferd-invoice.xml'];
+
+function isInvoiceAttachmentName(obj) {
+  const name = obj instanceof PDFString || obj instanceof PDFHexString ? obj.decodeText() : '';
+  return INVOICE_ATTACHMENT_NAMES.includes(name.trim().toLowerCase());
+}
+
+function deleteFileSpec(context, ref) {
+  if (!(ref instanceof PDFRef)) return;
+  const spec = context.lookupMaybe(ref, PDFDict);
+  const ef = spec?.lookupMaybe(PDFName.of('EF'), PDFDict);
+  for (const key of ['F', 'UF']) {
+    const stream = ef?.get(PDFName.of(key));
+    if (stream instanceof PDFRef) context.delete(stream);
+  }
+  context.delete(ref);
+}
+
+function removeInvoiceAttachments(pdfDoc) {
+  const { catalog, context } = pdfDoc;
+  const removed = new Set();
+  const prune = (node, depth = 0) => {
+    const names = node.lookupMaybe(PDFName.of('Names'), PDFArray);
+    if (names) {
+      for (let i = names.size() - 2; i >= 0; i -= 2) {
+        if (!isInvoiceAttachmentName(names.lookup(i))) continue;
+        const ref = names.get(i + 1);
+        removed.add(String(ref));
+        names.remove(i + 1);
+        names.remove(i);
+        deleteFileSpec(context, ref);
+      }
+    }
+    const kids = node.lookupMaybe(PDFName.of('Kids'), PDFArray);
+    if (kids && depth < 32) {
+      for (let i = 0; i < kids.size(); i++) {
+        const kid = kids.lookupMaybe(i, PDFDict);
+        if (kid) prune(kid, depth + 1);
+      }
+    }
+  };
+  const embedded = catalog.lookupMaybe(PDFName.of('Names'), PDFDict)
+    ?.lookupMaybe(PDFName.of('EmbeddedFiles'), PDFDict);
+  if (embedded) prune(embedded);
+  const af = catalog.lookupMaybe(PDFName.of('AF'), PDFArray);
+  if (!af) return;
+  for (let i = af.size() - 1; i >= 0; i--) {
+    const ref = af.get(i);
+    const spec = af.lookupMaybe(i, PDFDict);
+    const named = spec && (isInvoiceAttachmentName(spec.lookup(PDFName.of('UF')))
+      || isInvoiceAttachmentName(spec.lookup(PDFName.of('F'))));
+    if (removed.has(String(ref)) || named) {
+      af.remove(i);
+      if (!removed.has(String(ref))) deleteFileSpec(context, ref);
+    }
+  }
+}
+
 export async function embedFacturXIntoPDF(pdfDoc, xml, invoice) {
+  removeInvoiceAttachments(pdfDoc);
   const xmlBytes = new TextEncoder().encode(xml);
   await pdfDoc.attach(xmlBytes, 'factur-x.xml', {
     mimeType: 'application/xml',
