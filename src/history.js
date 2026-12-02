@@ -7,8 +7,8 @@ import { CURRENT_LANG, setInvoiceLang, t } from './i18n.js';
 import { calcTotals, itemAmount, renderItems, updateItemsFreshHint } from './items.js';
 import { LAYOUTS } from './layouts.js';
 import { closeModal, openModal } from './modals.js';
-import { applyNextInvoiceNumber } from './numbering.js';
-import { HISTORY_ENABLED_KEY, HISTORY_KEY, HISTORY_LIMIT, state } from './state.js';
+import { applyNextInvoiceNumber, getNumberPattern, NUMBER_PATTERN_KEY, updateSuggestNumberChipPreview } from './numbering.js';
+import { COUNTER_KEY, HISTORY_ENABLED_KEY, HISTORY_KEY, HISTORY_LIMIT, state } from './state.js';
 import { filterByPeriod } from './stats.js';
 import { store } from './storage.js';
 import { flushBoilerplateSave } from './texts.js';
@@ -51,7 +51,7 @@ export function sanitizeHistory(list) {
 export async function loadHistory() {
   try {
     const v = store.get(HISTORY_KEY);
-    if (v) state.history = sanitizeHistory(JSON.parse(v));
+    state.history = v ? sanitizeHistory(JSON.parse(v)) : [];
   } catch (e) {
     console.warn('[erechnung] Failed to load history:', e?.message || e);
     state.history = [];
@@ -405,7 +405,25 @@ export function closeHistoryModal() {
   closeModal(modal);
 }
 
+async function syncFromOtherTab(e) {
+  if (e.storageArea !== localStorage) return;
+  const all = e.key === null;
+  if (all || e.key === HISTORY_KEY) {
+    await loadHistory();
+    renderHistoryPicker();
+    updateHistoryCountLabel();
+    renderBuyerNamesMemory();
+    updateDuplicateLastVisibility();
+  }
+  if (all || e.key === NUMBER_PATTERN_KEY) {
+    const field = $('r_number_pattern');
+    if (document.activeElement !== field) field.value = await getNumberPattern();
+  }
+  if (all || [HISTORY_KEY, COUNTER_KEY, NUMBER_PATTERN_KEY].includes(e.key)) await updateSuggestNumberChipPreview();
+}
+
 export function setupHistory() {
+  window.addEventListener('storage', syncFromOtherTab);
   $('openHistory').addEventListener('click', openHistoryModal);
   $('historyClose').addEventListener('click', closeHistoryModal);
   $('historyModal').addEventListener('click', (e) => {

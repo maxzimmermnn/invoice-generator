@@ -36,6 +36,10 @@ Invoice font, layout and invoice language each have exactly one copy (`state.fon
 - **Restoring never lowers the invoice counter.** The counter becomes the highest of the current counter, the backup's `last_invoice` and the highest `{counter}` found in the restored history (parsed with the restored pattern via `patternToCounterRegex()`). Restoring an older backup would otherwise hand out numbers that were already used. After the restore, the number field is cleared and refilled with the next number. The staged summary shows the backup's seller name, VAT ID, IBAN, BIC and last invoice number, and highlights each one that would change the current value ("IBAN changes: FR76… → DE89…"). A backup whose last number is older than the current one says the counter stays where it is.
 - Sections added in later backup format versions are optional. An older backup leaves the current values for those sections untouched. The preview width is carried even by the browser build (which has no divider), so a later export doesn't lose it.
 
+### Several tabs
+
+Two browser tabs share one `localStorage`. The app listens for the `storage` event (fired only in the *other* tabs) and reloads what guards invoice numbers: the history (and with it the duplicate-number check, the picker and "Duplicate last"), the counter and the number pattern, then refreshes the suggested-number chip. The pattern field is left alone while it has focus. Everything else (seller, buyers, texts, settings) is still read at startup only; the last tab to write wins. The desktop app has a single window, so this never fires there.
+
 ## Consequences
 
 Any new persisted key must be added to backup export, sanitize and import.
