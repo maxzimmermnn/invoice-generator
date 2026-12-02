@@ -1,4 +1,4 @@
-@media (max-width: 1023px) {
+@media not all and (min-width: 1024px) {
   .preview-col { display: none; }
   .form-col { min-width: 0; border-right: none; border-radius: 14px; }
   .action-bar { border-radius: 0 0 14px 14px; }
