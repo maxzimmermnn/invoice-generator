@@ -3,7 +3,7 @@ import { downloadBlob, IS_DESKTOP } from './desktop.js';
 import { applyDueDays, LAYOUT_KEY, setInvoiceFont, setInvoiceLayout } from './details.js';
 import { FILENAME_KEY, migrateLegacyFilenameTokens, updateFilenamePreview } from './filename.js';
 import { FONT_KEY, FONT_OPTIONS } from './font-loader.js';
-import { $, esc, isFiniteNum, isPlainObject, normalizeVatId, todayLocalISO } from './helpers.js';
+import { $, esc, isFiniteNum, isPlainObject, normalizeVatId, nullishToString, todayLocalISO } from './helpers.js';
 import { persistHistory, persistHistoryEnabled, updateDuplicateLastVisibility } from './history.js';
 import { effectiveInvoiceLang, INVOICE_LANG_KEY, LANG_KEY, setInvoiceLang, setLang, t, THEME_KEY } from './i18n.js';
 import { updateItemsFreshHint } from './items.js';
@@ -165,12 +165,44 @@ function sanitizeBackupPayload(raw) {
 
 let _pendingBackup = null;
 
-async function backupLastNumber(payload) {
-  const pattern = payload.number_pattern || await getNumberPattern();
-  const fromHistory = highestCounterIn((payload.history || []).map(h => h.number), pattern);
-  const counter = parseCounterValue(payload.last_invoice);
-  if (fromHistory.number && fromHistory.counter >= counter) return fromHistory.number;
-  return counter ? resolveNumberPattern(pattern, counter) : '—';
+async function lastNumberOf(counterValue, history, pattern) {
+  const fromHistory = highestCounterIn((history || []).map(h => h.number), pattern);
+  const counter = parseCounterValue(counterValue);
+  if (fromHistory.number && fromHistory.counter >= counter) return fromHistory;
+  return { counter, number: counter ? resolveNumberPattern(pattern, counter) : '' };
+}
+
+async function backupSummaryRows(payload) {
+  const current = state.seller || {};
+  const incoming = payload.seller || {};
+  const iban = (v) => nullishToString(v).replace(/\s/g, '').replace(/(.{4})/g, '$1 ').trim();
+  const currentPattern = await getNumberPattern();
+  const rows = [];
+  if (payload.seller) {
+    rows.push({ label: t('f_company'), from: current.name, to: incoming.name });
+    rows.push({ label: t('f_vat_short'), from: normalizeVatId(current.vat), to: normalizeVatId(incoming.vat) });
+    rows.push({ label: t('backup_label_iban'), from: iban(current.iban), to: iban(incoming.iban) });
+    rows.push({ label: t('backup_label_bic'), from: nullishToString(current.bic).trim(), to: nullishToString(incoming.bic).trim() });
+  }
+  const lastNow = await lastNumberOf(store.get(COUNTER_KEY), state.history, currentPattern);
+  const lastBackup = await lastNumberOf(payload.last_invoice, payload.history, payload.number_pattern || currentPattern);
+  rows.push({
+    label: t('backup_label_last_number'),
+    from: lastNow.number,
+    to: lastBackup.number,
+    kept: lastNow.counter > lastBackup.counter,
+  });
+  return rows.map(({ label, from, to, kept }) => {
+    const value = nullishToString(to).trim();
+    const before = nullishToString(from).trim();
+    if (kept) {
+      return `<div>${esc(t('backup_last_number_kept', { label, value: value || '—', current: before }))}</div>`;
+    }
+    if (before && value !== before) {
+      return `<div class="backup-diff">${esc(t('backup_change_line', { label, from: before, to: value || '—' }))}</div>`;
+    }
+    return `<div>${esc(t('backup_field_line', { label, value: value || '—' }))}</div>`;
+  }).join('');
 }
 
 async function stageBackupImport(file) {
@@ -187,14 +219,11 @@ async function stageBackupImport(file) {
     _pendingBackup = { payload, issues };
     const summary = document.getElementById('backupPendingSummary');
     if (summary) {
-      const sellerName = (payload.seller && payload.seller.name) || '—';
       const buyerCount = Array.isArray(payload.buyers) ? payload.buyers.length : 0;
       const historyCount = Array.isArray(payload.history) ? payload.history.length : 0;
-      summary.innerHTML = [
-        esc(t('backup_seller_line', { name: sellerName })),
+      summary.innerHTML = await backupSummaryRows(payload) + [
         esc(t('backup_buyers_line', { n: String(buyerCount) })),
         esc(t('backup_history_line', { n: String(historyCount) })),
-        esc(t('backup_last_number_line', { number: await backupLastNumber(payload) })),
       ].map(s => `<div>${s}</div>`).join('');
     }
     const warnBox = document.getElementById('backupPendingWarnings');

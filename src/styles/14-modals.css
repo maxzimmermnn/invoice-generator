@@ -529,6 +529,7 @@
 }
 .backup-pending-title { font-weight: 600; color: var(--text); }
 .backup-pending-warnings { font-size: 0.6875rem; color: var(--warn-text); }
+.backup-diff { color: var(--warn-text); font-weight: 600; }
 .backup-pending-actions {
   display: flex;
   gap: 8px;
