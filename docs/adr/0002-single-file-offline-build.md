@@ -18,4 +18,4 @@ The browser build is distributed as a single HTML file that must work from the f
 ## Consequences
 
 - New dependencies cost bundle size directly, so prefer none.
-- If a WOFF fails to decode, PDF generation falls back to pdf-lib's built-in Courier, which needs no data.
+- If a WOFF fails to decode, PDF generation falls back to pdf-lib's built-in Courier, which needs no data, so the **preview** still renders. **Export is blocked** (`validate_font_unavailable`, through `isFontDecodable()`), because a standard-14 font isn't embedded and the result would fail PDF/A. Like the unsupported-character check, the problem sits in the shared problem list, so it also stops an XML-only export; a broken bundled font is a build defect, not a case worth a separate code path.

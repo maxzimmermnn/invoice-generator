@@ -1,5 +1,5 @@
 import { normalizeCountry } from './countries.js';
-import { DEFAULT_FONT_KEY, fontCharacterSet, FONT_OPTIONS } from './font-loader.js';
+import { DEFAULT_FONT_KEY, fontCharacterSet, FONT_OPTIONS, isFontDecodable } from './font-loader.js';
 import { $, esc, isValidIBAN, nullishToString, parseInvoiceDate, pdfText } from './helpers.js';
 import { findNumberConflict } from './history.js';
 import { CURRENT_LANG, t } from './i18n.js';
@@ -104,6 +104,10 @@ function printedTexts(invoice) {
 }
 
 function unsupportedCharsProblem(invoice) {
+  const font = (FONT_OPTIONS[invoice.font] || FONT_OPTIONS[DEFAULT_FONT_KEY]).label;
+  if (!isFontDecodable(invoice.font)) {
+    return { bad: true, key: 'validate_font_unavailable', vars: { font }, tab: 'details', blocking: true };
+  }
   const charset = fontCharacterSet(invoice.font);
   if (!charset) return { bad: false };
   const missing = new Set();
@@ -113,7 +117,6 @@ function unsupportedCharsProblem(invoice) {
     }
   }
   if (missing.size === 0) return { bad: false };
-  const font = (FONT_OPTIONS[invoice.font] || FONT_OPTIONS[DEFAULT_FONT_KEY]).label;
   const chars = [...missing].slice(0, 20).join(' ') + (missing.size > 20 ? ' …' : '');
   return { bad: true, key: 'validate_unsupported_chars', vars: { font, chars }, tab: 'details', blocking: true };
 }

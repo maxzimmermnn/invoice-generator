@@ -39,6 +39,10 @@ function decodeFontTables(key) {
   return _fontDataCache[key];
 }
 
+export function isFontDecodable(fontKey) {
+  return Boolean(decodeFontTables(FONT_OPTIONS[fontKey] ? fontKey : DEFAULT_FONT_KEY));
+}
+
 const _charsetCache = {};
 
 export function fontCharacterSet(fontKey) {
