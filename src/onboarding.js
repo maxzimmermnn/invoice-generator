@@ -1,6 +1,6 @@
 import { openBackupModal } from './backup.js';
 import { updateFilenamePreview } from './filename.js';
-import { $, esc } from './helpers.js';
+import { $, esc, normalizeVatId } from './helpers.js';
 import { t } from './i18n.js';
 import { refreshInlineValidation } from './inline-validation.js';
 import { closeModal, openModal } from './modals.js';
@@ -104,7 +104,7 @@ export function setupOnboarding() {
     }
     const entered = {
       name: $('ob_company').value.trim(),
-      vat: $('ob_vat').value.trim(),
+      vat: normalizeVatId($('ob_vat').value),
       country: $('ob_country').value.trim(),
       iban: $('ob_iban').value.trim(),
     };

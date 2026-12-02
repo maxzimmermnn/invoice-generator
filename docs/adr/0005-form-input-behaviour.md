@@ -21,6 +21,10 @@
 
 - Enter in description, unit price or VAT inserts a new row right after the current one and focuses its description. Quantity is excluded on purpose because Up/Down already act there. Cmd/Ctrl+Enter passes through as the global "create PDF" shortcut.
 
+### VAT IDs are normalised where they are stored
+
+`normalizeVatId()` removes all whitespace and upper-cases. It runs on every path that stores a VAT ID (`normalizeSeller()`, which covers the seller form, onboarding and backup import; `collectBuyer()`; buyers restored from a backup), and `buildXML()` applies it again on output. A lower-case `de123456789` used to reach the XML and fail BR-CO-09 while the inline validator, which normalises only for its check, showed the field as valid.
+
 ### Country and VAT defaults
 
 - Defaults are deliberately asymmetric: seller country **DE**, buyer country **FR**. The app was first built for a German seller billing French clients, and users elsewhere overwrite both on first use.

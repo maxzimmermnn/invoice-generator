@@ -1,6 +1,7 @@
 export const $ = (id) => document.getElementById(id);
 export const nullishToString = (value, fallback = '') => (value === undefined || value === null) ? fallback : String(value);
 export const esc = (s) => nullishToString(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+export const normalizeVatId = (v) => nullishToString(v).replace(/\s+/g, '').toUpperCase();
 export const dateCompact = (iso) => iso ? iso.replace(/-/g, '') : '';
 export function parseInvoiceDate(iso) {
   if (!iso) return new Date(NaN);

@@ -1,6 +1,6 @@
 import { collectInvoiceProblems, problemText } from './checklist.js';
 import { normalizeCountry } from './countries.js';
-import { dateCompact, esc } from './helpers.js';
+import { dateCompact, esc, normalizeVatId } from './helpers.js';
 import { tInvoice } from './i18n.js';
 import { collectInvoice } from './invoice.js';
 import { round2 } from './utils.js';
@@ -131,7 +131,7 @@ export function buildXML(invoice = collectInvoice()) {
         </ram:PostalTradeAddress>
         ${seller.vat && mode !== 'O' ? `
         <ram:SpecifiedTaxRegistration>
-          <ram:ID schemeID="VA">${esc(seller.vat)}</ram:ID>
+          <ram:ID schemeID="VA">${esc(normalizeVatId(seller.vat))}</ram:ID>
         </ram:SpecifiedTaxRegistration>` : ''}
       </ram:SellerTradeParty>
       <ram:BuyerTradeParty>
@@ -155,7 +155,7 @@ export function buildXML(invoice = collectInvoice()) {
         </ram:PostalTradeAddress>
         ${buyer.vat && mode !== 'O' ? `
         <ram:SpecifiedTaxRegistration>
-          <ram:ID schemeID="VA">${esc(buyer.vat)}</ram:ID>
+          <ram:ID schemeID="VA">${esc(normalizeVatId(buyer.vat))}</ram:ID>
         </ram:SpecifiedTaxRegistration>` : ''}
       </ram:BuyerTradeParty>
     </ram:ApplicableHeaderTradeAgreement>

@@ -1,5 +1,5 @@
 import { updateFilenamePreview } from './filename.js';
-import { $, currencySymbol, esc, nullishToString, parseInvoiceDate } from './helpers.js';
+import { $, currencySymbol, esc, normalizeVatId, nullishToString, parseInvoiceDate } from './helpers.js';
 import { t } from './i18n.js';
 import { refreshInlineValidation } from './inline-validation.js';
 import { schedulePreviewRender } from './preview.js';
@@ -16,7 +16,7 @@ export function collectBuyer() {
     zip: $('b_zip').value.trim(),
     city: $('b_city').value.trim(),
     country: $('b_country').value.trim().toUpperCase(),
-    vat: $('b_vat').value.trim(),
+    vat: normalizeVatId($('b_vat').value),
     email: $('b_email').value.trim(),
     phone: $('b_phone').value.trim(),
     siret: $('b_siret').value.trim(),

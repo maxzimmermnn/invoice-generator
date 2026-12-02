@@ -3,7 +3,7 @@ import { downloadBlob, IS_DESKTOP } from './desktop.js';
 import { applyDueDays, LAYOUT_KEY, setInvoiceFont, setInvoiceLayout } from './details.js';
 import { FILENAME_KEY, migrateLegacyFilenameTokens, updateFilenamePreview } from './filename.js';
 import { FONT_KEY, FONT_OPTIONS } from './font-loader.js';
-import { $, esc, isFiniteNum, isPlainObject, todayLocalISO } from './helpers.js';
+import { $, esc, isFiniteNum, isPlainObject, normalizeVatId, todayLocalISO } from './helpers.js';
 import { persistHistory, persistHistoryEnabled, updateDuplicateLastVisibility } from './history.js';
 import { effectiveInvoiceLang, INVOICE_LANG_KEY, LANG_KEY, setInvoiceLang, setLang, t, THEME_KEY } from './i18n.js';
 import { updateItemsFreshHint } from './items.js';
@@ -256,7 +256,7 @@ async function applyBackupPayload(payload, issues) {
       applyBoilerplate(legacyBoilerplate);
     }
     if (Array.isArray(payload.buyers)) {
-      state.buyers = payload.buyers;
+      state.buyers = payload.buyers.map(b => (b.vat === undefined ? b : { ...b, vat: normalizeVatId(b.vat) }));
       ensureBuyerIds(state.buyers);
       store.set(BUYERS_KEY, JSON.stringify(state.buyers));
       renderBuyerPicker();
