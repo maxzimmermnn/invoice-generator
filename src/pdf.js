@@ -286,7 +286,7 @@ function injectFacturXMP(pdfDoc, conformance, meta = {}) {
 <?xpacket end="w"?>`;
 
   const { context, catalog } = pdfDoc;
-  const metadataStream = context.flateStream(xmp, {
+  const metadataStream = context.flateStream(new TextEncoder().encode(xmp), {
     Type: 'Metadata',
     Subtype: 'XML',
   });
