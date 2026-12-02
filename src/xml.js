@@ -91,7 +91,7 @@ export function buildXML(invoice = collectInvoice()) {
   const notesXML = (mode !== 'S' || note) ? `
     <ram:IncludedNote>
       <ram:Content>${xmlEsc([note, reverseChargeNote].filter(Boolean).join(' · '))}</ram:Content>
-      ${mode === 'AE' ? '<ram:SubjectCode>AAK</ram:SubjectCode>' : ''}
+      ${mode === 'AE' ? '<ram:SubjectCode>TXD</ram:SubjectCode>' : ''}
     </ram:IncludedNote>` : '';
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
