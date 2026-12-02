@@ -204,7 +204,7 @@ export function setupShell() {
     }
     if (mod && e.key === 'Enter') {
       e.preventDefault();
-      $('btnPDF').click();
+      if (!isModalOpen()) $('btnPDF').click();
       return;
     }
     if ((IS_MAC ? e.metaKey : e.ctrlKey) && (e.key === 'd' || e.key === 'D')) {
