@@ -13,7 +13,7 @@
 
 ### Seller data
 
-- The seller's master data ("Stammdaten") lives in one key. The five default texts (intro, payment note, greeting, signature, footnote) live in a **per-invoice-language** map and autosave as the user types (debounced).
+- The seller's master data ("Stammdaten") lives in one key. The five default texts (intro, payment note, greeting, signature, footnote) live in a **per-invoice-language** map and autosave as the user types (debounced). The debounce captures the invoice language **when it is scheduled**, and any pending save is flushed before `loadBoilerplateForLang()` replaces the fields, before `applyHistorySnapshot()` overwrites them, and on `pagehide`. Text typed just before switching the invoice language used to be lost or filed under the new language. The filename-pattern debounce is flushed on `pagehide` too.
 - History snapshots store the seller in the old merged shape (master data + the five texts, `collectSeller()` / `buildHistorySnapshot()`), so older app versions can still read history from new backups. Backup export itself writes the stored keys as they are. On import, a legacy backup whose seller object carries the texts is migrated into the effective invoice language.
 
 ### Invoice settings

@@ -11,6 +11,7 @@ import { applyNextInvoiceNumber } from './numbering.js';
 import { HISTORY_ENABLED_KEY, HISTORY_KEY, HISTORY_LIMIT, state } from './state.js';
 import { filterByPeriod } from './stats.js';
 import { store } from './storage.js';
+import { flushBoilerplateSave } from './texts.js';
 import { toast } from './toast.js';
 import { fmt } from './utils.js';
 
@@ -298,6 +299,7 @@ export function renderHistoryPicker() {
 }
 
 export async function applyHistorySnapshot(snap) {
+  flushBoilerplateSave();
   const f = snap.form || {};
 
   applyBuyer(f.buyer || {});
