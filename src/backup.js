@@ -9,7 +9,7 @@ import { effectiveInvoiceLang, INVOICE_LANG_KEY, LANG_KEY, setInvoiceLang, setLa
 import { updateItemsFreshHint } from './items.js';
 import { LAYOUTS } from './layouts.js';
 import { closeModal, openModal } from './modals.js';
-import { NUMBER_PATTERN_KEY, updateSuggestNumberChipPreview } from './numbering.js';
+import { applyNextInvoiceNumber, getCounterValue, getNumberPattern, highestCounterIn, NUMBER_PATTERN_KEY, parseCounterValue, resolveNumberPattern, setCounterValue, updateSuggestNumberChipPreview } from './numbering.js';
 import { openOnboarding } from './onboarding.js';
 import { PREVIEW_WIDTH_KEY, previewEnabled, setPreviewEnabled, setPreviewWidth } from './preview.js';
 import { isSellerConfigured, setSeller } from './seller.js';
@@ -165,6 +165,14 @@ function sanitizeBackupPayload(raw) {
 
 let _pendingBackup = null;
 
+async function backupLastNumber(payload) {
+  const pattern = payload.number_pattern || await getNumberPattern();
+  const fromHistory = highestCounterIn((payload.history || []).map(h => h.number), pattern);
+  const counter = parseCounterValue(payload.last_invoice);
+  if (fromHistory.number && fromHistory.counter >= counter) return fromHistory.number;
+  return counter ? resolveNumberPattern(pattern, counter) : '—';
+}
+
 async function stageBackupImport(file) {
   const errBox = document.getElementById('backupImportError');
   const pendingBox = document.getElementById('backupPending');
@@ -186,6 +194,7 @@ async function stageBackupImport(file) {
         esc(t('backup_seller_line', { name: sellerName })),
         esc(t('backup_buyers_line', { n: String(buyerCount) })),
         esc(t('backup_history_line', { n: String(historyCount) })),
+        esc(t('backup_last_number_line', { number: await backupLastNumber(payload) })),
       ].map(s => `<div>${s}</div>`).join('');
     }
     const warnBox = document.getElementById('backupPendingWarnings');
@@ -278,9 +287,6 @@ async function applyBackupPayload(payload, issues) {
       store.set(DUE_DAYS_KEY, String(state.dueDays));
       applyDueDays();
     }
-    if (payload.last_invoice) {
-      store.set(COUNTER_KEY, payload.last_invoice);
-    }
     if (payload.filename_pattern) {
       const migrated = migrateLegacyFilenameTokens(payload.filename_pattern);
       store.set(FILENAME_KEY, migrated);
@@ -316,6 +322,13 @@ async function applyBackupPayload(payload, issues) {
       if (inp) inp.value = payload.number_pattern;
       await updateSuggestNumberChipPreview();
     }
+    const current = await getCounterValue();
+    const restored = Math.max(current, parseCounterValue(payload.last_invoice),
+      highestCounterIn(state.history.map(h => h.number), await getNumberPattern()).counter);
+    if (restored > current) await setCounterValue(restored);
+    $('r_number').value = '';
+    await applyNextInvoiceNumber();
+    await updateSuggestNumberChipPreview();
     if (typeof payload.lang === 'string' && I18N[payload.lang]) {
       setLang(payload.lang);
     }

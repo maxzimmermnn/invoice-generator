@@ -32,6 +32,7 @@ Invoice font, layout and invoice language each have exactly one copy (`state.fon
 
 - Import is **staged**. Choosing a file only parses and sanitises it and shows a summary. Nothing is applied until "Restore backup" is clicked.
 - `sanitizeBackupPayload()` checks shapes, drops malformed sections and filters arrays to well-formed entries, so bad data can't crash later code. It does not judge semantic correctness. Enum and null checks for font/layout/lang/theme happen at restore time.
+- **Restoring never lowers the invoice counter.** The counter becomes the highest of the current counter, the backup's `last_invoice` and the highest `{counter}` found in the restored history (parsed with the restored pattern via `patternToCounterRegex()`). Restoring an older backup would otherwise hand out numbers that were already used. After the restore, the number field is cleared and refilled with the next number. The staged summary shows the backup's last invoice number.
 - Sections added in later backup format versions are optional. An older backup leaves the current values for those sections untouched. The preview width is carried even by the browser build (which has no divider), so a later export doesn't lose it.
 
 ## Consequences
