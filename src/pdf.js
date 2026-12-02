@@ -53,6 +53,8 @@ async function buildInvoiceContext(pdfDoc, invoice) {
   };
 }
 
+export const pdfText = (text) => String(text).replace(/[\t\u202F\u2009]/g, ' ');
+
 export function makeDrawKit(pdfDoc, fonts, opts = {}) {
   const { mono, monoBold, synthBold } = fonts;
   const INK = rgb(0.08, 0.08, 0.08);
@@ -63,11 +65,11 @@ export function makeDrawKit(pdfDoc, fonts, opts = {}) {
   let page = pdfDoc.addPage([PAGE_W, PAGE_H]);
   let dryRun = false;
 
-  const widthAt = (text, font, size) => font.widthOfTextAtSize(String(text), size);
+  const widthAt = (text, font, size) => font.widthOfTextAtSize(pdfText(text), size);
 
   function wrapText(text, font, size, maxWidth) {
     if (!text) return [];
-    const paragraphs = String(text).split('\n');
+    const paragraphs = pdfText(text).split('\n');
     const result = [];
     for (const para of paragraphs) {
       if (!para) { result.push(''); continue; }
@@ -89,9 +91,10 @@ export function makeDrawKit(pdfDoc, fonts, opts = {}) {
 
   function drawText(text, x, y, font, size, color = INK) {
     if (dryRun || text === undefined || text === null || text === '') return;
-    page.drawText(String(text), { x, y, font, size, color });
+    const clean = pdfText(text);
+    page.drawText(clean, { x, y, font, size, color });
     if (synthBold && font === monoBold) {
-      page.drawText(String(text), { x: x + 0.35, y, font, size, color });
+      page.drawText(clean, { x: x + 0.35, y, font, size, color });
     }
   }
   function drawTextRight(text, xRight, y, font, size, color = INK) {
