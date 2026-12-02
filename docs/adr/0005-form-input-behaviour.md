@@ -44,4 +44,4 @@ It discards the buyer, the line items and the free-text fields, and nothing can 
 
 ### Help markdown
 
-`renderMarkdown()` covers only the subset the help topics use. `isSafeHref()` allows http(s), mailto, tel, anchors and relative paths and rejects every other scheme (`javascript:`, `data:`, …). The help content is bundled today, so this is a precaution in case user text ever flows in.
+`renderMarkdown()` covers only the subset the help topics use. `isSafeHref()` allows http(s), mailto, tel, anchors and relative paths and rejects every other scheme (`javascript:`, `data:`, …). It first removes control characters and whitespace anywhere in the URL, because browsers drop them while parsing, so `java\tscript:` would otherwise pass the check and still run. The help content is bundled today, so this is a precaution in case user text ever flows in.
