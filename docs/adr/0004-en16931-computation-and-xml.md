@@ -27,7 +27,7 @@ Invoices are Factur-X / ZUGFeRD EN 16931 (Comfort). A validator rejects totals t
 
 - Exemption reasons use the CEF VATEX code list.
 - **Z** (BR-Z-10): no exemption reason text or code.
-- **O** (BR-O-5): no VAT rate at all, but the breakdown needs an exemption reason (VATEX-EU-O). BR-O-2/-3/-4 (no seller or buyer VAT IDs on an all-out-of-scope invoice) are checked as **advisory only**, so emission isn't blocked.
+- **O** (BR-O-5): no VAT rate at all, but the breakdown needs an exemption reason (VATEX-EU-O). BR-O-02 (no seller or buyer VAT ID on an invoice with an O line) is **fatal**, so the XML omits both `SpecifiedTaxRegistration` elements in mode O. The PDF still prints the VAT IDs, and the stored seller keeps its VAT ID for other invoices.
 - **AE** (reverse charge): BR-AE-02 requires the seller VAT ID (BT-31). BT-32 and BT-63 would also satisfy the rule, but the app has no fields for them, and SIRET maps to BT-30 (legal registration), which is not a substitute. BR-AE-04 requires the buyer VAT ID (BT-48), and nothing can stand in for it. Both block emission.
 - **Reverse-charge footnote heuristic.** If a picked footnote preset reads like a reverse-charge note (`reverse charge|autoliquidation|steuerschuldnerschaft`) but lacks the legal sentence (`Art. 196`), the sentence is prepended in the invoice language.
 

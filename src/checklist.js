@@ -121,7 +121,6 @@ export function collectInvoiceProblems(invoice = collectInvoice()) {
     { bad: mode === 'AE' && !buyer.vat, key: 'validate_rc_buyer_vat', field: 'b_vat', blocking: true },
     { bad: items.length === 0, key: 'validate_missing_items', tab: 'items', blocking: true },
     { bad: mode === 'S' && !seller.vat, key: 'validate_recommend_seller_vat', field: 's_vat' },
-    { bad: mode === 'O' && !!(seller.vat || buyer.vat), key: 'validate_o_vat_ids', field: 's_vat' },
     { bad: !nums.every(x => x >= 0), key: 'validate_negative_amounts', tab: 'items' },
     { bad: !!iban && !isValidIBAN(iban), key: 'validate_invalid_iban', field: 's_iban' },
   ].filter(p => p.bad);

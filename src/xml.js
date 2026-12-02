@@ -129,7 +129,7 @@ export function buildXML(invoice = collectInvoice()) {
           <ram:CityName>${esc(seller.city)}</ram:CityName>
           <ram:CountryID>${normalizeCountry(seller.country)}</ram:CountryID>
         </ram:PostalTradeAddress>
-        ${seller.vat ? `
+        ${seller.vat && mode !== 'O' ? `
         <ram:SpecifiedTaxRegistration>
           <ram:ID schemeID="VA">${esc(seller.vat)}</ram:ID>
         </ram:SpecifiedTaxRegistration>` : ''}
@@ -153,7 +153,7 @@ export function buildXML(invoice = collectInvoice()) {
           <ram:CityName>${esc(buyer.city)}</ram:CityName>
           <ram:CountryID>${normalizeCountry(buyer.country)}</ram:CountryID>
         </ram:PostalTradeAddress>
-        ${buyer.vat ? `
+        ${buyer.vat && mode !== 'O' ? `
         <ram:SpecifiedTaxRegistration>
           <ram:ID schemeID="VA">${esc(buyer.vat)}</ram:ID>
         </ram:SpecifiedTaxRegistration>` : ''}
