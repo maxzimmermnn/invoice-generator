@@ -1,6 +1,6 @@
 import { buyerById, buyersByName, renderBuyerNamesMemory } from './buyers.js';
 import { defaultVatForCountry } from './countries.js';
-import { $, esc, todayLocalISO } from './helpers.js';
+import { $, esc, parseMoney, todayLocalISO } from './helpers.js';
 import { closeHistoryModal, persistHistory, renderHistoryPicker, updateDuplicateLastVisibility } from './history.js';
 import { t } from './i18n.js';
 import { updateItemsFreshHint } from './items.js';
@@ -61,10 +61,10 @@ function applyPastBuyerSelection() {
 async function savePastInvoice() {
   const date = $('past_date').value;
   const buyerName = $('past_buyer_text').value.trim();
-  const total = Number($('past_total').value);
+  const total = parseMoney($('past_total').value);
   const currency = $('past_currency').value || 'EUR';
   const taxmode = $('past_taxmode').value;
-  const vatRate = taxmode === 'S' ? (Number($('past_vat_rate').value) || 0) : 0;
+  const vatRate = taxmode === 'S' ? (parseMoney($('past_vat_rate').value) || 0) : 0;
   const number = $('past_number').value.trim();
   const project = $('past_project').value.trim();
   const category = $('past_category').value.trim();
