@@ -1,6 +1,8 @@
 import { ElementMotion, reducedMotion } from './motion.js';
 
 const _modalStack = [];
+const MENU_TRIGGERS = { overflowMenu: 'overflowToggle', sellerMenu: 'sellerChip' };
+const MENU_SELECTOR = Object.keys(MENU_TRIGGERS).map(id => '#' + id).join(', ');
 
 function _dialogBoxOf(modal) {
   return modal.querySelector('.modal-content') || modal;
@@ -112,7 +114,9 @@ export function closeModal(modal) {
     mm.box.set({ scale: 1, y: 0 });
   });
 
-  const opener = entry && entry.opener;
+  let opener = entry && entry.opener;
+  const menu = opener && opener.closest && opener.closest('[hidden]')?.closest(MENU_SELECTOR);
+  if (menu) opener = document.getElementById(MENU_TRIGGERS[menu.id]);
   if (opener && opener.isConnected && typeof opener.focus === 'function'
       && !opener.closest('[inert]')) {
     opener.focus();

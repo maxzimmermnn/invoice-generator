@@ -229,8 +229,13 @@ export function renderItems() {
     removeBtn.addEventListener('click', () => {
       if (removeBtn.classList.contains('confirming')) {
         resetRemoveConfirm();
+        const idx = state.items.findIndex(x => x.id === it.id);
         state.items = state.items.filter(x => x.id !== it.id);
         renderItems();
+        const rows = $('items').querySelectorAll('.item-row input[data-k="desc"]');
+        const next = rows[Math.min(idx, rows.length - 1)]
+          || [$('addFirstLine'), $('addItem')].find(el => el && !el.hidden);
+        next?.focus();
       } else {
         armRemoveConfirm(removeBtn);
         removeBtn.focus();

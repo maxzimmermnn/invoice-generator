@@ -10,6 +10,7 @@
 - **Fields show focus as a border-colour change only, with no ring.** A 2px outline was tried and deliberately reverted: on the underline inputs that make up most of the form it draws a heavy box around every field you touch. The trade-off is accepted and known. Colour alone is the weaker reading of WCAG 2.4.7, and `--accent-fg` keeps the changed border well clear of its surroundings in both themes. Buttons and other non-field controls keep their rings.
 - Where the real control is invisible, the ring goes on what is visible: the switch track for the `opacity:0` checkbox, and the label wrapping the visually-hidden backup file input (`:focus-within`).
 - Tab panels have `tabindex` (ARIA tabs pattern, skip-link target) but paint no ring.
+- After a line item is deleted, focus moves to the description of the row that took its place (or the new last row), and to "Add line" when none are left, instead of falling back to `<body>`.
 - Clicking the remove button explicitly focuses it, because macOS Safari and Firefox don't focus buttons on mouse click. Without that, Esc would reach the previously focused date/number input and trigger its native behaviour instead of resetting the confirmation.
 
 ### Modals
@@ -18,7 +19,7 @@
 - Modals stack (stats → YoY backfill, history → past invoice). Everything below the top one gets `inert` (tab order, accessibility tree and pointer events in one attribute), and so does a modal that is animating out. `#toastHost` lives outside `.app-shell` so an error raised during a modal is still announced.
 - The dialog is named from its own heading, and **focus moves to the dialog box itself**, not to a guessed first control. A screen reader announces the dialog, and focus can't land on something invisible such as the `opacity:0` `#historyEnable` checkbox.
 - "Visible focusables" excludes 1×1 clipped helpers (the visually hidden file inputs), which a plain size test would let through.
-- Tab wraps inside the dialog explicitly. `inert` already removes the page behind it, and this also stops Tab stepping out into the browser chrome. Closing returns focus to the opener.
+- Tab wraps inside the dialog explicitly. `inert` already removes the page behind it, and this also stops Tab stepping out into the browser chrome. Closing returns focus to the opener, or, when the opener sat in a menu that has since closed (overflow menu, seller dropdown), to that menu's trigger; focusing a hidden element silently does nothing.
 
 ### Tabs
 
