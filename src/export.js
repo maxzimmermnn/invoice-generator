@@ -65,6 +65,7 @@ async function runEmbedXML() {
     const blob = new Blob([finalBytes], { type: 'application/pdf' });
     if (!(await downloadBlob(blob, outName))) return;
 
+    await recordInvoiceNumber(invoice.number);
     await recordHistoryEntry(invoice);
     closeEmbedModal();
     toast(t('msg_embed_done'), 'ok');
@@ -99,6 +100,7 @@ export function setupExport() {
       const xml = buildXML(invoice);
       const number = invoice.number || 'rechnung';
       if (!(await downloadBlob(new Blob([xml], { type: 'application/xml' }), `${number}.xml`))) return;
+      await recordInvoiceNumber(invoice.number);
       toast(t('msg_xml_done'), 'ok');
     } catch (e) {
       toast(t('msg_error') + ' ' + e.message, 'err');
