@@ -61,7 +61,7 @@ async function exportData() {
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const ts = todayLocalISO();
   if (!(await downloadBlob(blob, `erechnung-backup-${ts}.json`))) return;
-  toast(`${t('msg_backup_export')} 1 ${t('msg_backup_seller')}, ${payload.buyers.length} ${t('msg_backup_buyers')}, ${payload.footnotes.length} ${t('msg_backup_footnotes')}.`, 'ok');
+  toast(t('msg_backup_export', { sellers: 1, buyers: payload.buyers.length, footnotes: payload.footnotes.length }), 'ok');
 }
 
 function sanitizeBackupPayload(raw) {
@@ -382,7 +382,7 @@ async function applyBackupPayload(payload, issues) {
       store.set(PREVIEW_WIDTH_KEY, String(payload.preview_width));
       if (IS_DESKTOP) setPreviewWidth(payload.preview_width);
     }
-    toast(`${t('msg_backup_import_done')} ${sellerCount} ${t('msg_backup_seller')}, ${buyerCount} ${t('msg_backup_buyers')}, ${footnoteCount} ${t('msg_backup_footnotes')}.`, 'ok');
+    toast(t('msg_backup_import_done', { sellers: sellerCount, buyers: buyerCount, footnotes: footnoteCount }), 'ok');
     if (issues.length) {
       console.warn('[erechnung] Backup import: malformed sections were skipped or partially loaded:', issues);
     }

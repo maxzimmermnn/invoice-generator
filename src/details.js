@@ -1,7 +1,7 @@
 import { updateFilenamePreview } from './filename.js';
 import { DEFAULT_FONT_KEY, FONT_KEY, FONT_OPTIONS } from './font-loader.js';
 import { $, esc, parseInvoiceDate, todayLocalISO } from './helpers.js';
-import { CURRENT_LANG, INVOICE_LANG, setInvoiceLang } from './i18n.js';
+import { CURRENT_LANG, INVOICE_LANG, setInvoiceLang, t } from './i18n.js';
 import { dueDateFor } from './invoice.js';
 import { calcTotals } from './items.js';
 import { DEFAULT_LAYOUT, LAYOUTS } from './layouts.js';
@@ -51,6 +51,7 @@ export function applyDueDays() {
 
 export function updateDueDateUI() {
   document.querySelectorAll('#dueChips button').forEach(btn => {
+    btn.textContent = t('chip_days', { n: btn.dataset.days });
     btn.classList.toggle('active', parseInt(btn.dataset.days, 10) === state.dueDays);
   });
   const display = document.getElementById('dueDateDisplay');

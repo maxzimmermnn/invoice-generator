@@ -184,10 +184,10 @@ async function saveBuyer() {
   const target = buyerById($('buyerPicker').value) || buyerByName(data.name);
   if (target) {
     Object.assign(target, data);
-    toast(`"${data.name}" ${t('msg_buyer_updated')}`, 'ok');
+    toast(t('msg_buyer_updated', { name: data.name }), 'ok');
   } else {
     state.buyers.push({ id: crypto.randomUUID(), ...data });
-    toast(`"${data.name}" ${t('msg_buyer_saved')}`, 'ok');
+    toast(t('msg_buyer_saved', { name: data.name }), 'ok');
   }
   await persistBuyers();
   renderBuyerPicker((target || state.buyers[state.buyers.length - 1]).id);

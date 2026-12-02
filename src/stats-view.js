@@ -464,7 +464,7 @@ async function exportOverviewCSV() {
     const tb = b.date ? parseInvoiceDate(b.date).getTime() : b.ts;
     return tb - ta;
   });
-  const headers = ['Date', 'Number', 'Buyer', 'Currency', 'Net', 'VAT', 'Gross', 'Mode', 'Category', 'Project', 'Source'];
+  const headers = ['date', 'number', 'buyer', 'currency', 'net', 'vat', 'gross', 'mode', 'category', 'project', 'source'].map(k => t('csv_' + k));
   const rows = sorted.map(s => {
     const { net, tax } = snapshotNetTax(s);
     return [
@@ -478,7 +478,7 @@ async function exportOverviewCSV() {
       (s.form && s.form.taxmode) || '',
       (s.form && s.form.category) || '',
       (s.form && s.form.project) || '',
-      s.imported ? 'manual' : 'generated',
+      t(s.imported ? 'csv_source_manual' : 'csv_source_generated'),
     ];
   });
   const csv = buildCSV(headers, rows);
@@ -497,9 +497,8 @@ async function exportQuartersCSV() {
   });
   if (inYear.length === 0) { toast(t('msg_csv_no_data'), 'err'); return; }
   const groups = groupByCurrency(inYear);
-  const headers = ['Currency', 'Quarter',
-    'Standard Net', 'Standard VAT',
-    'Reverse Charge Net', 'Zero Rate Net', 'Exempt Net', 'Out of Scope Net'];
+  const headers = ['currency', 'quarter', 'standard_net', 'standard_vat', 'rc_net', 'zero_net', 'exempt_net', 'oos_net']
+    .map(k => t('csv_' + k));
   const rows = [];
   for (const [cur, list] of groups.entries()) {
     const breakdown = computeQuarterlyBreakdown(list, statsYear);
@@ -512,7 +511,7 @@ async function exportQuartersCSV() {
     }
     const yt = breakdown.yearTotals;
     rows.push([
-      cur, `${statsYear} Total`,
+      cur, t('csv_year_total', { year: statsYear }),
       csvNum(yt.S.net), csvNum(yt.S.tax),
       csvNum(yt.AE.net), csvNum(yt.Z.net), csvNum(yt.E.net), csvNum(yt.O.net),
     ]);
@@ -532,7 +531,7 @@ async function exportBuyerCSV() {
     const tb = b.date ? parseInvoiceDate(b.date).getTime() : b.ts;
     return tb - ta;
   });
-  const headers = ['Date', 'Number', 'Currency', 'Net', 'VAT', 'Gross', 'Mode', 'Category', 'Project', 'Source'];
+  const headers = ['date', 'number', 'currency', 'net', 'vat', 'gross', 'mode', 'category', 'project', 'source'].map(k => t('csv_' + k));
   const rows = sorted.map(s => {
     const { net, tax } = snapshotNetTax(s);
     return [
@@ -545,7 +544,7 @@ async function exportBuyerCSV() {
       (s.form && s.form.taxmode) || '',
       (s.form && s.form.category) || '',
       (s.form && s.form.project) || '',
-      s.imported ? 'manual' : 'generated',
+      t(s.imported ? 'csv_source_manual' : 'csv_source_generated'),
     ];
   });
   const csv = buildCSV(headers, rows);
