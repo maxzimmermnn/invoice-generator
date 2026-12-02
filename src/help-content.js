@@ -34,15 +34,15 @@ Already have a designed PDF (e.g. from InDesign)? Embed XML… retrofits it with
 - **Add past invoice** backfills records that predate this tool so statistics cover full periods.
 - Statistics summarizes revenue, invoice counts, averages, a monthly chart and top buyers (click one to drill down), per currency. The Quarters tab shows Q1–Q4 with a year selector, and YoY comparison can be backfilled manually.
 - Export CSV dumps the current view as UTF-8 with semicolon separators.` },
-    { id: 'shortcuts', title: 'Keyboard shortcuts', md: `Shortcuts work anywhere in the app except while typing in a field (Esc always works).
+    { id: 'shortcuts', title: 'Keyboard shortcuts', md: `The ⌘/Ctrl combinations work even while you type in a field, but not while a dialog is open. Esc always works. The single keys 1 / 2 / 3 and ? work only outside text fields.
 
 - ⌘/Ctrl + Enter — Create PDF
-- ⌘/Ctrl + D — Duplicate last invoice
+- ⌘ + D on a Mac, Ctrl + D elsewhere — Duplicate the last exported invoice. If the form holds unsaved work, you're asked first.
 - 1 / 2 / 3 — Jump to Buyer / Items / Invoice info
 - ? — Open this Help panel
 - Esc — Close the current menu, modal, or panel, or cancel a pending confirmation
 - Tab — Inside a modal, cycles within it; the form behind stays out of reach until it closes
-- ← / → on the tabs — Move between Buyer, Items and Invoice info
+- ← / → or ↑ / ↓ on the tabs — Move between Buyer, Items and Invoice info; Home / End jump to the first / last tab
 
 These keys work *inside* a line item, where the ones above stay out of the way:
 
@@ -84,15 +84,15 @@ Du hast bereits ein gestaltetes PDF, etwa aus InDesign? „XML einbetten…“ r
 - **Frühere Rechnung erfassen** trägt Vorgänge nach, die älter sind als dieses Tool, damit die Statistik ganze Zeiträume abdeckt.
 - Die Statistik fasst Umsatz, Rechnungsanzahl, Durchschnitte, ein Monatsdiagramm und die wichtigsten Kunden zusammen (anklicken für Details), getrennt nach Währung. Der Tab „Quartale“ zeigt Q1–Q4 mit Jahresauswahl, und der Jahresvergleich lässt sich manuell nachtragen.
 - „CSV exportieren“ gibt die aktuelle Ansicht als UTF-8 mit Semikolon als Trennzeichen aus.` },
-    { id: 'shortcuts', title: 'Tastenkürzel', md: `Die Kürzel wirken überall in der App, außer während du in einem Feld tippst (Esc wirkt immer).
+    { id: 'shortcuts', title: 'Tastenkürzel', md: `Die ⌘/Strg-Kombinationen wirken auch, während du in einem Feld tippst, aber nicht, solange ein Dialog offen ist. Esc wirkt immer. Die Einzeltasten 1 / 2 / 3 und ? wirken nur außerhalb von Textfeldern.
 
 - ⌘/Strg + Enter — PDF erstellen
-- ⌘/Strg + D — Letzte Rechnung duplizieren
+- ⌘ + D auf dem Mac, Strg + D sonst — Letzte exportierte Rechnung duplizieren. Enthält das Formular ungesicherte Eingaben, wird vorher nachgefragt.
 - 1 / 2 / 3 — Zu Käufer / Positionen / Rechnungsdaten springen
 - ? — Diese Hilfe öffnen
 - Esc — Aktuelles Menü, Fenster oder Panel schließen, oder eine offene Rückfrage abbrechen
 - Tab — In einem Dialog bleibt der Fokus darin; das Formular dahinter ist bis zum Schließen nicht erreichbar
-- ← / → auf den Tabs — Zwischen Käufer, Positionen und Rechnungsdaten wechseln
+- ← / → oder ↑ / ↓ auf den Tabs — Zwischen Käufer, Positionen und Rechnungsdaten wechseln; Pos1 / Ende springen zum ersten / letzten Tab
 
 Diese Tasten wirken *innerhalb* einer Position, wo die obigen sich zurückhalten:
 
@@ -134,15 +134,15 @@ Tu as déjà un PDF mis en page, par exemple depuis InDesign ? « Intégrer le X
 - **Ajouter une facture passée** permet de saisir après coup des documents antérieurs à cet outil, pour que les statistiques couvrent des périodes complètes.
 - Les statistiques résument le chiffre d'affaires, le nombre de factures, les moyennes, un graphique mensuel et les principaux clients (clique sur l'un d'eux pour le détail), par devise. L'onglet « Trimestres » affiche T1–T4 avec un sélecteur d'année, et la comparaison annuelle peut être complétée manuellement.
 - « Exporter en CSV » produit la vue courante en UTF-8 avec point-virgule comme séparateur.` },
-    { id: 'shortcuts', title: 'Raccourcis clavier', md: `Les raccourcis fonctionnent partout dans l'application, sauf pendant la saisie dans un champ (Échap fonctionne toujours).
+    { id: 'shortcuts', title: 'Raccourcis clavier', md: `Les combinaisons ⌘/Ctrl fonctionnent même pendant la saisie dans un champ, mais pas tant qu'une fenêtre modale est ouverte. Échap fonctionne toujours. Les touches seules 1 / 2 / 3 et ? ne fonctionnent qu'en dehors des champs de texte.
 
 - ⌘/Ctrl + Entrée — Créer le PDF
-- ⌘/Ctrl + D — Dupliquer la dernière facture
+- ⌘ + D sur Mac, Ctrl + D ailleurs — Dupliquer la dernière facture exportée. Si le formulaire contient une saisie non enregistrée, une confirmation est demandée.
 - 1 / 2 / 3 — Aller à Client / Lignes / Détails de la facture
 - ? — Ouvrir cette aide
 - Échap — Fermer le menu, la fenêtre ou le panneau courant, ou annuler une confirmation en attente
 - Tab — Dans une fenêtre modale, le focus y reste ; le formulaire derrière est hors d'atteinte jusqu'à sa fermeture
-- ← / → sur les onglets — Passer de Client à Lignes puis Détails de la facture
+- ← / → ou ↑ / ↓ sur les onglets — Passer de Client à Lignes puis Détails de la facture ; Début / Fin vont au premier / dernier onglet
 
 Ces touches agissent *à l'intérieur* d'une ligne, là où les précédentes s'effacent :
 
