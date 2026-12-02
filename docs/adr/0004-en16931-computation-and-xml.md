@@ -54,6 +54,8 @@ EN 16931 `CountryID` is ISO 3166-1 alpha-2 only. A typed alpha-3 code (DEU/FRA/U
 
 ### IBAN
 
+BT-85 (`AccountName`) is the **account holder**, so the XML writes the seller name there. The "Bank name" field is printed on the PDF only; it used to land in BT-85.
+
 `isValidIBAN()` does the full check (length 15–34, structure, MOD-97 = 1) but **does not block XML emission**. The spec only requires syntactic well-formedness, and users may issue invoices with placeholder bank data. A problem shows up in the Validate checklist.
 
 ### PDF/A-3 pieces

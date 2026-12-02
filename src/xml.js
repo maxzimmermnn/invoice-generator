@@ -80,7 +80,7 @@ export function buildXML(invoice = collectInvoice()) {
         <ram:Information>${xmlEsc(tInvoice('xml_sepa_info'))}</ram:Information>
         <ram:PayeePartyCreditorFinancialAccount>
           <ram:IBANID>${xmlEsc(seller.iban)}</ram:IBANID>
-          ${seller.bank ? `<ram:AccountName>${xmlEsc(seller.bank)}</ram:AccountName>` : ''}
+          ${seller.name ? `<ram:AccountName>${xmlEsc(seller.name)}</ram:AccountName>` : ''}
         </ram:PayeePartyCreditorFinancialAccount>
         ${seller.bic ? `<ram:PayeeSpecifiedCreditorFinancialInstitution><ram:BICID>${xmlEsc(seller.bic)}</ram:BICID></ram:PayeeSpecifiedCreditorFinancialInstitution>` : ''}
       </ram:SpecifiedTradeSettlementPaymentMeans>` : `
