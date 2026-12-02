@@ -119,6 +119,7 @@ export function collectInvoiceProblems(invoice = collectInvoice()) {
     { bad: mode === 'AE' && !seller.vat, key: 'validate_rc_seller_vat', field: 's_vat', blocking: true },
     { bad: mode === 'AE' && !buyer.vat, key: 'validate_rc_buyer_vat', field: 'b_vat', blocking: true },
     { bad: items.length === 0, key: 'validate_missing_items', tab: 'items', blocking: true },
+    { bad: !!(invoice.delivery && invoice.deliveryEnd && invoice.deliveryEnd < invoice.delivery), key: 'validate_period_order', field: 'r_delivery_end', blocking: true },
     { bad: mode === 'S' && items.some(it => (Number(it.vat) || 0) === 0), key: 'validate_s_zero_rate', tab: 'items', blocking: true },
     { bad: mode === 'S' && !seller.vat, key: 'validate_recommend_seller_vat', field: 's_vat' },
     { bad: items.some(it => (Number(it.price) || 0) < 0), key: 'validate_negative_price', tab: 'items', blocking: true },

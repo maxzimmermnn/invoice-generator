@@ -168,11 +168,11 @@ export function buildXML(invoice = collectInvoice()) {
     </ram:ApplicableHeaderTradeDelivery>
     <ram:ApplicableHeaderTradeSettlement>
       <ram:InvoiceCurrencyCode>${esc(currency)}</ram:InvoiceCurrencyCode>${paymentMeansXML}${taxBreakdownXML}
-      ${deliveryEnd && deliveryEnd !== delivery ? `
-      <ram:BillingSpecifiedPeriod>
+      ${deliveryEnd && deliveryEnd !== invoice.delivery ? `
+      <ram:BillingSpecifiedPeriod>${invoice.delivery ? `
         <ram:StartDateTime>
-          <udt:DateTimeString format="102">${dateCompact(delivery)}</udt:DateTimeString>
-        </ram:StartDateTime>
+          <udt:DateTimeString format="102">${dateCompact(invoice.delivery)}</udt:DateTimeString>
+        </ram:StartDateTime>` : ''}
         <ram:EndDateTime>
           <udt:DateTimeString format="102">${dateCompact(deliveryEnd)}</udt:DateTimeString>
         </ram:EndDateTime>
