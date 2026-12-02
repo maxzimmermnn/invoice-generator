@@ -1,7 +1,7 @@
 import { PDFDocument } from 'pdf-lib';
 import { collectInvoiceProblems, exportPreflight } from './checklist.js';
 import { downloadBlob } from './desktop.js';
-import { resolveFilenamePattern } from './filename.js';
+import { resolveFilenamePattern, sanitizeFilename } from './filename.js';
 import { $ } from './helpers.js';
 import { recordHistoryEntry } from './history.js';
 import { t } from './i18n.js';
@@ -109,7 +109,7 @@ export function setupExport() {
     if (!exportPreflight($('btnXML'), invoice)) return;
     try {
       const xml = buildXML(invoice);
-      const number = invoice.number || 'rechnung';
+      const number = sanitizeFilename(invoice.number) || 'rechnung';
       if (!(await downloadBlob(new Blob([xml], { type: 'application/xml' }), `${number}.xml`))) return;
       await recordInvoiceNumber(invoice.number);
       toast(t('msg_xml_done'), 'ok');

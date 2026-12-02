@@ -4,7 +4,7 @@ import { store } from './storage.js';
 
 export const FILENAME_KEY = 'erechnung:filename:v1';
 
-function sanitizeFilename(s) {
+export function sanitizeFilename(s) {
   return String(s || '')
     .replace(/[\/\\:*?"<>|#%&{}$!'@+`=]/g, '')
     .replace(/\s+/g, '_')
