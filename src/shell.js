@@ -6,9 +6,10 @@ import { closeHelpModal, openHelpModal } from './help.js';
 import { $ } from './helpers.js';
 import { closeHistoryModal } from './history.js';
 import { THEME_KEY } from './i18n.js';
-import { duplicateLastInvoice, resetNewInvoiceConfirm } from './invoice.js';
+import { requestDuplicateLast, resetNewInvoiceConfirm } from './invoice.js';
 import { _removeConfirmBtn, resetRemoveConfirm } from './items.js';
 import { _tipOwner, hideTooltip, layer } from './layers.js';
+import { isModalOpen } from './modals.js';
 import { ElementMotion } from './motion.js';
 import { closeOnboarding } from './onboarding.js';
 import { closePastInvoiceModal } from './past-invoices.js';
@@ -18,6 +19,7 @@ import { store } from './storage.js';
 import { closeYoYBackfillModal } from './yoy.js';
 
 const TAB_KEYS = ['buyer', 'items', 'details'];
+const IS_MAC = /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent || '');
 
 let _activeTabKey = null;
 let _tabIndicator = null;
@@ -205,9 +207,9 @@ export function setupShell() {
       $('btnPDF').click();
       return;
     }
-    if (mod && (e.key === 'd' || e.key === 'D')) {
+    if ((IS_MAC ? e.metaKey : e.ctrlKey) && (e.key === 'd' || e.key === 'D')) {
       e.preventDefault();
-      duplicateLastInvoice();
+      if (!isModalOpen()) requestDuplicateLast();
       return;
     }
     if (e.key === '?' && !isTyping) {

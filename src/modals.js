@@ -52,6 +52,10 @@ function pushBackLayers() {
   });
 }
 
+export function isModalOpen() {
+  return _modalStack.length > 0;
+}
+
 export function openModal(modal) {
   if (!modal || _modalStack.some(e => e.modal === modal)) return;
   const box = _dialogBoxOf(modal);

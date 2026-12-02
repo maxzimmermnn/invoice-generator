@@ -77,7 +77,7 @@ async function newInvoice() {
   toast(t('msg_new_invoice'), 'ok');
 }
 
-export async function duplicateLastInvoice() {
+async function duplicateLastInvoice() {
   const snap = latestExportedSnapshot();
   if (!snap) {
     toast(t('msg_duplicate_no_history'), 'err');
@@ -95,7 +95,17 @@ function isInvoiceDirty() {
     && !(state.items[0].desc || '').trim()
     && (Number(state.items[0].price) || 0) === 0));
 }
+let _discardAction = null;
+
+function armDiscardConfirm(action) {
+  _discardAction = action;
+  $('newInvoice').hidden = true;
+  $('newInvoiceConfirm').hidden = false;
+  $('newInvoiceYes').focus();
+}
+
 export function resetNewInvoiceConfirm() {
+  _discardAction = null;
   const row = document.getElementById('newInvoiceConfirm');
   if (!row || row.hidden) return false;
   row.hidden = true;
@@ -103,21 +113,28 @@ export function resetNewInvoiceConfirm() {
   return true;
 }
 
+export async function requestDuplicateLast() {
+  if (latestExportedSnapshot() && isInvoiceDirty()) {
+    armDiscardConfirm(duplicateLastInvoice);
+    return;
+  }
+  await duplicateLastInvoice();
+}
+
 export function setupInvoice() {
   $('newInvoice').addEventListener('click', () => {
     if (!isInvoiceDirty()) { newInvoice(); return; }
-    $('newInvoice').hidden = true;
-    $('newInvoiceConfirm').hidden = false;
-    $('newInvoiceYes').focus();
+    armDiscardConfirm(newInvoice);
   });
   $('newInvoiceYes').addEventListener('click', async () => {
+    const action = _discardAction || newInvoice;
     resetNewInvoiceConfirm();
-    await newInvoice();
+    await action();
     $('newInvoice').focus();
   });
   $('newInvoiceNo').addEventListener('click', () => {
     resetNewInvoiceConfirm();
     $('newInvoice').focus();
   });
-  $('duplicateLast').addEventListener('click', duplicateLastInvoice);
+  $('duplicateLast').addEventListener('click', requestDuplicateLast);
 }
