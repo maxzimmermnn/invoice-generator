@@ -28,6 +28,7 @@ The tab row is a `div role="tablist"`, not `<nav>`: a navigation landmark that i
 ### Labels and announcements
 
 - Every item-row control sits in its own `<label>`. The visible caption is hidden on desktop (the column header names it) and shown on narrow screens, where the header row disappears. A screen-reader-only line number keeps identical columns distinguishable without printing "Line 2" five times.
+- Every form control has an accessible name: a `<label for>` where a visible caption exists (note, text blocks, delivery date), otherwise a translated `aria-label` (preset selects, the number-pattern input, the delivery-period end). A `<label>` never wraps a tooltip button, because the button's text would join the field's name and a click on it would focus the field.
 - Validation errors set `aria-describedby` to the message. `aria-invalid` alone only announces *that* a field is wrong, not why.
 - **Totals are announced on a debounce** (`#totalsAnnounce`, 900 ms), once and only if the total actually changed. The visible totals change on every keystroke, which is far too noisy for a live region. The first value after load is recorded silently so nobody hears "Total 0.00" on page load.
 - The PDF drop zone is `role="button"` with hand-wired Enter/Space, because a real `<button>` can't contain its `<div>`s.

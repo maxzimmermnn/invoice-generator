@@ -291,7 +291,7 @@
           </div>
           <div class="number-pattern-body" id="numberPatternBody" hidden>
             <div class="inline-row">
-              <input type="text" id="r_number_pattern" placeholder="{yyyy}-{counter:5}">
+              <input type="text" id="r_number_pattern" placeholder="{yyyy}-{counter:5}" data-i18n-aria-label="aria_number_pattern">
               <button type="button" class="btn-sm" id="saveNumberPattern" data-i18n="btn_save_pattern"></button>
             </div>
             <div class="token-chips" id="numberPatternChips">
@@ -320,16 +320,16 @@
           </div>
 
           <div class="field-stack">
-            <label class="mini-label">
+            <div class="mini-label">
               <span class="label-with-tip">
-                <span data-i18n="f_delivery"></span>
+                <label for="r_delivery" id="lbl_delivery" data-i18n="f_delivery"></label>
                 <button type="button" class="tooltip-btn" data-tip-key="tip_delivery" data-i18n-aria-label="aria_tooltip_open">?</button>
               </span>
-            </label>
+            </div>
             <div class="delivery-row">
               <input type="date" id="r_delivery" class="u-input">
               <span class="delivery-arrow" id="deliveryArrow" hidden>→</span>
-              <input type="date" id="r_delivery_end" class="u-input" hidden>
+              <input type="date" id="r_delivery_end" class="u-input" data-i18n-aria-label="aria_delivery_end" hidden>
               <button type="button" class="link-faint" id="clearDeliveryEnd" data-i18n-title="btn_remove_period" hidden>✕</button>
               <button type="button" class="link-accent" id="addDeliveryEnd" data-i18n="btn_make_period"></button>
             </div>
@@ -356,9 +356,9 @@
 
             <div class="text-block" data-block="intro">
               <div class="text-block-head">
-                <label class="mini-label" data-i18n="f_intro"></label>
+                <label class="mini-label" for="r_intro" id="lbl_intro" data-i18n="f_intro"></label>
                 <div class="text-block-preset">
-                  <select id="presetSelect_intro" class="select-sm"></select>
+                  <select id="presetSelect_intro" class="select-sm" data-i18n-aria-label="aria_preset_intro"></select>
                   <button type="button" class="link-faint preset-delete" id="presetDelete_intro" data-i18n-title="preset_delete_title">✕</button>
                 </div>
               </div>
@@ -375,9 +375,9 @@
 
             <div class="text-block" data-block="paymentNote">
               <div class="text-block-head">
-                <label class="mini-label" data-i18n="f_payment_note"></label>
+                <label class="mini-label" for="r_payment_note" id="lbl_paymentNote" data-i18n="f_payment_note"></label>
                 <div class="text-block-preset">
-                  <select id="presetSelect_paymentNote" class="select-sm"></select>
+                  <select id="presetSelect_paymentNote" class="select-sm" data-i18n-aria-label="aria_preset_payment_note"></select>
                   <button type="button" class="link-faint preset-delete" id="presetDelete_paymentNote" data-i18n-title="preset_delete_title">✕</button>
                 </div>
               </div>
@@ -394,9 +394,9 @@
 
             <div class="text-block" data-block="footnote">
               <div class="text-block-head">
-                <label class="mini-label" data-i18n="f_footnote"></label>
+                <label class="mini-label" for="r_footnote" id="lbl_footnote" data-i18n="f_footnote"></label>
                 <div class="text-block-preset">
-                  <select id="presetSelect_footnote" class="select-sm"></select>
+                  <select id="presetSelect_footnote" class="select-sm" data-i18n-aria-label="aria_preset_footnote"></select>
                   <button type="button" class="link-faint preset-delete" id="presetDelete_footnote" data-i18n-title="preset_delete_title">✕</button>
                 </div>
               </div>
@@ -420,7 +420,7 @@
               </label>
             </div>
             <div class="text-block">
-              <label class="mini-label" data-i18n="f_note"></label>
+              <label class="mini-label" for="r_note" data-i18n="f_note"></label>
               <textarea id="r_note" rows="2"></textarea>
             </div>
           </div>
