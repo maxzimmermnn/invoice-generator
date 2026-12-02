@@ -20,7 +20,7 @@ export function exportPreflight(trigger, invoice) {
     _correctionConfirmed = null;
     if (reexport && !confirmed) {
       renderValidatePopover([{ ...reexport, field: '', key: 'validate_number_reexport_confirm' }], [],
-        'validate_footer', trigger, {
+        null, trigger, {
           label: t('btn_export_correction'),
           run: () => { _correctionConfirmed = invoice.number; trigger.click(); },
         });
@@ -148,7 +148,7 @@ function renderValidatePopover(problems, passes, footKey, trigger = $('btnValida
     + rows.join('')
     + (action ? `<div class="v-actions"><button type="button" class="btn-accent v-confirm">${esc(action.label)}</button>`
       + `<button type="button" class="link-muted v-cancel">${esc(t('confirm_no'))}</button></div>` : '')
-    + `<div class="v-foot">${esc(t(footKey))}</div>`;
+    + (footKey ? `<div class="v-foot">${esc(t(footKey))}</div>` : '');
   const v = layer('validatePopover');
   const fresh = !v.open;
   v.show();
