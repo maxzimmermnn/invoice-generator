@@ -605,6 +605,7 @@
 .ob-warning { margin: 12px 0 0; }
 
 .embed-modal-content { width: 460px; }
+.embed-warning { margin: 12px 0 0; }
 .drop {
   border: 1.5px dashed var(--border-strong);
   border-radius: 10px;

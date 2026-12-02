@@ -1,4 +1,4 @@
-import { AFRelationship, PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRef, PDFString, rgb } from 'pdf-lib';
+import { AFRelationship, decodePDFRawStream, PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRawStream, PDFRef, PDFString, rgb } from 'pdf-lib';
 import { countryName } from './countries.js';
 import { loadInvoiceFonts } from './font-loader.js';
 import { currencySymbol, pdfText, xmlEsc } from './helpers.js';
@@ -149,7 +149,9 @@ function srgbIccBytes() {
   return out;
 }
 
-function addPDFAOutputIntent(pdfDoc) {  
+function addPDFAOutputIntent(pdfDoc) {
+  const existing = pdfDoc.catalog.lookupMaybe(PDFName.of('OutputIntents'), PDFArray);
+  if (existing && existing.size() > 0) return;
   const iccBytes = srgbIccBytes();
 
   const iccStream = pdfDoc.context.flateStream(iccBytes, { N: 3 });
@@ -235,7 +237,20 @@ function removeInvoiceAttachments(pdfDoc) {
   }
 }
 
-export async function embedFacturXIntoPDF(pdfDoc, xml, invoice) {
+export function pdfaPartOf(pdfDoc) {
+  try {
+    const stream = pdfDoc.catalog.lookup(PDFName.of('Metadata'));
+    if (!(stream instanceof PDFRawStream)) return 0;
+    const bytes = stream.dict.has(PDFName.of('Filter')) ? decodePDFRawStream(stream).decode() : stream.contents;
+    const xmp = new TextDecoder().decode(bytes);
+    const m = xmp.match(/pdfaid:part\s*=\s*["'](\d)["']/) || xmp.match(/<pdfaid:part>\s*(\d)\s*<\/pdfaid:part>/);
+    return m ? Number(m[1]) : 0;
+  } catch (_) {
+    return 0;
+  }
+}
+
+export async function embedFacturXIntoPDF(pdfDoc, xml, invoice, { stampPdfa = true } = {}) {
   removeInvoiceAttachments(pdfDoc);
   const xmlBytes = new TextEncoder().encode(xml);
   await pdfDoc.attach(xmlBytes, 'factur-x.xml', {
@@ -264,6 +279,7 @@ export async function embedFacturXIntoPDF(pdfDoc, xml, invoice) {
       title: `${docTitleWord} ${number}`,
       creator: sellerName,
       producer,
+      pdfa: stampPdfa,
     });
   } catch (e) { console.warn('XMP injection skipped:', e); }
 }
@@ -295,9 +311,9 @@ function injectFacturXMP(pdfDoc, conformance, meta = {}) {
       xmlns:pdfaSchema="http://www.aiim.org/pdfa/ns/schema#"
       xmlns:pdfaProperty="http://www.aiim.org/pdfa/ns/property#"
       xmlns:fx="urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#">
-      <pdfaid:part>3</pdfaid:part>
+${meta.pdfa === false ? '' : `      <pdfaid:part>3</pdfaid:part>
       <pdfaid:conformance>B</pdfaid:conformance>
-      <dc:title><rdf:Alt><rdf:li xml:lang="x-default">${title}</rdf:li></rdf:Alt></dc:title>
+`}      <dc:title><rdf:Alt><rdf:li xml:lang="x-default">${title}</rdf:li></rdf:Alt></dc:title>
       <dc:creator><rdf:Seq><rdf:li>${creator}</rdf:li></rdf:Seq></dc:creator>
       <xmp:CreateDate>${isoDate(created)}</xmp:CreateDate>
       <xmp:ModifyDate>${isoDate(now)}</xmp:ModifyDate>
