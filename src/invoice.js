@@ -2,7 +2,7 @@ import { clearBuyer, collectBuyer, renderRecentCustomerChips, updateBuyerActionU
 import { applyDueDays, updateDeliveryPeriodUI, updateSummaryValues } from './details.js';
 import { updateFilenamePreview } from './filename.js';
 import { $, todayLocalISO } from './helpers.js';
-import { applyHistorySnapshot } from './history.js';
+import { applyHistorySnapshot, latestExportedSnapshot } from './history.js';
 import { INVOICE_LANG, t } from './i18n.js';
 import { refreshInlineValidation } from './inline-validation.js';
 import { addItem, calcTotals } from './items.js';
@@ -78,11 +78,12 @@ async function newInvoice() {
 }
 
 export async function duplicateLastInvoice() {
-  if (state.history.length === 0) {
+  const snap = latestExportedSnapshot();
+  if (!snap) {
     toast(t('msg_duplicate_no_history'), 'err');
     return;
   }
-  await applyHistorySnapshot(state.history[0]);
+  await applyHistorySnapshot(snap);
   setActiveTab('buyer');
   toast(t('msg_duplicated_last'), 'ok');
 }

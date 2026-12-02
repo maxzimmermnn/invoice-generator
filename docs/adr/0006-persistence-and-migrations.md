@@ -18,7 +18,7 @@
 
 ### Invoice settings
 
-Invoice font, layout and invoice language each have exactly one copy (`state.font`, `state.layout`, `INVOICE_LANG`) and one setter (`setInvoiceFont`, `setInvoiceLayout`, `setInvoiceLang`). The setter validates, persists and syncs every control that shows the value: the font select, the layout segmented control and summary, the filename preview, the language select. PDF and XML generation read the state, never a `<select>`. A history clone calls `setInvoiceLang(lang, { reloadBoilerplate: false })`, because reloading the per-language texts would overwrite the snapshot's. At startup `loadInvoiceSettings()` reads the stored values without writing defaults back, so a backup only carries settings the user actually chose.
+Invoice font, layout and invoice language each have exactly one copy (`state.font`, `state.layout`, `INVOICE_LANG`) and one setter (`setInvoiceFont`, `setInvoiceLayout`, `setInvoiceLang`). The setter validates, persists and syncs every control that shows the value: the font select, the layout segmented control and summary, the filename preview, the language select. PDF and XML generation read the state, never a `<select>`. A history clone calls `setInvoiceLang(lang, { reloadBoilerplate: false })`, because reloading the per-language texts would overwrite the snapshot's. It does so only when the snapshot has a language: hand-entered past invoices store `''`, and passing that on would delete the stored invoice language. At startup `loadInvoiceSettings()` reads the stored values without writing defaults back, so a backup only carries settings the user actually chose.
 
 ### Text-block presets
 

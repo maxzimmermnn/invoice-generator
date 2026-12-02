@@ -138,7 +138,7 @@ function resetHistoryFilter() {
   renderHistoryPicker();
 }
 
-function getSnapshotStatus(snap) {
+export function getSnapshotStatus(snap) {
   if (snap.status === 'draft' || snap.status === 'exported') return snap.status;
   return snap.imported ? 'draft' : 'exported';
 }
@@ -285,13 +285,15 @@ export async function applyHistorySnapshot(snap) {
   if (f.taxmode) $('r_taxmode').value = f.taxmode;
   if (f.currency) $('r_currency').value = f.currency;
 
-  $('r_intro').value = nullishToString(f.intro);
-  $('r_payment_note').value = nullishToString(f.paymentNote);
-  $('r_greeting').value = nullishToString(f.greeting);
-  $('r_signature').value = nullishToString(f.signature);
-  $('r_footnote').value = nullishToString(f.footnote);
+  if (getSnapshotStatus(snap) === 'exported') {
+    $('r_intro').value = nullishToString(f.intro);
+    $('r_payment_note').value = nullishToString(f.paymentNote);
+    $('r_greeting').value = nullishToString(f.greeting);
+    $('r_signature').value = nullishToString(f.signature);
+    $('r_footnote').value = nullishToString(f.footnote);
+  }
 
-  if (f.invoiceLang !== undefined) setInvoiceLang(f.invoiceLang, { reloadBoilerplate: false });
+  if (f.invoiceLang) setInvoiceLang(f.invoiceLang, { reloadBoilerplate: false });
   if (f.font && FONT_OPTIONS[f.font]) setInvoiceFont(f.font);
   if (f.layout && LAYOUTS[f.layout]) setInvoiceLayout(f.layout);
 
@@ -322,10 +324,14 @@ async function cloneFromHistory(idx) {
   toast(snap.imported ? t('msg_history_clone_partial') : t('msg_history_cloned'), 'ok');
 }
 
+export function latestExportedSnapshot() {
+  return state.history.find(s => getSnapshotStatus(s) === 'exported') || null;
+}
+
 export function updateDuplicateLastVisibility() {
   const btn = document.getElementById('duplicateLast');
   if (!btn) return;
-  btn.setAttribute('aria-disabled', String(state.history.length === 0));
+  btn.setAttribute('aria-disabled', String(!latestExportedSnapshot()));
 }
 
 async function deleteHistoryEntry(idx) {

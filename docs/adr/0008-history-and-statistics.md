@@ -12,7 +12,8 @@
 - With history disabled, new invoices aren't recorded but existing entries stay accessible.
 - Status is `'exported'` (generate path and embed path) or `'draft'` (manual past-invoice entries). The legacy `imported` flag is still read as a fallback, and the schema leaves room for later stages (e.g. `'paid'`).
 - **Cloning a snapshot** overwrites the whole form, including the buyer. The issue date resets to today, delivery stays empty for explicit entry, the due date recomputes from the chip, and the number is auto-assigned.
-- **Past invoices** (created outside the tool) can be added so statistics cover the full year. They carry `imported: true`, the gross total and the `net`/`tax` split derived from the entered VAT rate (tax = gross − net, so the two always add up), and **no line items**. Cloning one restores buyer, project and texts but leaves the items empty.
+- **Past invoices** (created outside the tool) can be added so statistics cover the full year. They carry `imported: true`, the gross total and the `net`/`tax` split derived from the entered VAT rate (tax = gross − net, so the two always add up), and **no line items**. Cloning one restores buyer and project but leaves the items empty, and keeps the current boilerplate texts and invoice language, because the snapshot has none.
+- **Duplicate last (⌘D)** clones the newest snapshot whose status is `exported`, never a hand-entered past invoice, and is disabled while there is none.
 
 ### Statistics
 
