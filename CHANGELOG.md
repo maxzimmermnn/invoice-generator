@@ -1,3 +1,56 @@
+## [2.3.0] - 2026-12-02
+
+### Changed
+
+- **Invoice numbers can't be used twice.** Exporting a number that is
+  already in your history for a different buyer is blocked. Exporting it
+  again for the same buyer replaces the earlier entry. Embedding into a
+  PDF and XML-only exports now use up the number too, and restoring a
+  backup never lowers your counter.
+- **Invalid e-invoices are stopped before export.** A 0 % line on a
+  standard-rated invoice, a negative unit price, a billing period that ends
+  before it starts, a missing seller VAT ID (standard rate only) or a
+  character the invoice font can't print now blocks the export with a
+  message that takes you to the field.
+- **Restoring a backup shows what changes.** Seller, bank and numbering
+  differences are listed before you confirm, and a failed restore leaves
+  your data as it was.
+- **CSV exports** always use a decimal comma and `;`, follow the UI
+  language, and can't run formulas when opened in a spreadsheet.
+- **⌘D asks before replacing unsaved work**, and Ctrl+D is left alone on
+  macOS. Esc closes the dialog on top; 1/2/3 and ? no longer fire inside
+  dialogs.
+- **Embedding into a PDF that isn't PDF/A** warns you and no longer claims
+  PDF/A in the result.
+- **Several tabs stay in step.** History, the number pattern and the next
+  number update when another tab changes them.
+
+### Fixed
+
+- **Prices like "1.500"** are read as 1500, and an invalid amount stays in
+  the field instead of turning into 0.
+- **Rounding:** half cents now round up, the same way for negative amounts.
+- **XML fixes:** VAT IDs are left out for out-of-scope invoices,
+  VAT IDs are normalised, French SIREN/SIRET numbers get the right scheme,
+  the payment account carries the seller's name, the reverse-charge note
+  is tagged correctly, and the start date is only sent when you entered
+  one.
+- **PDF fixes:** umlauts in the PDF metadata, the buyer's VAT ID on DIN 5008
+  invoices, negative VAT groups, tabs and narrow spaces, overlong words and
+  long party names now wrap. Embedding replaces an existing
+  `factur-x.xml` instead of adding a second one.
+- **"Next number"** increments the counter in your pattern, and rerunning
+  setup keeps your numbering and seller details.
+- **"Duplicate last"** copies the last exported invoice and keeps your
+  settings.
+- **Text you just typed** is saved before you switch language or close the
+  app.
+- **Keyboard and screen readers:** focus returns to the menu button after a
+  dialog and to the next row after deleting an item; the note, preset,
+  delivery and pattern fields have names; form field borders are easier to
+  see.
+- **The desktop app** has a Content Security Policy.
+
 ## [2.2.0] - 2026-12-01
 
 ### Changed
