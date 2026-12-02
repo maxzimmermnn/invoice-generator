@@ -40,6 +40,10 @@ BR-27 forbids a negative item net price, so a negative unit price is a blocking 
 
 BT-72 (actual delivery date) falls back to the issue date when no delivery date is entered. The billing period (BG-14) uses **only explicitly entered dates**: with just an end date the XML carries only `EndDateTime`, because borrowing the issue date as the start produced a period that ended before it began (BR-29). An end date before an entered start date is a blocking problem.
 
+### XML text
+
+Everything `buildXML()` and the XMP packet write as text goes through `xmlEsc()`: `esc()` plus removal of the C0 control characters XML 1.0 forbids (all but tab, LF and CR) and U+FFFE/U+FFFF. Text pasted from Word can carry U+000B, which made the XML not well-formed.
+
 ### Countries
 
 EN 16931 `CountryID` is ISO 3166-1 alpha-2 only. A typed alpha-3 code (DEU/FRA/USA) is collapsed to alpha-2 when the field loses focus, so what the user sees matches what is saved. It is also converted again before XML emission. Unknown but well-formed two-letter codes pass through. Inline VAT-ID validation also accepts an alpha-3 country that hasn't been collapsed yet, so the strict per-country pattern still applies while the field waits for its blur.

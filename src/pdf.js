@@ -1,7 +1,7 @@
 import { AFRelationship, PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRef, PDFString, rgb } from 'pdf-lib';
 import { countryName } from './countries.js';
 import { loadInvoiceFonts } from './font-loader.js';
-import { currencySymbol } from './helpers.js';
+import { currencySymbol, xmlEsc } from './helpers.js';
 import { tInvoice } from './i18n.js';
 import { collectInvoice } from './invoice.js';
 import { DEFAULT_LAYOUT, LAYOUTS } from './layouts.js';
@@ -263,8 +263,6 @@ export async function embedFacturXIntoPDF(pdfDoc, xml, invoice) {
 }
 
 function injectFacturXMP(pdfDoc, conformance, meta = {}) {
-  const xmpEsc = (s) => String(s || '')
-    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const isoDate = (d) => {
     const pad = (n) => String(n).padStart(2, '0');
     const tzMin = -d.getTimezoneOffset();
@@ -276,9 +274,9 @@ function injectFacturXMP(pdfDoc, conformance, meta = {}) {
   };
   const now = meta.modifyDate || new Date();
   const created = meta.createDate || now;
-  const title = xmpEsc(meta.title || '');
-  const creator = xmpEsc(meta.creator || '');
-  const producer = xmpEsc(meta.producer || 'Factur-X Browser Tool');
+  const title = xmlEsc(meta.title || '');
+  const creator = xmlEsc(meta.creator || '');
+  const producer = xmlEsc(meta.producer || 'Factur-X Browser Tool');
   const xmp = `<?xpacket begin="\ufeff" id="W5M0MpCehiHzreSzNTczkc9d"?>
 <x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="Factur-X Browser Tool">
   <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
