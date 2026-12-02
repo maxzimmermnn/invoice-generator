@@ -31,6 +31,8 @@ function openEmbedModal() {
   openModal(modal);
   state.pdfFile = null;
   $('fname').textContent = '';
+  drop.classList.remove('has-file');
+  fileInput.value = '';
 }
 export function closeEmbedModal() {
   const modal = $('embedModal');
