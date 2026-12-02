@@ -17,6 +17,8 @@ The same bundle runs as the browser file and inside a macOS Tauri v2 app (`src-t
 - **Signing key.** `TAURI_SIGNING_PRIVATE_KEY` (a path or the key itself), defaulting to `~/.tauri/invoice-generator.key`. `release-app.mjs` treats the value as a path only if it starts with `/` or `~` or ends in `.key` (Tauri keys are single-line base64, so a newline test mistook key content for a path), expands a leading `~`, and never prints the value. If it is lost, installed apps can no longer verify updates.
 - **Separate storage.** The app's `localStorage` starts empty and is scoped by the bundle identifier. Onboarding therefore offers "Import a backup…" for users moving from the browser build. If that import restores nothing usable, the user goes back into setup.
 
+- **Content Security Policy.** `app.security.csp` allows only the bundle itself plus what it really uses: `data:` fonts (the runtime `@font-face`), `blob:` frames (the PDF preview), `data:`/`blob:` images, and Tauri IPC in `connect-src`; `object-src 'none'`. The updater fetches from Rust, so it needs no web origin. Tauri hashes the bundle's inline scripts into `script-src` at build time, so injected script can't run. For `style-src` that hashing is switched off (`dangerousDisableAssetCspModification: ["style-src"]`): once a hash is present, browsers ignore `'unsafe-inline'`, which blocked the injected `@font-face` `<style>` and every `style=""` attribute (checked in a probe build: no fonts loaded, `#statsYearWrap` shown). `devCsp` is the same plus Vite's HMR websocket. Any new runtime resource type (worker, fetch, remote image) must be added here, and checked in the app, not only in the browser build.
+
 ## Consequences
 
 - Changing the bundle identifier orphans every user's data.
