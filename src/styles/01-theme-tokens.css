@@ -4,6 +4,7 @@
   --panel:         oklch(97% 0.004 90);
   --border:        oklch(93% 0.005 90);
   --border-strong: oklch(88% 0.005 90);
+  --field-border:  oklch(63% 0.006 90);
   --text:          oklch(20% 0.01 90);
   --text-muted:    oklch(45% 0.01 90);
   --text-faint:    oklch(52% 0.01 90);
@@ -58,6 +59,7 @@
   --panel:         oklch(27% 0.007 90);
   --border:        oklch(33% 0.007 90);
   --border-strong: oklch(40% 0.008 90);
+  --field-border:  oklch(56% 0.008 90);
   --text:          oklch(93% 0.004 90);
   --text-muted:    oklch(72% 0.006 90);
   --text-faint:    oklch(66% 0.006 90);

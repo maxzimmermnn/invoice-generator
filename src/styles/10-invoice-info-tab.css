@@ -62,7 +62,7 @@ summary.section-caption::after {
   flex: 1;
   font-size: 0.8125rem;
   padding: 7px 9px;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--field-border);
   border-radius: 6px;
   background: var(--card);
   min-width: 0;
@@ -114,7 +114,7 @@ summary.section-caption::after {
   flex: 1;
   font-size: 0.75rem;
   padding: 6px 8px;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--field-border);
   border-radius: 6px;
   background: var(--card);
   min-width: 0;

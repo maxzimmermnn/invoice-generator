@@ -28,7 +28,7 @@
   font-size: 0.875rem;
   padding: 6px 0;
   border: none;
-  border-bottom: 1.5px solid var(--border-strong);
+  border-bottom: 1.5px solid var(--field-border);
   background: transparent;
   border-radius: 0;
   min-width: 0;
