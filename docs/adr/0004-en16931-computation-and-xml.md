@@ -44,6 +44,10 @@ BT-72 (actual delivery date) falls back to the issue date when no delivery date 
 
 Everything `buildXML()` and the XMP packet write as text goes through `xmlEsc()`: `esc()` plus removal of the C0 control characters XML 1.0 forbids (all but tab, LF and CR) and U+FFFE/U+FFFF. Text pasted from Word can carry U+000B, which made the XML not well-formed.
 
+### Legal registration (BT-30 / BT-47)
+
+The SIRET field maps to the legal registration identifier. Its `schemeID` follows ISO 6523: 9 digits are a SIREN (`0002`), 14 digits a SIRET (`0009`). Anything else, such as a foreign register number, is written without a `schemeID` rather than with a wrong one.
+
 ### Countries
 
 EN 16931 `CountryID` is ISO 3166-1 alpha-2 only. A typed alpha-3 code (DEU/FRA/USA) is collapsed to alpha-2 when the field loses focus, so what the user sees matches what is saved. It is also converted again before XML emission. Unknown but well-formed two-letter codes pass through. Inline VAT-ID validation also accepts an alpha-3 country that hasn't been collapsed yet, so the strict per-country pattern still applies while the field waits for its blur.

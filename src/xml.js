@@ -5,6 +5,12 @@ import { tInvoice } from './i18n.js';
 import { collectInvoice } from './invoice.js';
 import { round2 } from './utils.js';
 
+function legalIdXML(raw) {
+  const id = String(raw).replace(/\s/g, '');
+  const scheme = /^\d{9}$/.test(id) ? '0002' : /^\d{14}$/.test(id) ? '0009' : '';
+  return `<ram:ID${scheme ? ` schemeID="${scheme}"` : ''}>${xmlEsc(id)}</ram:ID>`;
+}
+
 export function buildXML(invoice = collectInvoice()) {
   const { seller, buyer, number, date, deliveryEnd, due, currency, mode, note, totals } = invoice;
   const delivery = invoice.delivery || date;
@@ -114,7 +120,7 @@ export function buildXML(invoice = collectInvoice()) {
         <ram:Name>${xmlEsc(seller.name)}</ram:Name>
         ${(seller.siret || seller.name2) ? `
         <ram:SpecifiedLegalOrganization>${seller.siret ? `
-          <ram:ID schemeID="${seller.siret.replace(/\s/g, '').length === 14 ? '0002' : '0009'}">${xmlEsc(seller.siret.replace(/\s/g, ''))}</ram:ID>` : ''}${seller.name2 ? `
+          ${legalIdXML(seller.siret)}` : ''}${seller.name2 ? `
           <ram:TradingBusinessName>${xmlEsc(seller.name2)}</ram:TradingBusinessName>` : ''}
         </ram:SpecifiedLegalOrganization>` : ''}
         ${seller.phone || seller.email ? `
@@ -138,7 +144,7 @@ export function buildXML(invoice = collectInvoice()) {
         <ram:Name>${xmlEsc(buyer.name)}</ram:Name>
         ${(buyer.siret || buyer.name2) ? `
         <ram:SpecifiedLegalOrganization>${buyer.siret ? `
-          <ram:ID schemeID="${buyer.siret.replace(/\s/g, '').length === 14 ? '0002' : '0009'}">${xmlEsc(buyer.siret.replace(/\s/g, ''))}</ram:ID>` : ''}${buyer.name2 ? `
+          ${legalIdXML(buyer.siret)}` : ''}${buyer.name2 ? `
           <ram:TradingBusinessName>${xmlEsc(buyer.name2)}</ram:TradingBusinessName>` : ''}
         </ram:SpecifiedLegalOrganization>` : ''}
         ${buyer.phone || buyer.email ? `
