@@ -4,7 +4,7 @@ import { store } from './storage.js';
 
 export const FILENAME_KEY = 'erechnung:filename:v1';
 
-function sanitizeFilename(s) {
+export function sanitizeFilename(s) {
   return String(s || '')
     .replace(/[\/\\:*?"<>|#%&{}$!'@+`=]/g, '')
     .replace(/\s+/g, '_')
@@ -56,12 +56,15 @@ export function migrateLegacyFilenameTokens(pattern) {
 }
 
 let _filenameSaveTimer = null;
+function flushFilenamePatternSave() {
+  if (!_filenameSaveTimer) return;
+  clearTimeout(_filenameSaveTimer);
+  _filenameSaveTimer = null;
+  store.set(FILENAME_KEY, $('r_filename').value);
+}
 function scheduleFilenamePatternSave() {
   if (_filenameSaveTimer) clearTimeout(_filenameSaveTimer);
-  _filenameSaveTimer = setTimeout(() => {
-    _filenameSaveTimer = null;
-    store.set(FILENAME_KEY, $('r_filename').value);
-  }, 600);
+  _filenameSaveTimer = setTimeout(flushFilenamePatternSave, 600);
 }
 
 export function setupFilename() {
@@ -78,6 +81,7 @@ export function setupFilename() {
     updateFilenamePreview();
     scheduleFilenamePatternSave();
   });
+  window.addEventListener('pagehide', flushFilenamePatternSave);
   $('r_filename').addEventListener('input', () => {
     updateFilenamePreview();
     scheduleFilenamePatternSave();

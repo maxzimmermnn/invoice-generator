@@ -11,4 +11,20 @@ export const store = {
   del(key) {
     try { localStorage.removeItem(key); } catch (_) {}
   },
+  snapshot(prefix) {
+    const out = {};
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key && key.startsWith(prefix)) out[key] = localStorage.getItem(key);
+      }
+    } catch (_) {}
+    return out;
+  },
+  restore(snapshot, prefix) {
+    for (const key of Object.keys(this.snapshot(prefix))) {
+      if (!(key in snapshot)) this.del(key);
+    }
+    for (const [key, value] of Object.entries(snapshot)) this.set(key, value);
+  },
 };

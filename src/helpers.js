@@ -1,6 +1,9 @@
 export const $ = (id) => document.getElementById(id);
 export const nullishToString = (value, fallback = '') => (value === undefined || value === null) ? fallback : String(value);
 export const esc = (s) => nullishToString(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+export const xmlEsc = (s) => esc(nullishToString(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, ''));
+export const pdfText = (text) => nullishToString(text).replace(/[\t\u202F\u2009]/g, ' ').replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, '');
+export const normalizeVatId = (v) => nullishToString(v).replace(/\s+/g, '').toUpperCase();
 export const dateCompact = (iso) => iso ? iso.replace(/-/g, '') : '';
 export function parseInvoiceDate(iso) {
   if (!iso) return new Date(NaN);
@@ -12,22 +15,32 @@ export function todayLocalISO(d = new Date()) {
   const pad = (n) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
-export function parseMoneyInput(s) {
-  const clean = String(s || '').trim().replace(/[^\d.,\-]/g, '');
-  if (!clean) return 0;
-  const lastDot = clean.lastIndexOf('.');
-  const lastComma = clean.lastIndexOf(',');
-  const lastSep = Math.max(lastDot, lastComma);
-  if (lastSep === -1) return parseFloat(clean) || 0;
-  const sepChar = clean[lastSep];
-  const decPart = clean.slice(lastSep + 1);
-  const intPart = clean.slice(0, lastSep);
-  const otherSep = sepChar === '.' ? ',' : '.';
-  const onlyOneSeparator = intPart.indexOf(sepChar) === -1 && intPart.indexOf(otherSep) === -1;
-  if (onlyOneSeparator && /^\d{3}$/.test(decPart)) {
-    return parseFloat(intPart + decPart) || 0;
+function parseLocaleNumber(raw, threeDigitGrouping) {
+  let s = nullishToString(raw).replace(/[\s\u00A0\u202F]/g, '').replace(/[€$£¥]|EUR|USD|GBP|CHF/gi, '');
+  if (!/^[-+]?[\d.,]*\d[\d.,]*$/.test(s)) return NaN;
+  const negative = s.startsWith('-');
+  s = s.replace(/^[-+]/, '');
+  const dots = s.split('.').length - 1;
+  const commas = s.split(',').length - 1;
+  let decimal = '';
+  if (dots && commas) {
+    decimal = s.lastIndexOf('.') > s.lastIndexOf(',') ? '.' : ',';
+    if ((decimal === '.' ? dots : commas) > 1) return NaN;
+  } else if (dots + commas === 1) {
+    const sep = dots ? '.' : ',';
+    const [int, frac] = s.split(sep);
+    const grouping = threeDigitGrouping && frac.length === 3 && !/^0*$/.test(int);
+    decimal = grouping ? '' : sep;
   }
-  return parseFloat(intPart.replace(/[.,]/g, '') + '.' + decPart) || 0;
+  const [int, frac = ''] = decimal ? s.split(decimal) : [s];
+  const n = Number(`${int.replace(/[.,]/g, '') || '0'}.${frac || '0'}`);
+  return Number.isFinite(n) ? (negative ? -n : n) : NaN;
+}
+export const parseMoney = (raw) => parseLocaleNumber(raw, true);
+export const parseQuantity = (raw) => parseLocaleNumber(raw, false);
+export function parseMoneyInput(s) {
+  const n = parseMoney(s);
+  return Number.isFinite(n) ? n : 0;
 }
 export const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 export const isFiniteNum = (v) => typeof v === 'number' && Number.isFinite(v);

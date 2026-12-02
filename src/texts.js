@@ -25,6 +25,7 @@ export function applyBoilerplate(b) {
 }
 
 export async function loadBoilerplateForLang(lang) {
+  flushBoilerplateSave();
   let bMap = {};
   try {
     const raw = store.get(BOILERPLATE_KEY);
@@ -269,17 +270,33 @@ export async function loadFootnotes() {
 }
 
 let _boilerplateSaveTimer = null;
+let _boilerplateSaveLang = null;
+
+function saveBoilerplateFor(lang) {
+  let bMap = {};
+  try {
+    const raw = store.get(BOILERPLATE_KEY);
+    if (raw) bMap = JSON.parse(raw) || {};
+  } catch (_) {}
+  bMap[lang] = collectBoilerplate();
+  store.set(BOILERPLATE_KEY, JSON.stringify(bMap));
+}
+
+export function flushBoilerplateSave() {
+  if (!_boilerplateSaveTimer) return;
+  clearTimeout(_boilerplateSaveTimer);
+  _boilerplateSaveTimer = null;
+  saveBoilerplateFor(_boilerplateSaveLang);
+}
+
 function scheduleBoilerplateSave() {
+  const lang = effectiveInvoiceLang();
+  if (_boilerplateSaveTimer && lang !== _boilerplateSaveLang) flushBoilerplateSave();
   if (_boilerplateSaveTimer) clearTimeout(_boilerplateSaveTimer);
-  _boilerplateSaveTimer = setTimeout(async () => {
+  _boilerplateSaveLang = lang;
+  _boilerplateSaveTimer = setTimeout(() => {
     _boilerplateSaveTimer = null;
-    let bMap = {};
-    try {
-      const raw = store.get(BOILERPLATE_KEY);
-      if (raw) bMap = JSON.parse(raw) || {};
-    } catch (_) {}
-    bMap[effectiveInvoiceLang()] = collectBoilerplate();
-    store.set(BOILERPLATE_KEY, JSON.stringify(bMap));
+    saveBoilerplateFor(lang);
   }, 800);
 }
 
@@ -287,4 +304,5 @@ export function setupTexts() {
   ['r_intro', 'r_payment_note', 'r_greeting', 'r_signature', 'r_footnote'].forEach(id => {
     $(id).addEventListener('input', scheduleBoilerplateSave);
   });
+  window.addEventListener('pagehide', flushBoilerplateSave);
 }

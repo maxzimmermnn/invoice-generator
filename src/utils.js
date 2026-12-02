@@ -1,4 +1,11 @@
-export const round2 = (n) => Math.round(n * 100) / 100;
+export const round2 = (n) => {
+  const x = Number(n);
+  if (!Number.isFinite(x) || x === 0) return x === 0 ? 0 : x;
+  const abs = Math.abs(x);
+  const s = String(abs);
+  const r = s.includes('e') ? Math.round(abs * 100) / 100 : Number(Math.round(s + 'e2') + 'e-2');
+  return x < 0 ? -r : r;
+};
 
 export const fmt = (n, locale = 'de-DE') => {
   const num = Number(n);

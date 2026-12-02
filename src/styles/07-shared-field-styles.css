@@ -20,7 +20,7 @@
   font-size: 0.875rem;
   padding: 9px 0;
   border: none;
-  border-bottom: 1.5px solid var(--border-strong);
+  border-bottom: 1.5px solid var(--field-border);
   background: transparent;
   border-radius: 0;
   min-width: 0;
@@ -33,7 +33,7 @@ input[type="date"] { color-scheme: light; }
 .select-box, .input-box {
   font-size: 0.8125rem;
   padding: 9px 10px;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--field-border);
   border-radius: 7px;
   color: var(--text);
   background: var(--card);
@@ -45,7 +45,7 @@ select.select-box { color: var(--text-muted); }
 .select-sm {
   font-size: 0.75rem;
   padding: 6px 8px;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--field-border);
   border-radius: 6px;
   color: var(--text-muted);
   background: var(--card);
@@ -102,7 +102,7 @@ select.select-box { color: var(--text-muted); }
 textarea {
   font-size: 0.8125rem;
   padding: 9px 10px;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--field-border);
   border-radius: 7px;
   resize: vertical;
   background: var(--card);

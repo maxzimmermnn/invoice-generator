@@ -78,7 +78,7 @@
 .modal-grid input, .modal-grid select {
   font-size: 0.8125rem;
   padding: 8px 10px;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--field-border);
   border-radius: 7px;
   background: var(--card);
   min-width: 0;
@@ -271,7 +271,7 @@
   flex: 1;
   font-size: 0.8125rem;
   padding: 9px 12px;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--field-border);
   border-radius: 8px;
   background: var(--card);
   min-width: 0;
@@ -427,7 +427,7 @@
   margin: 0 18px 12px;
   font-size: 0.75rem;
   padding: 7px 9px;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--field-border);
   border-radius: 7px;
   background: var(--card);
 }
@@ -529,6 +529,7 @@
 }
 .backup-pending-title { font-weight: 600; color: var(--text); }
 .backup-pending-warnings { font-size: 0.6875rem; color: var(--warn-text); }
+.backup-diff { color: var(--warn-text); font-weight: 600; }
 .backup-pending-actions {
   display: flex;
   gap: 8px;
@@ -601,8 +602,10 @@
 }
 .ob-preview #obNumberPreview { font-size: 0.8125rem; color: var(--text); display: flex; flex-direction: column; gap: 4px; }
 #obStep2 .token-chip-row { margin-top: 12px; }
+.ob-warning { margin: 12px 0 0; }
 
 .embed-modal-content { width: 460px; }
+.embed-warning { margin: 12px 0 0; }
 .drop {
   border: 1.5px dashed var(--border-strong);
   border-radius: 10px;
@@ -637,7 +640,7 @@
 .yoy-month-grid input {
   font-size: 0.75rem;
   padding: 7px 8px;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--field-border);
   border-radius: 6px;
   background: var(--card);
   min-width: 0;

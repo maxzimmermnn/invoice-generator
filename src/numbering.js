@@ -8,19 +8,22 @@ import { toast } from './toast.js';
 export const NUMBER_PATTERN_KEY = 'erechnung:number_pattern:v1';
 export const DEFAULT_NUMBER_PATTERN = '{yyyy}-{counter:5}';
 
-async function getCounterValue() {
-  const stored = store.get(COUNTER_KEY);
+export function parseCounterValue(stored) {
   if (!stored) return 0;
   const legacy = String(stored).match(/(\d+)\s*$/);
   if (legacy) return parseInt(legacy[1], 10);
   return parseInt(stored, 10) || 0;
 }
 
+export async function getCounterValue() {
+  return parseCounterValue(store.get(COUNTER_KEY));
+}
+
 export async function setCounterValue(n) {
   store.set(COUNTER_KEY, String(n));
 }
 
-async function getNumberPattern() {
+export async function getNumberPattern() {
   const v = store.get(NUMBER_PATTERN_KEY);
   return v || DEFAULT_NUMBER_PATTERN;
 }
@@ -43,7 +46,7 @@ export function resolveNumberPattern(pattern, counterValue) {
   return result;
 }
 
-function patternToCounterRegex(pattern) {
+export function patternToCounterRegex(pattern) {
   const p = pattern || DEFAULT_NUMBER_PATTERN;
   const escape = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   let out = '';
@@ -73,6 +76,18 @@ function patternToCounterRegex(pattern) {
   return hasCounter ? new RegExp('^' + out + '$') : null;
 }
 
+export function highestCounterIn(numbers, pattern) {
+  const re = patternToCounterRegex(pattern);
+  let best = { counter: 0, number: '' };
+  if (!re) return best;
+  for (const n of numbers) {
+    const m = String(n ?? '').trim().match(re);
+    const value = m && m[1] ? parseInt(m[1], 10) : NaN;
+    if (Number.isFinite(value) && value > best.counter) best = { counter: value, number: String(n).trim() };
+  }
+  return best;
+}
+
 async function suggestNextInvoiceNumber() {
   const pattern = await getNumberPattern();
   const counter = await getCounterValue();
@@ -82,6 +97,14 @@ async function suggestNextInvoiceNumber() {
 export async function applyNextInvoiceNumber() {
   const current = $('r_number').value.trim();
   if (current) {
+    const pattern = await getNumberPattern();
+    const matched = patternToCounterRegex(pattern)?.exec(current);
+    if (matched && matched[1]) {
+      const next = Math.max(parseInt(matched[1], 10), await getCounterValue()) + 1;
+      $('r_number').value = resolveNumberPattern(pattern, next);
+      updateFilenamePreview();
+      return;
+    }
     const m = current.match(/^(.*?)(\d+)([^\d]*)$/);
     if (m) {
       const [, prefix, num, suffix] = m;

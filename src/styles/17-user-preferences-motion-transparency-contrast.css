@@ -25,12 +25,14 @@
   :root:not([data-theme="dark"]) {
     --border:        oklch(80% 0.005 90);
     --border-strong: oklch(62% 0.008 90);
+    --field-border:  oklch(48% 0.008 90);
     --text-faint:    oklch(45% 0.01 90);
     --scroll-edge:   rgba(0,0,0,0.25);
   }
   [data-theme="dark"] {
     --border:        oklch(48% 0.008 90);
     --border-strong: oklch(62% 0.008 90);
+    --field-border:  oklch(70% 0.008 90);
     --text-faint:    oklch(72% 0.006 90);
     --scroll-edge:   rgba(0,0,0,0.6);
   }

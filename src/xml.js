@@ -1,9 +1,15 @@
 import { collectInvoiceProblems, problemText } from './checklist.js';
 import { normalizeCountry } from './countries.js';
-import { dateCompact, esc } from './helpers.js';
+import { dateCompact, normalizeVatId, xmlEsc } from './helpers.js';
 import { tInvoice } from './i18n.js';
 import { collectInvoice } from './invoice.js';
 import { round2 } from './utils.js';
+
+function legalIdXML(raw) {
+  const id = String(raw).replace(/\s/g, '');
+  const scheme = /^\d{9}$/.test(id) ? '0002' : /^\d{14}$/.test(id) ? '0009' : '';
+  return `<ram:ID${scheme ? ` schemeID="${scheme}"` : ''}>${xmlEsc(id)}</ram:ID>`;
+}
 
 export function buildXML(invoice = collectInvoice()) {
   const { seller, buyer, number, date, deliveryEnd, due, currency, mode, note, totals } = invoice;
@@ -27,7 +33,7 @@ export function buildXML(invoice = collectInvoice()) {
         <ram:LineID>${i + 1}</ram:LineID>
       </ram:AssociatedDocumentLineDocument>
       <ram:SpecifiedTradeProduct>
-        <ram:Name>${esc(it.desc || 'Leistung')}</ram:Name>
+        <ram:Name>${xmlEsc(it.desc || 'Leistung')}</ram:Name>
       </ram:SpecifiedTradeProduct>
       <ram:SpecifiedLineTradeAgreement>
         <ram:NetPriceProductTradePrice>
@@ -35,7 +41,7 @@ export function buildXML(invoice = collectInvoice()) {
         </ram:NetPriceProductTradePrice>
       </ram:SpecifiedLineTradeAgreement>
       <ram:SpecifiedLineTradeDelivery>
-        <ram:BilledQuantity unitCode="${esc(it.unit || 'C62')}">${(Number(it.qty) || 0).toFixed(2)}</ram:BilledQuantity>
+        <ram:BilledQuantity unitCode="${xmlEsc(it.unit || 'C62')}">${(Number(it.qty) || 0).toFixed(2)}</ram:BilledQuantity>
       </ram:SpecifiedLineTradeDelivery>
       <ram:SpecifiedLineTradeSettlement>
         <ram:ApplicableTradeTax>
@@ -61,7 +67,7 @@ export function buildXML(invoice = collectInvoice()) {
       <ram:ApplicableTradeTax>
         <ram:CalculatedAmount>${g.amount.toFixed(2)}</ram:CalculatedAmount>
         <ram:TypeCode>VAT</ram:TypeCode>
-        ${mode !== 'S' && mode !== 'Z' && reverseChargeNote ? `<ram:ExemptionReason>${esc(reverseChargeNote)}</ram:ExemptionReason>` : ''}
+        ${mode !== 'S' && mode !== 'Z' && reverseChargeNote ? `<ram:ExemptionReason>${xmlEsc(reverseChargeNote)}</ram:ExemptionReason>` : ''}
         <ram:BasisAmount>${g.basis.toFixed(2)}</ram:BasisAmount>
         <ram:CategoryCode>${mode}</ram:CategoryCode>
         ${exemptionCodes[mode] ? `<ram:ExemptionReasonCode>${exemptionCodes[mode]}</ram:ExemptionReasonCode>` : ''}${mode === 'O' ? '' : `
@@ -71,12 +77,12 @@ export function buildXML(invoice = collectInvoice()) {
   const paymentMeansXML = seller.iban ? `
       <ram:SpecifiedTradeSettlementPaymentMeans>
         <ram:TypeCode>58</ram:TypeCode>
-        <ram:Information>${esc(tInvoice('xml_sepa_info'))}</ram:Information>
+        <ram:Information>${xmlEsc(tInvoice('xml_sepa_info'))}</ram:Information>
         <ram:PayeePartyCreditorFinancialAccount>
-          <ram:IBANID>${esc(seller.iban)}</ram:IBANID>
-          ${seller.bank ? `<ram:AccountName>${esc(seller.bank)}</ram:AccountName>` : ''}
+          <ram:IBANID>${xmlEsc(seller.iban)}</ram:IBANID>
+          ${seller.name ? `<ram:AccountName>${xmlEsc(seller.name)}</ram:AccountName>` : ''}
         </ram:PayeePartyCreditorFinancialAccount>
-        ${seller.bic ? `<ram:PayeeSpecifiedCreditorFinancialInstitution><ram:BICID>${esc(seller.bic)}</ram:BICID></ram:PayeeSpecifiedCreditorFinancialInstitution>` : ''}
+        ${seller.bic ? `<ram:PayeeSpecifiedCreditorFinancialInstitution><ram:BICID>${xmlEsc(seller.bic)}</ram:BICID></ram:PayeeSpecifiedCreditorFinancialInstitution>` : ''}
       </ram:SpecifiedTradeSettlementPaymentMeans>` : `
       <ram:SpecifiedTradeSettlementPaymentMeans>
         <ram:TypeCode>1</ram:TypeCode>
@@ -84,8 +90,8 @@ export function buildXML(invoice = collectInvoice()) {
 
   const notesXML = (mode !== 'S' || note) ? `
     <ram:IncludedNote>
-      <ram:Content>${esc([note, reverseChargeNote].filter(Boolean).join(' · '))}</ram:Content>
-      ${mode === 'AE' ? '<ram:SubjectCode>AAK</ram:SubjectCode>' : ''}
+      <ram:Content>${xmlEsc([note, reverseChargeNote].filter(Boolean).join(' · '))}</ram:Content>
+      ${mode === 'AE' ? '<ram:SubjectCode>TXD</ram:SubjectCode>' : ''}
     </ram:IncludedNote>` : '';
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
@@ -101,7 +107,7 @@ export function buildXML(invoice = collectInvoice()) {
     </ram:GuidelineSpecifiedDocumentContextParameter>
   </rsm:ExchangedDocumentContext>
   <rsm:ExchangedDocument>
-    <ram:ID>${esc(number)}</ram:ID>
+    <ram:ID>${xmlEsc(number)}</ram:ID>
     <ram:TypeCode>380</ram:TypeCode>
     <ram:IssueDateTime>
       <udt:DateTimeString format="102">${dateCompact(date)}</udt:DateTimeString>
@@ -109,53 +115,53 @@ export function buildXML(invoice = collectInvoice()) {
   </rsm:ExchangedDocument>
   <rsm:SupplyChainTradeTransaction>${itemsXML}
     <ram:ApplicableHeaderTradeAgreement>
-      ${buyer.reference ? `<ram:BuyerReference>${esc(buyer.reference)}</ram:BuyerReference>` : ''}
+      ${buyer.reference ? `<ram:BuyerReference>${xmlEsc(buyer.reference)}</ram:BuyerReference>` : ''}
       <ram:SellerTradeParty>
-        <ram:Name>${esc(seller.name)}</ram:Name>
+        <ram:Name>${xmlEsc(seller.name)}</ram:Name>
         ${(seller.siret || seller.name2) ? `
         <ram:SpecifiedLegalOrganization>${seller.siret ? `
-          <ram:ID schemeID="${seller.siret.replace(/\s/g, '').length === 14 ? '0002' : '0009'}">${esc(seller.siret.replace(/\s/g, ''))}</ram:ID>` : ''}${seller.name2 ? `
-          <ram:TradingBusinessName>${esc(seller.name2)}</ram:TradingBusinessName>` : ''}
+          ${legalIdXML(seller.siret)}` : ''}${seller.name2 ? `
+          <ram:TradingBusinessName>${xmlEsc(seller.name2)}</ram:TradingBusinessName>` : ''}
         </ram:SpecifiedLegalOrganization>` : ''}
         ${seller.phone || seller.email ? `
         <ram:DefinedTradeContact>
-          <ram:PersonName>${esc(seller.name)}</ram:PersonName>
-          ${seller.phone ? `<ram:TelephoneUniversalCommunication><ram:CompleteNumber>${esc(seller.phone)}</ram:CompleteNumber></ram:TelephoneUniversalCommunication>` : ''}
-          ${seller.email ? `<ram:EmailURIUniversalCommunication><ram:URIID>${esc(seller.email)}</ram:URIID></ram:EmailURIUniversalCommunication>` : ''}
+          <ram:PersonName>${xmlEsc(seller.name)}</ram:PersonName>
+          ${seller.phone ? `<ram:TelephoneUniversalCommunication><ram:CompleteNumber>${xmlEsc(seller.phone)}</ram:CompleteNumber></ram:TelephoneUniversalCommunication>` : ''}
+          ${seller.email ? `<ram:EmailURIUniversalCommunication><ram:URIID>${xmlEsc(seller.email)}</ram:URIID></ram:EmailURIUniversalCommunication>` : ''}
         </ram:DefinedTradeContact>` : ''}
         <ram:PostalTradeAddress>
-          <ram:PostcodeCode>${esc(seller.zip)}</ram:PostcodeCode>
-          <ram:LineOne>${esc(seller.line1)}</ram:LineOne>
-          <ram:CityName>${esc(seller.city)}</ram:CityName>
+          <ram:PostcodeCode>${xmlEsc(seller.zip)}</ram:PostcodeCode>
+          <ram:LineOne>${xmlEsc(seller.line1)}</ram:LineOne>
+          <ram:CityName>${xmlEsc(seller.city)}</ram:CityName>
           <ram:CountryID>${normalizeCountry(seller.country)}</ram:CountryID>
         </ram:PostalTradeAddress>
-        ${seller.vat ? `
+        ${seller.vat && mode !== 'O' ? `
         <ram:SpecifiedTaxRegistration>
-          <ram:ID schemeID="VA">${esc(seller.vat)}</ram:ID>
+          <ram:ID schemeID="VA">${xmlEsc(normalizeVatId(seller.vat))}</ram:ID>
         </ram:SpecifiedTaxRegistration>` : ''}
       </ram:SellerTradeParty>
       <ram:BuyerTradeParty>
-        <ram:Name>${esc(buyer.name)}</ram:Name>
+        <ram:Name>${xmlEsc(buyer.name)}</ram:Name>
         ${(buyer.siret || buyer.name2) ? `
         <ram:SpecifiedLegalOrganization>${buyer.siret ? `
-          <ram:ID schemeID="${buyer.siret.replace(/\s/g, '').length === 14 ? '0002' : '0009'}">${esc(buyer.siret.replace(/\s/g, ''))}</ram:ID>` : ''}${buyer.name2 ? `
-          <ram:TradingBusinessName>${esc(buyer.name2)}</ram:TradingBusinessName>` : ''}
+          ${legalIdXML(buyer.siret)}` : ''}${buyer.name2 ? `
+          <ram:TradingBusinessName>${xmlEsc(buyer.name2)}</ram:TradingBusinessName>` : ''}
         </ram:SpecifiedLegalOrganization>` : ''}
         ${buyer.phone || buyer.email ? `
         <ram:DefinedTradeContact>
-          <ram:PersonName>${esc(buyer.name)}</ram:PersonName>
-          ${buyer.phone ? `<ram:TelephoneUniversalCommunication><ram:CompleteNumber>${esc(buyer.phone)}</ram:CompleteNumber></ram:TelephoneUniversalCommunication>` : ''}
-          ${buyer.email ? `<ram:EmailURIUniversalCommunication><ram:URIID>${esc(buyer.email)}</ram:URIID></ram:EmailURIUniversalCommunication>` : ''}
+          <ram:PersonName>${xmlEsc(buyer.name)}</ram:PersonName>
+          ${buyer.phone ? `<ram:TelephoneUniversalCommunication><ram:CompleteNumber>${xmlEsc(buyer.phone)}</ram:CompleteNumber></ram:TelephoneUniversalCommunication>` : ''}
+          ${buyer.email ? `<ram:EmailURIUniversalCommunication><ram:URIID>${xmlEsc(buyer.email)}</ram:URIID></ram:EmailURIUniversalCommunication>` : ''}
         </ram:DefinedTradeContact>` : ''}
         <ram:PostalTradeAddress>
-          <ram:PostcodeCode>${esc(buyer.zip)}</ram:PostcodeCode>
-          <ram:LineOne>${esc(buyer.line1)}</ram:LineOne>
-          <ram:CityName>${esc(buyer.city)}</ram:CityName>
+          <ram:PostcodeCode>${xmlEsc(buyer.zip)}</ram:PostcodeCode>
+          <ram:LineOne>${xmlEsc(buyer.line1)}</ram:LineOne>
+          <ram:CityName>${xmlEsc(buyer.city)}</ram:CityName>
           <ram:CountryID>${normalizeCountry(buyer.country)}</ram:CountryID>
         </ram:PostalTradeAddress>
-        ${buyer.vat ? `
+        ${buyer.vat && mode !== 'O' ? `
         <ram:SpecifiedTaxRegistration>
-          <ram:ID schemeID="VA">${esc(buyer.vat)}</ram:ID>
+          <ram:ID schemeID="VA">${xmlEsc(normalizeVatId(buyer.vat))}</ram:ID>
         </ram:SpecifiedTaxRegistration>` : ''}
       </ram:BuyerTradeParty>
     </ram:ApplicableHeaderTradeAgreement>
@@ -167,19 +173,19 @@ export function buildXML(invoice = collectInvoice()) {
       </ram:ActualDeliverySupplyChainEvent>
     </ram:ApplicableHeaderTradeDelivery>
     <ram:ApplicableHeaderTradeSettlement>
-      <ram:InvoiceCurrencyCode>${esc(currency)}</ram:InvoiceCurrencyCode>${paymentMeansXML}${taxBreakdownXML}
-      ${deliveryEnd && deliveryEnd !== delivery ? `
-      <ram:BillingSpecifiedPeriod>
+      <ram:InvoiceCurrencyCode>${xmlEsc(currency)}</ram:InvoiceCurrencyCode>${paymentMeansXML}${taxBreakdownXML}
+      ${deliveryEnd && deliveryEnd !== invoice.delivery ? `
+      <ram:BillingSpecifiedPeriod>${invoice.delivery ? `
         <ram:StartDateTime>
-          <udt:DateTimeString format="102">${dateCompact(delivery)}</udt:DateTimeString>
-        </ram:StartDateTime>
+          <udt:DateTimeString format="102">${dateCompact(invoice.delivery)}</udt:DateTimeString>
+        </ram:StartDateTime>` : ''}
         <ram:EndDateTime>
           <udt:DateTimeString format="102">${dateCompact(deliveryEnd)}</udt:DateTimeString>
         </ram:EndDateTime>
       </ram:BillingSpecifiedPeriod>` : ''}
       ${due ? `
       <ram:SpecifiedTradePaymentTerms>
-        <ram:Description>${esc(tInvoice('xml_payable_by', { date: due }))}</ram:Description>
+        <ram:Description>${xmlEsc(tInvoice('xml_payable_by', { date: due }))}</ram:Description>
         <ram:DueDateDateTime>
           <udt:DateTimeString format="102">${dateCompact(due)}</udt:DateTimeString>
         </ram:DueDateDateTime>
@@ -187,7 +193,7 @@ export function buildXML(invoice = collectInvoice()) {
       <ram:SpecifiedTradeSettlementHeaderMonetarySummation>
         <ram:LineTotalAmount>${totals.net.toFixed(2)}</ram:LineTotalAmount>
         <ram:TaxBasisTotalAmount>${totals.net.toFixed(2)}</ram:TaxBasisTotalAmount>
-        <ram:TaxTotalAmount currencyID="${esc(currency)}">${totals.tax.toFixed(2)}</ram:TaxTotalAmount>
+        <ram:TaxTotalAmount currencyID="${xmlEsc(currency)}">${totals.tax.toFixed(2)}</ram:TaxTotalAmount>
         <ram:GrandTotalAmount>${totals.grand.toFixed(2)}</ram:GrandTotalAmount>
         <ram:DuePayableAmount>${totals.grand.toFixed(2)}</ram:DuePayableAmount>
       </ram:SpecifiedTradeSettlementHeaderMonetarySummation>

@@ -58,7 +58,7 @@ export function renderMarkdown(md) {
 }
 
 function isSafeHref(url) {
-  const normalized = String(url || '').trim().toLowerCase();
+  const normalized = String(url || '').replace(/[\u0000-\u0020\u007F-\u009F]/g, '').toLowerCase();
   if (!normalized) return false;
   if (normalized.startsWith('#')) return true;
   if (normalized.startsWith('/') || normalized.startsWith('./') || normalized.startsWith('../')) return true;

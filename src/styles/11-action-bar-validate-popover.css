@@ -73,3 +73,5 @@ html.desktop .action-bar { border-radius: 0; }
 }
 .validate-popover .v-jump:hover { color: var(--accent-fg); }
 .validate-popover .v-blocking { color: var(--accent-fg); font-weight: 600; }
+.validate-popover .v-actions { display: flex; align-items: center; gap: 12px; margin-top: 4px; }
+.validate-popover .v-confirm { padding: 6px 12px; font-size: 0.75rem; }

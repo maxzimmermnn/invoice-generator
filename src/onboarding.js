@@ -1,17 +1,20 @@
 import { openBackupModal } from './backup.js';
 import { updateFilenamePreview } from './filename.js';
-import { $, esc } from './helpers.js';
+import { $, esc, normalizeVatId } from './helpers.js';
 import { t } from './i18n.js';
 import { refreshInlineValidation } from './inline-validation.js';
 import { closeModal, openModal } from './modals.js';
-import { applyNextInvoiceNumber, DEFAULT_NUMBER_PATTERN, NUMBER_PATTERN_KEY, resolveNumberPattern, setCounterValue, updateSuggestNumberChipPreview } from './numbering.js';
+import { applyNextInvoiceNumber, DEFAULT_NUMBER_PATTERN, NUMBER_PATTERN_KEY, parseCounterValue, resolveNumberPattern, setCounterValue, updateSuggestNumberChipPreview } from './numbering.js';
 import { setSeller, updateSellerChip } from './seller.js';
 import { closeOverflowMenu } from './shell.js';
-import { state } from './state.js';
+import { COUNTER_KEY, state } from './state.js';
 import { store } from './storage.js';
 import { toast } from './toast.js';
 
 let onboardingStep = 0;
+let obConfigured = false;
+let obInitialStart = 1;
+let obLowerConfirmed = false;
 
 function renderOnboardingStep() {
   document.getElementById('obStep1').hidden = onboardingStep !== 0;
@@ -22,11 +25,23 @@ function renderOnboardingStep() {
   if (onboardingStep === 1) updateObNumberPreview();
 }
 
+function hideObStartWarning() {
+  obLowerConfirmed = false;
+  $('obStartWarning').hidden = true;
+}
+
 export function openOnboarding() {
   onboardingStep = 0;
-  ['ob_company', 'ob_vat', 'ob_country', 'ob_iban'].forEach(id => { $(id).value = ''; });
-  $('ob_pattern').value = DEFAULT_NUMBER_PATTERN;
-  $('ob_start').value = '1';
+  const storedPattern = store.get(NUMBER_PATTERN_KEY);
+  const storedCounter = store.get(COUNTER_KEY);
+  const seller = state.seller || {};
+  obConfigured = Boolean(storedPattern || storedCounter || seller.name);
+  const prefill = { ob_company: seller.name, ob_vat: seller.vat, ob_country: seller.country, ob_iban: seller.iban };
+  for (const [id, v] of Object.entries(prefill)) $(id).value = obConfigured ? (v || '') : '';
+  $('ob_pattern').value = (obConfigured && storedPattern) || DEFAULT_NUMBER_PATTERN;
+  obInitialStart = obConfigured ? parseCounterValue(storedCounter) + 1 : 1;
+  $('ob_start').value = String(obInitialStart);
+  hideObStartWarning();
   renderOnboardingStep();
   const modal = $('onboardingModal');
   openModal(modal);
@@ -62,7 +77,10 @@ export function setupOnboarding() {
     renderOnboardingStep();
   });
   $('ob_pattern').addEventListener('input', updateObNumberPreview);
-  $('ob_start').addEventListener('input', updateObNumberPreview);
+  $('ob_start').addEventListener('input', () => {
+    hideObStartWarning();
+    updateObNumberPreview();
+  });
   document.getElementById('obTokenChips').addEventListener('click', (e) => {
     const token = e.target.closest('[data-token]')?.dataset.token;
     if (!token) return;
@@ -75,9 +93,18 @@ export function setupOnboarding() {
       toast(t('msg_number_setup_start_invalid'), 'err');
       return;
     }
+    const writeCounter = !obConfigured || start !== obInitialStart;
+    const last = parseCounterValue(store.get(COUNTER_KEY));
+    if (writeCounter && start - 1 < last && !obLowerConfirmed) {
+      const warning = $('obStartWarning');
+      warning.textContent = t('ob_start_lower_warning', { last: String(last), start: String(start) });
+      warning.hidden = false;
+      obLowerConfirmed = true;
+      return;
+    }
     const entered = {
       name: $('ob_company').value.trim(),
-      vat: $('ob_vat').value.trim(),
+      vat: normalizeVatId($('ob_vat').value),
       country: $('ob_country').value.trim(),
       iban: $('ob_iban').value.trim(),
     };
@@ -85,7 +112,7 @@ export function setupOnboarding() {
 
     const pattern = ($('ob_pattern').value || '').trim() || DEFAULT_NUMBER_PATTERN;
     store.set(NUMBER_PATTERN_KEY, pattern);
-    await setCounterValue(start - 1);
+    if (writeCounter) await setCounterValue(start - 1);
     $('r_number_pattern').value = pattern;
     $('r_number').value = '';
     await applyNextInvoiceNumber();

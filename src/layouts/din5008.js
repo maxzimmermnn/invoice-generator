@@ -70,6 +70,12 @@ export async function renderInvoiceDIN5008(pdfDoc, ctx) {
   for (const ln of wrapText(subject, monoBold, SIZE_TITLE, contentW)) {
     drawText(ln, M_L, y, monoBold, SIZE_TITLE); y -= LINE * 1.4;
   }
+  if (buyer.vat) {
+    for (const ln of wrapText(`${tI('pdf_buyer_vat_id_label')}: ${buyer.vat}`, mono, 9, contentW)) {
+      drawText(ln, M_L, y, mono, 9); y -= LINE * 0.85;
+    }
+    y -= LINE * 0.55;
+  }
   y -= LINE * 0.5;
 
   if (intro) {
@@ -181,7 +187,7 @@ export async function renderInvoiceDIN5008(pdfDoc, ctx) {
     drawTextRight(fmtMoney(totals.net), cTotalRight, yy, mono, SIZE);
     yy -= LINE;
     if (mode === 'S') {
-      const vatGroups = Object.values(totals.groups || {}).filter(g => g.basis > 0);
+      const vatGroups = Object.values(totals.groups || {}).filter(g => g.basis !== 0);
       for (const g of vatGroups) {
         const rateStr = g.rate % 1 === 0 ? String(g.rate) : fmt(g.rate);
         drawTextRight(`${tI('total_tax_S')} ${rateStr}%:`, totalLabelX, yy, mono, SIZE);

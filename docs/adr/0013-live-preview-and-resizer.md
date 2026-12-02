@@ -7,7 +7,7 @@
 
 ### Preview
 
-- The rendered PDF shows in an iframe next to the form from **1024 px** up. The breakpoint appears twice, as `PREVIEW_MEDIA_QUERY` in `preview.js` and as `@media (max-width: 1023px)` in `styles/16-responsive-print.css`, and the two must match.
+- The rendered PDF shows in an iframe next to the form from **1024 px** up. The breakpoint appears twice, as `PREVIEW_MEDIA_QUERY` in `preview.js` and as `@media not all and (min-width: 1024px)` in `styles/16-responsive-print.css`, and the two must match. The CSS is written as the exact negation of the JS query: `max-width: 1023px` left a gap at fractional widths (1023.5 px under zoom) where neither applied. The `width < 1024px` range syntax would say the same but needs WebKit 16.4, newer than the desktop app's macOS 11 floor guarantees.
 - Preview renders are layout only. They skip XML embedding, the PDF/A output intent, XMP and the trailer ID.
 - Renders are debounced (300 ms) and **paused while the pointer is over the preview**, so scrolling inside the PDF viewer doesn't get reloaded underneath the user. A change that arrives mid-render triggers another render. If the preview is switched off mid-render, the result is dropped and the bytes are freed.
 - The iframe URL carries `#view=Fit`, so Chrome, Safari and Firefox fit the page to the frame instead of opening at 100 %.

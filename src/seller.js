@@ -1,5 +1,5 @@
 import { updateFilenamePreview } from './filename.js';
-import { $, nullishToString } from './helpers.js';
+import { $, normalizeVatId, nullishToString } from './helpers.js';
 import { effectiveInvoiceLang, t } from './i18n.js';
 import { refreshInlineValidation } from './inline-validation.js';
 import { applyCountryDefaultVat } from './items.js';
@@ -21,7 +21,7 @@ function normalizeSeller(s = {}) {
     zip: text(s.zip),
     city: text(s.city),
     country: nullishToString(s.country, 'DE').trim().toUpperCase(),
-    vat: text(s.vat),
+    vat: normalizeVatId(s.vat),
     siret: text(s.siret),
     email: text(s.email),
     phone: text(s.phone),

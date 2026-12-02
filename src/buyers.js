@@ -1,5 +1,5 @@
 import { updateFilenamePreview } from './filename.js';
-import { $, currencySymbol, esc, nullishToString, parseInvoiceDate } from './helpers.js';
+import { $, currencySymbol, esc, normalizeVatId, nullishToString, parseInvoiceDate } from './helpers.js';
 import { t } from './i18n.js';
 import { refreshInlineValidation } from './inline-validation.js';
 import { schedulePreviewRender } from './preview.js';
@@ -16,7 +16,7 @@ export function collectBuyer() {
     zip: $('b_zip').value.trim(),
     city: $('b_city').value.trim(),
     country: $('b_country').value.trim().toUpperCase(),
-    vat: $('b_vat').value.trim(),
+    vat: normalizeVatId($('b_vat').value),
     email: $('b_email').value.trim(),
     phone: $('b_phone').value.trim(),
     siret: $('b_siret').value.trim(),
@@ -184,10 +184,10 @@ async function saveBuyer() {
   const target = buyerById($('buyerPicker').value) || buyerByName(data.name);
   if (target) {
     Object.assign(target, data);
-    toast(`"${data.name}" ${t('msg_buyer_updated')}`, 'ok');
+    toast(t('msg_buyer_updated', { name: data.name }), 'ok');
   } else {
     state.buyers.push({ id: crypto.randomUUID(), ...data });
-    toast(`"${data.name}" ${t('msg_buyer_saved')}`, 'ok');
+    toast(t('msg_buyer_saved', { name: data.name }), 'ok');
   }
   await persistBuyers();
   renderBuyerPicker((target || state.buyers[state.buyers.length - 1]).id);

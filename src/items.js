@@ -1,5 +1,5 @@
 import { defaultVatForCountry } from './countries.js';
-import { $, currencySymbol, esc } from './helpers.js';
+import { $, currencySymbol, esc, parseMoney, parseQuantity } from './helpers.js';
 import { t } from './i18n.js';
 import { schedulePreviewRender } from './preview.js';
 import { state } from './state.js';
@@ -79,13 +79,19 @@ function armRemoveConfirm(btn) {
 
 const VAT_SELECT_RATES = [0, 7, 19, 20, 21];
 
-function parseDecimal(raw) {
-  const s = String(raw).trim().replace(',', '.');
-  return s === '' ? NaN : Number(s);
+function markAmountInvalid(el, invalid) {
+  el.classList.toggle('invalid', invalid);
+  if (invalid) {
+    el.setAttribute('aria-invalid', 'true');
+    el.title = t('err_number_invalid');
+  } else {
+    el.removeAttribute('aria-invalid');
+    el.removeAttribute('title');
+  }
 }
 
 function stepQty(input, dir) {
-  const cur = parseDecimal(input.value);
+  const cur = parseQuantity(input.value);
   const base = Number.isFinite(cur) ? cur : 0;
   const next = dir > 0 ? Math.floor(base) + 1 : Math.ceil(base) - 1;
   input.value = String(Math.max(0, next));
@@ -154,9 +160,31 @@ export function renderItems() {
     row.querySelectorAll('[data-k]').forEach(el => {
       const isNumeric = (k) => k === 'qty' || k === 'price' || k === 'vat';
       const isAmount = (k) => k === 'qty' || k === 'price';
-      const parseField = () => (el.tagName === 'SELECT'
-        ? Number(el.value)
-        : parseDecimal(el.value));
+      const parseField = () => {
+        if (el.tagName === 'SELECT') return Number(el.value);
+        return el.dataset.k === 'qty' ? parseQuantity(el.value) : parseMoney(el.value);
+      };
+      let committed = it[el.dataset.k];
+      const commit = () => {
+        const k = el.dataset.k;
+        if (!isNumeric(k)) return true;
+        const empty = isAmount(k) && !el.value.trim();
+        const n = empty ? 0 : parseField();
+        if (!Number.isFinite(n)) {
+          it[k] = committed;
+          markAmountInvalid(el, true);
+          calcTotals();
+          return false;
+        }
+        it[k] = isAmount(k) ? round2(n) : n;
+        committed = it[k];
+        if (isAmount(k)) {
+          el.value = String(it[k]);
+          markAmountInvalid(el, false);
+        }
+        calcTotals();
+        return true;
+      };
       el.addEventListener('input', () => {
         const k = el.dataset.k;
         if (isNumeric(k)) {
@@ -169,15 +197,7 @@ export function renderItems() {
         calcTotals();
         updateItemsFreshHint();
       });
-      el.addEventListener('change', () => {
-        const k = el.dataset.k;
-        if (!isNumeric(k)) return;
-        const n = parseField();
-        const v = Number.isFinite(n) ? n : 0;
-        it[k] = isAmount(k) ? round2(v) : v;
-        if (k === 'price' || k === 'qty') el.value = String(it[k]);
-        calcTotals();
-      });
+      el.addEventListener('change', commit);
       el.addEventListener('keydown', (ev) => {
         if (el.dataset.k !== 'qty') return;
         if (ev.key !== 'ArrowUp' && ev.key !== 'ArrowDown') return;
@@ -188,6 +208,7 @@ export function renderItems() {
         if (ev.key !== 'Enter' || ev.metaKey || ev.ctrlKey) return;
         if (!ENTER_ADDS_ROW_FIELDS.includes(el.dataset.k)) return;
         ev.preventDefault();
+        if (!commit()) return;
         const idx = state.items.findIndex(x => x.id === it.id);
         if (idx < 0) return;
         const newId = addItemAfter(idx);
@@ -208,8 +229,13 @@ export function renderItems() {
     removeBtn.addEventListener('click', () => {
       if (removeBtn.classList.contains('confirming')) {
         resetRemoveConfirm();
+        const idx = state.items.findIndex(x => x.id === it.id);
         state.items = state.items.filter(x => x.id !== it.id);
         renderItems();
+        const rows = $('items').querySelectorAll('.item-row input[data-k="desc"]');
+        const next = rows[Math.min(idx, rows.length - 1)]
+          || [$('addFirstLine'), $('addItem')].find(el => el && !el.hidden);
+        next?.focus();
       } else {
         armRemoveConfirm(removeBtn);
         removeBtn.focus();

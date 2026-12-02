@@ -1,6 +1,8 @@
 import { normalizeCountry } from './countries.js';
-import { $, esc, isValidIBAN } from './helpers.js';
-import { t } from './i18n.js';
+import { DEFAULT_FONT_KEY, fontCharacterSet, FONT_OPTIONS, isFontDecodable } from './font-loader.js';
+import { $, esc, isValidIBAN, nullishToString, parseInvoiceDate, pdfText } from './helpers.js';
+import { findNumberConflict } from './history.js';
+import { CURRENT_LANG, t } from './i18n.js';
 import { collectInvoice } from './invoice.js';
 import { layer } from './layers.js';
 import { openSellerMenu, startSellerEdit } from './seller.js';
@@ -8,12 +10,28 @@ import { setActiveTab } from './shell.js';
 import { toast } from './toast.js';
 import { buildXML } from './xml.js';
 
+let _correctionConfirmed = null;
+
 export function exportPreflight(trigger, invoice) {
-  const blocking = collectInvoiceProblems(invoice).filter(p => p.blocking);
+  const problems = collectInvoiceProblems(invoice);
+  const blocking = problems.filter(p => p.blocking);
   if (blocking.length === 0) {
+    const reexport = problems.find(p => p.key === 'validate_number_reexport');
+    const confirmed = _correctionConfirmed === invoice.number;
+    _correctionConfirmed = null;
+    if (reexport && !confirmed) {
+      renderValidatePopover([{ ...reexport, field: '', key: 'validate_number_reexport_confirm' }], [],
+        null, trigger, {
+          label: t('btn_export_correction'),
+          run: () => { _correctionConfirmed = invoice.number; trigger.click(); },
+        });
+      document.getElementById('validatePopover')?.querySelector('.v-confirm')?.focus();
+      return false;
+    }
     closeValidatePopover();
     return true;
   }
+  _correctionConfirmed = null;
   renderValidatePopover(blocking, [], 'validate_footer_blocking', trigger);
   const first = blocking[0];
   if (first.field) revealField(first.field);
@@ -69,12 +87,60 @@ export function problemText(p) {
   return p.text || t(p.key, p.vars);
 }
 
+function formatSnapDate(snap) {
+  const iso = snap.date || (Number.isFinite(snap.ts) ? new Date(snap.ts).toISOString().slice(0, 10) : '');
+  if (!iso) return '—';
+  try { return parseInvoiceDate(iso).toLocaleDateString(CURRENT_LANG); } catch { return iso; }
+}
+
+function printedTexts(invoice) {
+  return [
+    ...Object.values(invoice.seller || {}),
+    ...Object.values(invoice.buyer || {}),
+    invoice.number, invoice.project, invoice.category,
+    ...Object.values(invoice.texts || {}),
+    ...(invoice.items || []).map(it => it.desc),
+  ];
+}
+
+function unsupportedCharsProblem(invoice) {
+  const font = (FONT_OPTIONS[invoice.font] || FONT_OPTIONS[DEFAULT_FONT_KEY]).label;
+  if (!isFontDecodable(invoice.font)) {
+    return { bad: true, key: 'validate_font_unavailable', vars: { font }, tab: 'details', blocking: true };
+  }
+  const charset = fontCharacterSet(invoice.font);
+  if (!charset) return { bad: false };
+  const missing = new Set();
+  for (const text of printedTexts(invoice)) {
+    for (const ch of pdfText(nullishToString(text))) {
+      if (ch !== '\n' && !charset.has(ch.codePointAt(0))) missing.add(ch);
+    }
+  }
+  if (missing.size === 0) return { bad: false };
+  const chars = [...missing].slice(0, 20).join(' ') + (missing.size > 20 ? ' …' : '');
+  return { bad: true, key: 'validate_unsupported_chars', vars: { font, chars }, tab: 'details', blocking: true };
+}
+
+function numberConflictProblem(invoice) {
+  const conflict = findNumberConflict(invoice);
+  if (!conflict) return { bad: false };
+  const vars = {
+    number: invoice.number,
+    date: formatSnapDate(conflict.snap),
+    buyer: conflict.snap.buyerName || conflict.snap.form?.buyer?.name || '—',
+  };
+  return conflict.sameBuyer
+    ? { bad: true, key: 'validate_number_reexport', vars, field: 'r_number' }
+    : { bad: true, key: 'validate_number_used', vars, field: 'r_number', blocking: true };
+}
+
 export function collectInvoiceProblems(invoice = collectInvoice()) {
   const { mode, seller, buyer, items } = invoice;
-  const nums = items.map(it => (Number(it.qty) || 0) * (Number(it.price) || 0));
   const iban = seller.iban;
   return [
     { bad: !invoice.number, key: 'validate_missing_number', field: 'r_number', blocking: true },
+    numberConflictProblem(invoice),
+    unsupportedCharsProblem(invoice),
     { bad: !invoice.date, key: 'validate_missing_date', field: 'r_date', blocking: true },
     { bad: !seller.name, key: 'validate_missing_seller_name', field: 's_name', blocking: true },
     { bad: !buyer.name, key: 'validate_missing_buyer_name', field: 'b_name', blocking: true },
@@ -83,14 +149,20 @@ export function collectInvoiceProblems(invoice = collectInvoice()) {
     { bad: mode === 'AE' && !seller.vat, key: 'validate_rc_seller_vat', field: 's_vat', blocking: true },
     { bad: mode === 'AE' && !buyer.vat, key: 'validate_rc_buyer_vat', field: 'b_vat', blocking: true },
     { bad: items.length === 0, key: 'validate_missing_items', tab: 'items', blocking: true },
-    { bad: mode === 'S' && !seller.vat, key: 'validate_recommend_seller_vat', field: 's_vat' },
-    { bad: mode === 'O' && !!(seller.vat || buyer.vat), key: 'validate_o_vat_ids', field: 's_vat' },
-    { bad: !nums.every(x => x >= 0), key: 'validate_negative_amounts', tab: 'items' },
+    { bad: !!(invoice.delivery && invoice.deliveryEnd && invoice.deliveryEnd < invoice.delivery), key: 'validate_period_order', field: 'r_delivery_end', blocking: true },
+    { bad: mode === 'S' && items.some(it => (Number(it.vat) || 0) === 0), key: 'validate_s_zero_rate', tab: 'items', blocking: true },
+    { bad: mode === 'S' && !seller.vat, key: 'validate_s_seller_vat', field: 's_vat', blocking: true },
+    { bad: (mode === 'Z' || mode === 'E') && !seller.vat, key: 'validate_recommend_seller_vat', field: 's_vat' },
+    { bad: items.some(it => (Number(it.price) || 0) < 0), key: 'validate_negative_price', tab: 'items', blocking: true },
+    { bad: items.some(it => (Number(it.price) || 0) >= 0 && (Number(it.qty) || 0) < 0), key: 'validate_negative_amounts', tab: 'items' },
     { bad: !!iban && !isValidIBAN(iban), key: 'validate_invalid_iban', field: 's_iban' },
   ].filter(p => p.bad);
 }
 
-function renderValidatePopover(problems, passes, footKey, trigger = $('btnValidate')) {
+let _popoverAction = null;
+
+function renderValidatePopover(problems, passes, footKey, trigger = $('btnValidate'), action = null) {
+  _popoverAction = action;
   const pop = document.getElementById('validatePopover');
   if (!pop) return;
   const rows = passes.map(msg => `<div class="v-ok">✓ ${esc(msg)}</div>`);
@@ -104,7 +176,9 @@ function renderValidatePopover(problems, passes, footKey, trigger = $('btnValida
   }
   pop.innerHTML = `<div class="v-title">${esc(t('validate_title'))}</div>`
     + rows.join('')
-    + `<div class="v-foot">${esc(t(footKey))}</div>`;
+    + (action ? `<div class="v-actions"><button type="button" class="btn-accent v-confirm">${esc(action.label)}</button>`
+      + `<button type="button" class="link-muted v-cancel">${esc(t('confirm_no'))}</button></div>` : '')
+    + (footKey ? `<div class="v-foot">${esc(t(footKey))}</div>` : '');
   const v = layer('validatePopover');
   const fresh = !v.open;
   v.show();
@@ -113,6 +187,16 @@ function renderValidatePopover(problems, passes, footKey, trigger = $('btnValida
 
 export function setupChecklist() {
   document.getElementById('validatePopover').addEventListener('click', (e) => {
+    if (e.target.closest('.v-confirm')) {
+      const action = _popoverAction;
+      closeValidatePopover();
+      action?.run();
+      return;
+    }
+    if (e.target.closest('.v-cancel')) {
+      closeValidatePopover();
+      return;
+    }
     const jump = e.target.closest('.v-jump');
     if (!jump) return;
     closeValidatePopover();

@@ -8,7 +8,15 @@
 ### Shared address and footer helpers
 
 - `formatPartyAddress()` gives Modern and Typewriter one field order: line 1, zip + city, country, [email, phone], VAT, SIRET, [reference]. Empty fields drop out.
-- **DIN 5008 uses Form B** and its own address block. The recipient block starts 50 mm from the top, holds at most 9 lines and doubles as the envelope window, so it stays strictly postal. Buyer email and phone print in the other layouts but are deliberately left out here, and so is the centred bank line (DIN 5008 has its own 3-column footer).
+- **DIN 5008 uses Form B** and its own address block. The recipient block starts 50 mm from the top, holds at most 9 lines and doubles as the envelope window, so it stays strictly postal. Buyer email and phone print in the other layouts but are deliberately left out here, and so is the centred bank line (DIN 5008 has its own 3-column footer). The **buyer's VAT ID** is printed whenever it is set, on its own line below the subject, outside the window: on a reverse-charge invoice it is a mandatory field (Art. 226 No. 4 of the VAT Directive). It is not in the info block on the right, because that column's 15 mm label width can't hold a "your VAT ID" label, and the value column already reaches the margin with a delivery period.
+
+### Characters the fonts can't draw
+
+The embedded fonts are subsets. Tab, U+202F (narrow no-break space, French number formatting) and U+2009 (thin space) have no glyph, so the draw kit maps them to a plain space in `widthAt`, `wrapText` and `drawText` (`pdfText()` in helpers.js, which also drops the other C0 control characters, as `xmlEsc()` does), and measuring and drawing agree. Every other character the chosen font lacks (ł Ś Ż İ Š č, Cyrillic, …) is a blocking problem that lists them ([ADR 10](0010-validation.md)).
+
+### Wrapping
+
+`wrapText()` breaks at spaces and **hard-breaks a word wider than the column** at the character that would overflow (trivial with monospace), so a long URL in a description no longer runs over quantity and price. Party names and address lines are wrapped to their column too: Modern wraps buyer and seller names to the address column widths, and Typewriter wraps both columns to half the content width (minus a gutter), because its right-aligned seller block otherwise collided with a long buyer line.
 
 ### Justified paragraphs
 

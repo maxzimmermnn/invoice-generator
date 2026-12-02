@@ -1,7 +1,7 @@
-import { AFRelationship, PDFDocument, PDFHexString, PDFName, PDFString, rgb } from 'pdf-lib';
+import { AFRelationship, decodePDFRawStream, PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRawStream, PDFRef, PDFString, rgb } from 'pdf-lib';
 import { countryName } from './countries.js';
 import { loadInvoiceFonts } from './font-loader.js';
-import { currencySymbol } from './helpers.js';
+import { currencySymbol, pdfText, xmlEsc } from './helpers.js';
 import { tInvoice } from './i18n.js';
 import { collectInvoice } from './invoice.js';
 import { DEFAULT_LAYOUT, LAYOUTS } from './layouts.js';
@@ -63,11 +63,11 @@ export function makeDrawKit(pdfDoc, fonts, opts = {}) {
   let page = pdfDoc.addPage([PAGE_W, PAGE_H]);
   let dryRun = false;
 
-  const widthAt = (text, font, size) => font.widthOfTextAtSize(String(text), size);
+  const widthAt = (text, font, size) => font.widthOfTextAtSize(pdfText(text), size);
 
   function wrapText(text, font, size, maxWidth) {
     if (!text) return [];
-    const paragraphs = String(text).split('\n');
+    const paragraphs = pdfText(text).split('\n');
     const result = [];
     for (const para of paragraphs) {
       if (!para) { result.push(''); continue; }
@@ -75,11 +75,16 @@ export function makeDrawKit(pdfDoc, fonts, opts = {}) {
       let current = '';
       for (const word of words) {
         const test = current ? current + ' ' + word : word;
-        if (widthAt(test, font, size) > maxWidth && current) {
-          result.push(current);
-          current = word;
-        } else {
-          current = test;
+        if (widthAt(test, font, size) <= maxWidth) { current = test; continue; }
+        if (current) result.push(current);
+        current = '';
+        for (const ch of word) {
+          if (current && widthAt(current + ch, font, size) > maxWidth) {
+            result.push(current);
+            current = ch;
+          } else {
+            current += ch;
+          }
         }
       }
       if (current) result.push(current);
@@ -89,9 +94,10 @@ export function makeDrawKit(pdfDoc, fonts, opts = {}) {
 
   function drawText(text, x, y, font, size, color = INK) {
     if (dryRun || text === undefined || text === null || text === '') return;
-    page.drawText(String(text), { x, y, font, size, color });
+    const clean = pdfText(text);
+    page.drawText(clean, { x, y, font, size, color });
     if (synthBold && font === monoBold) {
-      page.drawText(String(text), { x: x + 0.35, y, font, size, color });
+      page.drawText(clean, { x: x + 0.35, y, font, size, color });
     }
   }
   function drawTextRight(text, xRight, y, font, size, color = INK) {
@@ -143,7 +149,9 @@ function srgbIccBytes() {
   return out;
 }
 
-function addPDFAOutputIntent(pdfDoc) {  
+function addPDFAOutputIntent(pdfDoc) {
+  const existing = pdfDoc.catalog.lookupMaybe(PDFName.of('OutputIntents'), PDFArray);
+  if (existing && existing.size() > 0) return;
   const iccBytes = srgbIccBytes();
 
   const iccStream = pdfDoc.context.flateStream(iccBytes, { N: 3 });
@@ -171,7 +179,79 @@ export function setPDFTrailerID(pdfDoc) {
   pdfDoc.context.trailerInfo.ID = pdfDoc.context.obj([idObj, idObj]);
 }
 
-export async function embedFacturXIntoPDF(pdfDoc, xml, invoice) {
+const INVOICE_ATTACHMENT_NAMES = ['factur-x.xml', 'zugferd-invoice.xml'];
+
+function isInvoiceAttachmentName(obj) {
+  const name = obj instanceof PDFString || obj instanceof PDFHexString ? obj.decodeText() : '';
+  return INVOICE_ATTACHMENT_NAMES.includes(name.trim().toLowerCase());
+}
+
+function deleteFileSpec(context, ref) {
+  if (!(ref instanceof PDFRef)) return;
+  const spec = context.lookupMaybe(ref, PDFDict);
+  const ef = spec?.lookupMaybe(PDFName.of('EF'), PDFDict);
+  for (const key of ['F', 'UF']) {
+    const stream = ef?.get(PDFName.of(key));
+    if (stream instanceof PDFRef) context.delete(stream);
+  }
+  context.delete(ref);
+}
+
+function removeInvoiceAttachments(pdfDoc) {
+  const { catalog, context } = pdfDoc;
+  const removed = new Set();
+  const prune = (node, depth = 0) => {
+    const names = node.lookupMaybe(PDFName.of('Names'), PDFArray);
+    if (names) {
+      for (let i = names.size() - 2; i >= 0; i -= 2) {
+        if (!isInvoiceAttachmentName(names.lookup(i))) continue;
+        const ref = names.get(i + 1);
+        removed.add(String(ref));
+        names.remove(i + 1);
+        names.remove(i);
+        deleteFileSpec(context, ref);
+      }
+    }
+    const kids = node.lookupMaybe(PDFName.of('Kids'), PDFArray);
+    if (kids && depth < 32) {
+      for (let i = 0; i < kids.size(); i++) {
+        const kid = kids.lookupMaybe(i, PDFDict);
+        if (kid) prune(kid, depth + 1);
+      }
+    }
+  };
+  const embedded = catalog.lookupMaybe(PDFName.of('Names'), PDFDict)
+    ?.lookupMaybe(PDFName.of('EmbeddedFiles'), PDFDict);
+  if (embedded) prune(embedded);
+  const af = catalog.lookupMaybe(PDFName.of('AF'), PDFArray);
+  if (!af) return;
+  for (let i = af.size() - 1; i >= 0; i--) {
+    const ref = af.get(i);
+    const spec = af.lookupMaybe(i, PDFDict);
+    const named = spec && (isInvoiceAttachmentName(spec.lookup(PDFName.of('UF')))
+      || isInvoiceAttachmentName(spec.lookup(PDFName.of('F'))));
+    if (removed.has(String(ref)) || named) {
+      af.remove(i);
+      if (!removed.has(String(ref))) deleteFileSpec(context, ref);
+    }
+  }
+}
+
+export function pdfaPartOf(pdfDoc) {
+  try {
+    const stream = pdfDoc.catalog.lookup(PDFName.of('Metadata'));
+    if (!(stream instanceof PDFRawStream)) return 0;
+    const bytes = stream.dict.has(PDFName.of('Filter')) ? decodePDFRawStream(stream).decode() : stream.contents;
+    const xmp = new TextDecoder().decode(bytes);
+    const m = xmp.match(/pdfaid:part\s*=\s*["'](\d)["']/) || xmp.match(/<pdfaid:part>\s*(\d)\s*<\/pdfaid:part>/);
+    return m ? Number(m[1]) : 0;
+  } catch (_) {
+    return 0;
+  }
+}
+
+export async function embedFacturXIntoPDF(pdfDoc, xml, invoice, { stampPdfa = true } = {}) {
+  removeInvoiceAttachments(pdfDoc);
   const xmlBytes = new TextEncoder().encode(xml);
   await pdfDoc.attach(xmlBytes, 'factur-x.xml', {
     mimeType: 'application/xml',
@@ -199,13 +279,12 @@ export async function embedFacturXIntoPDF(pdfDoc, xml, invoice) {
       title: `${docTitleWord} ${number}`,
       creator: sellerName,
       producer,
+      pdfa: stampPdfa,
     });
   } catch (e) { console.warn('XMP injection skipped:', e); }
 }
 
 function injectFacturXMP(pdfDoc, conformance, meta = {}) {
-  const xmpEsc = (s) => String(s || '')
-    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const isoDate = (d) => {
     const pad = (n) => String(n).padStart(2, '0');
     const tzMin = -d.getTimezoneOffset();
@@ -217,9 +296,9 @@ function injectFacturXMP(pdfDoc, conformance, meta = {}) {
   };
   const now = meta.modifyDate || new Date();
   const created = meta.createDate || now;
-  const title = xmpEsc(meta.title || '');
-  const creator = xmpEsc(meta.creator || '');
-  const producer = xmpEsc(meta.producer || 'Factur-X Browser Tool');
+  const title = xmlEsc(meta.title || '');
+  const creator = xmlEsc(meta.creator || '');
+  const producer = xmlEsc(meta.producer || 'Factur-X Browser Tool');
   const xmp = `<?xpacket begin="\ufeff" id="W5M0MpCehiHzreSzNTczkc9d"?>
 <x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="Factur-X Browser Tool">
   <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
@@ -232,9 +311,9 @@ function injectFacturXMP(pdfDoc, conformance, meta = {}) {
       xmlns:pdfaSchema="http://www.aiim.org/pdfa/ns/schema#"
       xmlns:pdfaProperty="http://www.aiim.org/pdfa/ns/property#"
       xmlns:fx="urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#">
-      <pdfaid:part>3</pdfaid:part>
+${meta.pdfa === false ? '' : `      <pdfaid:part>3</pdfaid:part>
       <pdfaid:conformance>B</pdfaid:conformance>
-      <dc:title><rdf:Alt><rdf:li xml:lang="x-default">${title}</rdf:li></rdf:Alt></dc:title>
+`}      <dc:title><rdf:Alt><rdf:li xml:lang="x-default">${title}</rdf:li></rdf:Alt></dc:title>
       <dc:creator><rdf:Seq><rdf:li>${creator}</rdf:li></rdf:Seq></dc:creator>
       <xmp:CreateDate>${isoDate(created)}</xmp:CreateDate>
       <xmp:ModifyDate>${isoDate(now)}</xmp:ModifyDate>
@@ -286,7 +365,7 @@ function injectFacturXMP(pdfDoc, conformance, meta = {}) {
 <?xpacket end="w"?>`;
 
   const { context, catalog } = pdfDoc;
-  const metadataStream = context.flateStream(xmp, {
+  const metadataStream = context.flateStream(new TextEncoder().encode(xmp), {
     Type: 'Metadata',
     Subtype: 'XML',
   });

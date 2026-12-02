@@ -71,16 +71,18 @@ export async function renderInvoiceModern(pdfDoc, ctx) {
   drawText(tI('pdf_from'),      colR, y, monoBold, SIZE_LABEL, SOFT);
   y -= LINE * 1.2;
 
+  const buyerColW  = contentW * 0.55 - 12;
+  const sellerColW = contentW * 0.45 - 12;
   let yL2 = y, yR2 = y;
-  if (buyer.name)  { drawText(buyer.name,  colL, yL2, monoBold, SIZE_BODY); yL2 -= LINE; }
-  if (buyer.name2) { drawText(buyer.name2, colL, yL2, monoBold, SIZE_BODY); yL2 -= LINE; }
-  if (seller.name)  { drawText(seller.name,  colR, yR2, monoBold, SIZE_BODY); yR2 -= LINE; }
-  if (seller.name2) { drawText(seller.name2, colR, yR2, monoBold, SIZE_BODY); yR2 -= LINE; }
+  for (const name of [buyer.name, buyer.name2]) {
+    for (const w of wrapText(name, monoBold, SIZE_BODY, buyerColW)) { drawText(w, colL, yL2, monoBold, SIZE_BODY); yL2 -= LINE; }
+  }
+  for (const name of [seller.name, seller.name2]) {
+    for (const w of wrapText(name, monoBold, SIZE_BODY, sellerColW)) { drawText(w, colR, yR2, monoBold, SIZE_BODY); yR2 -= LINE; }
+  }
 
   const buyerLines  = formatPartyAddress(buyer,  cn, { includeContact: true, includeReference: true });
   const sellerLines = formatPartyAddress(seller, cn, { includeContact: true });
-  const buyerColW  = contentW * 0.55 - 12;
-  const sellerColW = contentW * 0.45 - 12;
   for (const ln of buyerLines) {
     for (const w of wrapText(ln, mono, SIZE_BODY, buyerColW)) {
       drawText(w, colL, yL2, mono, SIZE_BODY, SOFT); yL2 -= LINE_TIGHT;
@@ -209,7 +211,7 @@ export async function renderInvoiceModern(pdfDoc, ctx) {
     drawTextRight(fmtMoney(totals.net), valueXRight, yy, mono, SIZE_BODY);
     yy -= LINE * 1.1;
     const vatGroups = mode === 'S'
-      ? Object.values(totals.groups || {}).filter(g => g.basis > 0)
+      ? Object.values(totals.groups || {}).filter(g => g.basis !== 0)
       : [];
     if (vatGroups.length > 0) {
       for (const g of vatGroups) {

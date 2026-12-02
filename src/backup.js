@@ -3,13 +3,13 @@ import { downloadBlob, IS_DESKTOP } from './desktop.js';
 import { applyDueDays, LAYOUT_KEY, setInvoiceFont, setInvoiceLayout } from './details.js';
 import { FILENAME_KEY, migrateLegacyFilenameTokens, updateFilenamePreview } from './filename.js';
 import { FONT_KEY, FONT_OPTIONS } from './font-loader.js';
-import { $, esc, isFiniteNum, isPlainObject, todayLocalISO } from './helpers.js';
-import { persistHistory, persistHistoryEnabled, updateDuplicateLastVisibility } from './history.js';
+import { $, esc, isFiniteNum, isPlainObject, normalizeVatId, nullishToString, todayLocalISO } from './helpers.js';
+import { persistHistory, persistHistoryEnabled, sanitizeHistory, updateDuplicateLastVisibility } from './history.js';
 import { effectiveInvoiceLang, INVOICE_LANG_KEY, LANG_KEY, setInvoiceLang, setLang, t, THEME_KEY } from './i18n.js';
 import { updateItemsFreshHint } from './items.js';
 import { LAYOUTS } from './layouts.js';
 import { closeModal, openModal } from './modals.js';
-import { NUMBER_PATTERN_KEY, updateSuggestNumberChipPreview } from './numbering.js';
+import { applyNextInvoiceNumber, getCounterValue, getNumberPattern, highestCounterIn, NUMBER_PATTERN_KEY, parseCounterValue, resolveNumberPattern, setCounterValue, updateSuggestNumberChipPreview } from './numbering.js';
 import { openOnboarding } from './onboarding.js';
 import { PREVIEW_WIDTH_KEY, previewEnabled, setPreviewEnabled, setPreviewWidth } from './preview.js';
 import { isSellerConfigured, setSeller } from './seller.js';
@@ -61,7 +61,7 @@ async function exportData() {
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const ts = todayLocalISO();
   if (!(await downloadBlob(blob, `erechnung-backup-${ts}.json`))) return;
-  toast(`${t('msg_backup_export')} 1 ${t('msg_backup_seller')}, ${payload.buyers.length} ${t('msg_backup_buyers')}, ${payload.footnotes.length} ${t('msg_backup_footnotes')}.`, 'ok');
+  toast(t('msg_backup_export', { sellers: 1, buyers: payload.buyers.length, footnotes: payload.footnotes.length }), 'ok');
 }
 
 function sanitizeBackupPayload(raw) {
@@ -77,7 +77,9 @@ function sanitizeBackupPayload(raw) {
     if (isPlainObject(raw.boilerplate)) {
       const out = {};
       for (const [lang, body] of Object.entries(raw.boilerplate)) {
-        if (isPlainObject(body)) out[lang] = body;
+        if (isPlainObject(body)) {
+          out[lang] = Object.fromEntries(Object.entries(body).filter(([, v]) => typeof v === 'string'));
+        }
       }
       clean.boilerplate = out;
     } else issues.push('boilerplate');
@@ -131,9 +133,7 @@ function sanitizeBackupPayload(raw) {
   if (typeof raw.yoy_enabled === 'boolean') clean.yoy_enabled = raw.yoy_enabled;
   if (raw.history !== undefined) {
     if (Array.isArray(raw.history)) {
-      clean.history = raw.history.filter(h =>
-        isPlainObject(h) && isPlainObject(h.form) && isFiniteNum(h.ts)
-      );
+      clean.history = sanitizeHistory(raw.history);
       if (clean.history.length !== raw.history.length) issues.push('history (partial)');
     } else issues.push('history');
   }
@@ -165,6 +165,46 @@ function sanitizeBackupPayload(raw) {
 
 let _pendingBackup = null;
 
+async function lastNumberOf(counterValue, history, pattern) {
+  const fromHistory = highestCounterIn((history || []).map(h => h.number), pattern);
+  const counter = parseCounterValue(counterValue);
+  if (fromHistory.number && fromHistory.counter >= counter) return fromHistory;
+  return { counter, number: counter ? resolveNumberPattern(pattern, counter) : '' };
+}
+
+async function backupSummaryRows(payload) {
+  const current = state.seller || {};
+  const incoming = payload.seller || {};
+  const iban = (v) => nullishToString(v).replace(/\s/g, '').replace(/(.{4})/g, '$1 ').trim();
+  const currentPattern = await getNumberPattern();
+  const rows = [];
+  if (payload.seller) {
+    rows.push({ label: t('f_company'), from: current.name, to: incoming.name });
+    rows.push({ label: t('f_vat_short'), from: normalizeVatId(current.vat), to: normalizeVatId(incoming.vat) });
+    rows.push({ label: t('backup_label_iban'), from: iban(current.iban), to: iban(incoming.iban) });
+    rows.push({ label: t('backup_label_bic'), from: nullishToString(current.bic).trim(), to: nullishToString(incoming.bic).trim() });
+  }
+  const lastNow = await lastNumberOf(store.get(COUNTER_KEY), state.history, currentPattern);
+  const lastBackup = await lastNumberOf(payload.last_invoice, payload.history, payload.number_pattern || currentPattern);
+  rows.push({
+    label: t('backup_label_last_number'),
+    from: lastNow.number,
+    to: lastBackup.number,
+    kept: lastNow.counter > lastBackup.counter,
+  });
+  return rows.map(({ label, from, to, kept }) => {
+    const value = nullishToString(to).trim();
+    const before = nullishToString(from).trim();
+    if (kept) {
+      return `<div>${esc(t('backup_last_number_kept', { label, value: value || '—', current: before }))}</div>`;
+    }
+    if (before && value !== before) {
+      return `<div class="backup-diff">${esc(t('backup_change_line', { label, from: before, to: value || '—' }))}</div>`;
+    }
+    return `<div>${esc(t('backup_field_line', { label, value: value || '—' }))}</div>`;
+  }).join('');
+}
+
 async function stageBackupImport(file) {
   const errBox = document.getElementById('backupImportError');
   const pendingBox = document.getElementById('backupPending');
@@ -179,11 +219,9 @@ async function stageBackupImport(file) {
     _pendingBackup = { payload, issues };
     const summary = document.getElementById('backupPendingSummary');
     if (summary) {
-      const sellerName = (payload.seller && payload.seller.name) || '—';
       const buyerCount = Array.isArray(payload.buyers) ? payload.buyers.length : 0;
       const historyCount = Array.isArray(payload.history) ? payload.history.length : 0;
-      summary.innerHTML = [
-        esc(t('backup_seller_line', { name: sellerName })),
+      summary.innerHTML = await backupSummaryRows(payload) + [
         esc(t('backup_buyers_line', { n: String(buyerCount) })),
         esc(t('backup_history_line', { n: String(historyCount) })),
       ].map(s => `<div>${s}</div>`).join('');
@@ -226,6 +264,7 @@ async function confirmBackupImport() {
 }
 
 async function applyBackupPayload(payload, issues) {
+  const before = store.snapshot('erechnung:');
   try {
     const sellerCount = payload.seller ? 1 : 0;
     const buyerCount = Array.isArray(payload.buyers) ? payload.buyers.length : 0;
@@ -247,7 +286,7 @@ async function applyBackupPayload(payload, issues) {
       applyBoilerplate(legacyBoilerplate);
     }
     if (Array.isArray(payload.buyers)) {
-      state.buyers = payload.buyers;
+      state.buyers = payload.buyers.map(b => (b.vat === undefined ? b : { ...b, vat: normalizeVatId(b.vat) }));
       ensureBuyerIds(state.buyers);
       store.set(BUYERS_KEY, JSON.stringify(state.buyers));
       renderBuyerPicker();
@@ -277,9 +316,6 @@ async function applyBackupPayload(payload, issues) {
       state.dueDays = payload.due_days;
       store.set(DUE_DAYS_KEY, String(state.dueDays));
       applyDueDays();
-    }
-    if (payload.last_invoice) {
-      store.set(COUNTER_KEY, payload.last_invoice);
     }
     if (payload.filename_pattern) {
       const migrated = migrateLegacyFilenameTokens(payload.filename_pattern);
@@ -316,6 +352,13 @@ async function applyBackupPayload(payload, issues) {
       if (inp) inp.value = payload.number_pattern;
       await updateSuggestNumberChipPreview();
     }
+    const current = await getCounterValue();
+    const restored = Math.max(current, parseCounterValue(payload.last_invoice),
+      highestCounterIn(state.history.map(h => h.number), await getNumberPattern()).counter);
+    if (restored > current) await setCounterValue(restored);
+    $('r_number').value = '';
+    await applyNextInvoiceNumber();
+    await updateSuggestNumberChipPreview();
     if (typeof payload.lang === 'string' && I18N[payload.lang]) {
       setLang(payload.lang);
     }
@@ -339,12 +382,15 @@ async function applyBackupPayload(payload, issues) {
       store.set(PREVIEW_WIDTH_KEY, String(payload.preview_width));
       if (IS_DESKTOP) setPreviewWidth(payload.preview_width);
     }
-    toast(`${t('msg_backup_import_done')} ${sellerCount} ${t('msg_backup_seller')}, ${buyerCount} ${t('msg_backup_buyers')}, ${footnoteCount} ${t('msg_backup_footnotes')}.`, 'ok');
+    toast(t('msg_backup_import_done', { sellers: sellerCount, buyers: buyerCount, footnotes: footnoteCount }), 'ok');
     if (issues.length) {
       console.warn('[erechnung] Backup import: malformed sections were skipped or partially loaded:', issues);
     }
   } catch (e) {
-    toast(t('msg_backup_failed') + ' ' + e.message, 'err');
+    console.error(e);
+    store.restore(before, 'erechnung:');
+    toast(`${t('msg_backup_failed')} ${e.message}\n${t('msg_backup_rolled_back')}`, 'err');
+    setTimeout(() => location.reload(), 2500);
   }
 }
 

@@ -10,6 +10,7 @@
 - **Fields show focus as a border-colour change only, with no ring.** A 2px outline was tried and deliberately reverted: on the underline inputs that make up most of the form it draws a heavy box around every field you touch. The trade-off is accepted and known. Colour alone is the weaker reading of WCAG 2.4.7, and `--accent-fg` keeps the changed border well clear of its surroundings in both themes. Buttons and other non-field controls keep their rings.
 - Where the real control is invisible, the ring goes on what is visible: the switch track for the `opacity:0` checkbox, and the label wrapping the visually-hidden backup file input (`:focus-within`).
 - Tab panels have `tabindex` (ARIA tabs pattern, skip-link target) but paint no ring.
+- After a line item is deleted, focus moves to the description of the row that took its place (or the new last row), and to "Add line" when none are left, instead of falling back to `<body>`.
 - Clicking the remove button explicitly focuses it, because macOS Safari and Firefox don't focus buttons on mouse click. Without that, Esc would reach the previously focused date/number input and trigger its native behaviour instead of resetting the confirmation.
 
 ### Modals
@@ -18,7 +19,7 @@
 - Modals stack (stats → YoY backfill, history → past invoice). Everything below the top one gets `inert` (tab order, accessibility tree and pointer events in one attribute), and so does a modal that is animating out. `#toastHost` lives outside `.app-shell` so an error raised during a modal is still announced.
 - The dialog is named from its own heading, and **focus moves to the dialog box itself**, not to a guessed first control. A screen reader announces the dialog, and focus can't land on something invisible such as the `opacity:0` `#historyEnable` checkbox.
 - "Visible focusables" excludes 1×1 clipped helpers (the visually hidden file inputs), which a plain size test would let through.
-- Tab wraps inside the dialog explicitly. `inert` already removes the page behind it, and this also stops Tab stepping out into the browser chrome. Closing returns focus to the opener.
+- Tab wraps inside the dialog explicitly. `inert` already removes the page behind it, and this also stops Tab stepping out into the browser chrome. Closing returns focus to the opener, or, when the opener sat in a menu that has since closed (overflow menu, seller dropdown), to that menu's trigger; focusing a hidden element silently does nothing.
 
 ### Tabs
 
@@ -27,6 +28,7 @@ The tab row is a `div role="tablist"`, not `<nav>`: a navigation landmark that i
 ### Labels and announcements
 
 - Every item-row control sits in its own `<label>`. The visible caption is hidden on desktop (the column header names it) and shown on narrow screens, where the header row disappears. A screen-reader-only line number keeps identical columns distinguishable without printing "Line 2" five times.
+- Every form control has an accessible name: a `<label for>` where a visible caption exists (note, text blocks, delivery date), otherwise a translated `aria-label` (preset selects, the number-pattern input, the delivery-period end). A `<label>` never wraps a tooltip button, because the button's text would join the field's name and a click on it would focus the field.
 - Validation errors set `aria-describedby` to the message. `aria-invalid` alone only announces *that* a field is wrong, not why.
 - **Totals are announced on a debounce** (`#totalsAnnounce`, 900 ms), once and only if the total actually changed. The visible totals change on every keystroke, which is far too noisy for a live region. The first value after load is recorded silently so nobody hears "Total 0.00" on page load.
 - The PDF drop zone is `role="button"` with hand-wired Enter/Space, because a real `<button>` can't contain its `<div>`s.
@@ -40,4 +42,4 @@ The tab row is a `div role="tablist"`, not `<nav>`: a navigation landmark that i
 
 ### Keyboard shortcuts
 
-Esc always works. ⌘/Ctrl combos work anywhere. Bare keys (1/2/3, ?) work only outside form fields. Esc closes the topmost layer first (tooltip, then modals from the deepest, then menus) and otherwise clears a pending inline confirmation. The Help → "Keyboard shortcuts" topic must match the `keydown` bindings.
+Esc always works. ⌘/Ctrl combos work while typing, but **not while a modal is open**: `inert` doesn't stop a programmatic `$('btnPDF').click()`, so ⌘Enter used to export the invoice behind a dialog and use up its number. `isModalOpen()` (modals.js) gates them. Duplicate-last is **⌘D on macOS only** (Ctrl+D is "delete forward" in macOS text fields) and Ctrl+D elsewhere; with unsaved work in the form it arms the same inline "Discard this invoice?" confirmation as New invoice (also for the header button). Bare keys (1/2/3, ?) work only outside form fields and while no modal is open, so "?" can't stack Help on top of another dialog. Esc closes the topmost layer first: the tooltip, then the **top of the modal stack** (`topModal()`, through that modal's own close function, so the statistics drill-down steps back before the modal closes), then menus and popovers, and otherwise clears a pending inline confirmation. A fixed modal order used to close a modal underneath the one the user was looking at. The Help → "Keyboard shortcuts" topic must match the `keydown` bindings.

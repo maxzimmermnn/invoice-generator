@@ -2,22 +2,56 @@ import { applyBuyer, buyerByName, renderBuyerNamesMemory, renderRecentCustomerCh
 import { applyDueDays, setInvoiceFont, setInvoiceLayout, updateDeliveryPeriodUI, updateSummaryValues } from './details.js';
 import { updateFilenamePreview } from './filename.js';
 import { FONT_OPTIONS } from './font-loader.js';
-import { $, currencySymbol, esc, nullishToString, parseInvoiceDate, todayLocalISO } from './helpers.js';
+import { $, currencySymbol, esc, isFiniteNum, isPlainObject, nullishToString, parseInvoiceDate, todayLocalISO } from './helpers.js';
 import { CURRENT_LANG, setInvoiceLang, t } from './i18n.js';
 import { calcTotals, itemAmount, renderItems, updateItemsFreshHint } from './items.js';
 import { LAYOUTS } from './layouts.js';
 import { closeModal, openModal } from './modals.js';
-import { applyNextInvoiceNumber } from './numbering.js';
-import { HISTORY_ENABLED_KEY, HISTORY_KEY, HISTORY_LIMIT, state } from './state.js';
+import { applyNextInvoiceNumber, getNumberPattern, NUMBER_PATTERN_KEY, updateSuggestNumberChipPreview } from './numbering.js';
+import { COUNTER_KEY, HISTORY_ENABLED_KEY, HISTORY_KEY, HISTORY_LIMIT, state } from './state.js';
 import { filterByPeriod } from './stats.js';
 import { store } from './storage.js';
+import { flushBoilerplateSave } from './texts.js';
 import { toast } from './toast.js';
 import { fmt } from './utils.js';
+
+const SNAPSHOT_TEXT_FIELDS = ['number', 'date', 'currency', 'buyerName'];
+const SNAPSHOT_AMOUNT_FIELDS = ['net', 'tax'];
+
+const toFiniteNumber = (v) => {
+  const n = typeof v === 'string' && v.trim() ? Number(v) : v;
+  return isFiniteNum(n) ? n : null;
+};
+
+export function sanitizeHistoryEntry(h) {
+  if (!isPlainObject(h) || !isPlainObject(h.form)) return null;
+  const ts = toFiniteNumber(h.ts);
+  const total = toFiniteNumber(h.total);
+  if (ts === null || total === null) return null;
+  const out = { ...h, ts, total, form: { ...h.form } };
+  for (const k of SNAPSHOT_TEXT_FIELDS) {
+    const v = h[k];
+    out[k] = typeof v === 'string' ? v : isFiniteNum(v) ? String(v) : '';
+  }
+  for (const k of SNAPSHOT_AMOUNT_FIELDS) {
+    const n = toFiniteNumber(h[k]);
+    if (n === null) delete out[k];
+    else out[k] = n;
+  }
+  out.form.items = Array.isArray(h.form.items) ? h.form.items.filter(isPlainObject) : [];
+  out.form.buyer = isPlainObject(h.form.buyer) ? h.form.buyer : {};
+  if (h.form.seller !== undefined && !isPlainObject(h.form.seller)) out.form.seller = {};
+  return out;
+}
+
+export function sanitizeHistory(list) {
+  return Array.isArray(list) ? list.map(sanitizeHistoryEntry).filter(Boolean) : [];
+}
 
 export async function loadHistory() {
   try {
     const v = store.get(HISTORY_KEY);
-    if (v) state.history = JSON.parse(v) || [];
+    state.history = v ? sanitizeHistory(JSON.parse(v)) : [];
   } catch (e) {
     console.warn('[erechnung] Failed to load history:', e?.message || e);
     state.history = [];
@@ -86,13 +120,38 @@ function buildHistorySnapshot(invoice) {
   };
 }
 
+function buyerKey(name) {
+  return nullishToString(name).trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+export function findNumberConflict(invoice) {
+  const number = nullishToString(invoice.number).trim();
+  if (!number) return null;
+  const snaps = state.history.filter(s => nullishToString(s.number).trim() === number);
+  if (snaps.length === 0) return null;
+  const buyer = buyerKey(invoice.buyer?.name);
+  const other = snaps.find(s => buyerKey(s.buyerName ?? s.form?.buyer?.name) !== buyer);
+  const snap = other || snaps[0];
+  return { sameBuyer: !other, snap };
+}
+
 export async function recordHistoryEntry(invoice, mode = 'exported') {
   if (!state.historyEnabled) return;
   const snap = buildHistorySnapshot(invoice);
   snap.status = mode;
-  state.history.unshift(snap);
-  if (state.history.length > HISTORY_LIMIT) {
-    state.history.length = HISTORY_LIMIT;
+  const number = nullishToString(snap.number).trim();
+  const buyer = buyerKey(snap.buyerName);
+  const existing = number
+    ? state.history.findIndex(s => nullishToString(s.number).trim() === number
+      && buyerKey(s.buyerName ?? s.form?.buyer?.name) === buyer)
+    : -1;
+  if (existing >= 0) {
+    state.history[existing] = snap;
+  } else {
+    state.history.unshift(snap);
+    if (state.history.length > HISTORY_LIMIT) {
+      state.history.length = HISTORY_LIMIT;
+    }
   }
   await persistHistory();
   renderHistoryPicker();
@@ -113,7 +172,7 @@ function resetHistoryFilter() {
   renderHistoryPicker();
 }
 
-function getSnapshotStatus(snap) {
+export function getSnapshotStatus(snap) {
   if (snap.status === 'draft' || snap.status === 'exported') return snap.status;
   return snap.imported ? 'draft' : 'exported';
 }
@@ -240,6 +299,7 @@ export function renderHistoryPicker() {
 }
 
 export async function applyHistorySnapshot(snap) {
+  flushBoilerplateSave();
   const f = snap.form || {};
 
   applyBuyer(f.buyer || {});
@@ -260,13 +320,15 @@ export async function applyHistorySnapshot(snap) {
   if (f.taxmode) $('r_taxmode').value = f.taxmode;
   if (f.currency) $('r_currency').value = f.currency;
 
-  $('r_intro').value = nullishToString(f.intro);
-  $('r_payment_note').value = nullishToString(f.paymentNote);
-  $('r_greeting').value = nullishToString(f.greeting);
-  $('r_signature').value = nullishToString(f.signature);
-  $('r_footnote').value = nullishToString(f.footnote);
+  if (getSnapshotStatus(snap) === 'exported') {
+    $('r_intro').value = nullishToString(f.intro);
+    $('r_payment_note').value = nullishToString(f.paymentNote);
+    $('r_greeting').value = nullishToString(f.greeting);
+    $('r_signature').value = nullishToString(f.signature);
+    $('r_footnote').value = nullishToString(f.footnote);
+  }
 
-  if (f.invoiceLang !== undefined) setInvoiceLang(f.invoiceLang, { reloadBoilerplate: false });
+  if (f.invoiceLang) setInvoiceLang(f.invoiceLang, { reloadBoilerplate: false });
   if (f.font && FONT_OPTIONS[f.font]) setInvoiceFont(f.font);
   if (f.layout && LAYOUTS[f.layout]) setInvoiceLayout(f.layout);
 
@@ -297,10 +359,14 @@ async function cloneFromHistory(idx) {
   toast(snap.imported ? t('msg_history_clone_partial') : t('msg_history_cloned'), 'ok');
 }
 
+export function latestExportedSnapshot() {
+  return state.history.find(s => getSnapshotStatus(s) === 'exported') || null;
+}
+
 export function updateDuplicateLastVisibility() {
   const btn = document.getElementById('duplicateLast');
   if (!btn) return;
-  btn.setAttribute('aria-disabled', String(state.history.length === 0));
+  btn.setAttribute('aria-disabled', String(!latestExportedSnapshot()));
 }
 
 async function deleteHistoryEntry(idx) {
@@ -339,7 +405,25 @@ export function closeHistoryModal() {
   closeModal(modal);
 }
 
+async function syncFromOtherTab(e) {
+  if (e.storageArea !== localStorage) return;
+  const all = e.key === null;
+  if (all || e.key === HISTORY_KEY) {
+    await loadHistory();
+    renderHistoryPicker();
+    updateHistoryCountLabel();
+    renderBuyerNamesMemory();
+    updateDuplicateLastVisibility();
+  }
+  if (all || e.key === NUMBER_PATTERN_KEY) {
+    const field = $('r_number_pattern');
+    if (document.activeElement !== field) field.value = await getNumberPattern();
+  }
+  if (all || [HISTORY_KEY, COUNTER_KEY, NUMBER_PATTERN_KEY].includes(e.key)) await updateSuggestNumberChipPreview();
+}
+
 export function setupHistory() {
+  window.addEventListener('storage', syncFromOtherTab);
   $('openHistory').addEventListener('click', openHistoryModal);
   $('historyClose').addEventListener('click', closeHistoryModal);
   $('historyModal').addEventListener('click', (e) => {
