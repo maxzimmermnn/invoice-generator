@@ -167,7 +167,8 @@ export function setupShell() {
       closeSellerMenu();
     }
     if (isValidatePopoverOpen() && !e.target.closest('#validatePopover')
-        && !e.target.closest('#btnValidate') && !e.target.closest('#btnPDF') && !e.target.closest('#btnXML')) {
+        && !e.target.closest('#btnValidate') && !e.target.closest('#btnPDF') && !e.target.closest('#btnXML')
+        && !e.target.closest('#btnEmbed')) {
       closeValidatePopover();
     }
   });

@@ -86,6 +86,21 @@ function buildHistorySnapshot(invoice) {
   };
 }
 
+function buyerKey(name) {
+  return nullishToString(name).trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+export function findNumberConflict(invoice) {
+  const number = nullishToString(invoice.number).trim();
+  if (!number) return null;
+  const snaps = state.history.filter(s => nullishToString(s.number).trim() === number);
+  if (snaps.length === 0) return null;
+  const buyer = buyerKey(invoice.buyer?.name);
+  const other = snaps.find(s => buyerKey(s.buyerName ?? s.form?.buyer?.name) !== buyer);
+  const snap = other || snaps[0];
+  return { sameBuyer: !other, snap };
+}
+
 export async function recordHistoryEntry(invoice, mode = 'exported') {
   if (!state.historyEnabled) return;
   const snap = buildHistorySnapshot(invoice);

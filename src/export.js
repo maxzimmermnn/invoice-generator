@@ -1,5 +1,5 @@
 import { PDFDocument } from 'pdf-lib';
-import { exportPreflight } from './checklist.js';
+import { collectInvoiceProblems, exportPreflight } from './checklist.js';
 import { downloadBlob } from './desktop.js';
 import { resolveFilenamePattern } from './filename.js';
 import { $ } from './helpers.js';
@@ -49,6 +49,11 @@ async function runEmbedXML() {
     btn.textContent = t('btn_embed_progress');
 
     const invoice = collectInvoice();
+    if (collectInvoiceProblems(invoice).some(p => p.blocking)) {
+      closeEmbedModal();
+      exportPreflight($('btnEmbed'), invoice);
+      return;
+    }
     const xml = buildXML(invoice);
     const pdfBytes = await state.pdfFile.arrayBuffer();
     const pdfDoc = await PDFDocument.load(pdfBytes, { updateMetadata: false });
@@ -130,7 +135,9 @@ export function setupExport() {
       btn.textContent = t('btn_create_pdf');
     }
   });
-  $('btnEmbed').addEventListener('click', openEmbedModal);
+  $('btnEmbed').addEventListener('click', () => {
+    if (exportPreflight($('btnEmbed'), collectInvoice())) openEmbedModal();
+  });
   $('embedClose').addEventListener('click', closeEmbedModal);
   $('btnEmbedRun').addEventListener('click', runEmbedXML);
   $('embedModal').addEventListener('click', (e) => {

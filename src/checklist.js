@@ -1,6 +1,7 @@
 import { normalizeCountry } from './countries.js';
-import { $, esc, isValidIBAN } from './helpers.js';
-import { t } from './i18n.js';
+import { $, esc, isValidIBAN, parseInvoiceDate } from './helpers.js';
+import { findNumberConflict } from './history.js';
+import { CURRENT_LANG, t } from './i18n.js';
 import { collectInvoice } from './invoice.js';
 import { layer } from './layers.js';
 import { openSellerMenu, startSellerEdit } from './seller.js';
@@ -8,12 +9,28 @@ import { setActiveTab } from './shell.js';
 import { toast } from './toast.js';
 import { buildXML } from './xml.js';
 
+let _correctionConfirmed = null;
+
 export function exportPreflight(trigger, invoice) {
-  const blocking = collectInvoiceProblems(invoice).filter(p => p.blocking);
+  const problems = collectInvoiceProblems(invoice);
+  const blocking = problems.filter(p => p.blocking);
   if (blocking.length === 0) {
+    const reexport = problems.find(p => p.key === 'validate_number_reexport');
+    const confirmed = _correctionConfirmed === invoice.number;
+    _correctionConfirmed = null;
+    if (reexport && !confirmed) {
+      renderValidatePopover([{ ...reexport, field: '', key: 'validate_number_reexport_confirm' }], [],
+        'validate_footer', trigger, {
+          label: t('btn_export_correction'),
+          run: () => { _correctionConfirmed = invoice.number; trigger.click(); },
+        });
+      document.getElementById('validatePopover')?.querySelector('.v-confirm')?.focus();
+      return false;
+    }
     closeValidatePopover();
     return true;
   }
+  _correctionConfirmed = null;
   renderValidatePopover(blocking, [], 'validate_footer_blocking', trigger);
   const first = blocking[0];
   if (first.field) revealField(first.field);
@@ -69,12 +86,32 @@ export function problemText(p) {
   return p.text || t(p.key, p.vars);
 }
 
+function formatSnapDate(snap) {
+  const iso = snap.date || (Number.isFinite(snap.ts) ? new Date(snap.ts).toISOString().slice(0, 10) : '');
+  if (!iso) return '—';
+  try { return parseInvoiceDate(iso).toLocaleDateString(CURRENT_LANG); } catch { return iso; }
+}
+
+function numberConflictProblem(invoice) {
+  const conflict = findNumberConflict(invoice);
+  if (!conflict) return { bad: false };
+  const vars = {
+    number: invoice.number,
+    date: formatSnapDate(conflict.snap),
+    buyer: conflict.snap.buyerName || conflict.snap.form?.buyer?.name || '—',
+  };
+  return conflict.sameBuyer
+    ? { bad: true, key: 'validate_number_reexport', vars, field: 'r_number' }
+    : { bad: true, key: 'validate_number_used', vars, field: 'r_number', blocking: true };
+}
+
 export function collectInvoiceProblems(invoice = collectInvoice()) {
   const { mode, seller, buyer, items } = invoice;
   const nums = items.map(it => (Number(it.qty) || 0) * (Number(it.price) || 0));
   const iban = seller.iban;
   return [
     { bad: !invoice.number, key: 'validate_missing_number', field: 'r_number', blocking: true },
+    numberConflictProblem(invoice),
     { bad: !invoice.date, key: 'validate_missing_date', field: 'r_date', blocking: true },
     { bad: !seller.name, key: 'validate_missing_seller_name', field: 's_name', blocking: true },
     { bad: !buyer.name, key: 'validate_missing_buyer_name', field: 'b_name', blocking: true },
@@ -90,7 +127,10 @@ export function collectInvoiceProblems(invoice = collectInvoice()) {
   ].filter(p => p.bad);
 }
 
-function renderValidatePopover(problems, passes, footKey, trigger = $('btnValidate')) {
+let _popoverAction = null;
+
+function renderValidatePopover(problems, passes, footKey, trigger = $('btnValidate'), action = null) {
+  _popoverAction = action;
   const pop = document.getElementById('validatePopover');
   if (!pop) return;
   const rows = passes.map(msg => `<div class="v-ok">✓ ${esc(msg)}</div>`);
@@ -104,6 +144,8 @@ function renderValidatePopover(problems, passes, footKey, trigger = $('btnValida
   }
   pop.innerHTML = `<div class="v-title">${esc(t('validate_title'))}</div>`
     + rows.join('')
+    + (action ? `<div class="v-actions"><button type="button" class="btn-accent v-confirm">${esc(action.label)}</button>`
+      + `<button type="button" class="link-muted v-cancel">${esc(t('confirm_no'))}</button></div>` : '')
     + `<div class="v-foot">${esc(t(footKey))}</div>`;
   const v = layer('validatePopover');
   const fresh = !v.open;
@@ -113,6 +155,16 @@ function renderValidatePopover(problems, passes, footKey, trigger = $('btnValida
 
 export function setupChecklist() {
   document.getElementById('validatePopover').addEventListener('click', (e) => {
+    if (e.target.closest('.v-confirm')) {
+      const action = _popoverAction;
+      closeValidatePopover();
+      action?.run();
+      return;
+    }
+    if (e.target.closest('.v-cancel')) {
+      closeValidatePopover();
+      return;
+    }
     const jump = e.target.closest('.v-jump');
     if (!jump) return;
     closeValidatePopover();
