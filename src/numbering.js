@@ -97,6 +97,14 @@ async function suggestNextInvoiceNumber() {
 export async function applyNextInvoiceNumber() {
   const current = $('r_number').value.trim();
   if (current) {
+    const pattern = await getNumberPattern();
+    const matched = patternToCounterRegex(pattern)?.exec(current);
+    if (matched && matched[1]) {
+      const next = Math.max(parseInt(matched[1], 10), await getCounterValue()) + 1;
+      $('r_number').value = resolveNumberPattern(pattern, next);
+      updateFilenamePreview();
+      return;
+    }
     const m = current.match(/^(.*?)(\d+)([^\d]*)$/);
     if (m) {
       const [, prefix, num, suffix] = m;
