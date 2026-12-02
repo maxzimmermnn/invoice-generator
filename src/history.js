@@ -2,7 +2,7 @@ import { applyBuyer, buyerByName, renderBuyerNamesMemory, renderRecentCustomerCh
 import { applyDueDays, setInvoiceFont, setInvoiceLayout, updateDeliveryPeriodUI, updateSummaryValues } from './details.js';
 import { updateFilenamePreview } from './filename.js';
 import { FONT_OPTIONS } from './font-loader.js';
-import { $, currencySymbol, esc, nullishToString, parseInvoiceDate, todayLocalISO } from './helpers.js';
+import { $, currencySymbol, esc, isFiniteNum, isPlainObject, nullishToString, parseInvoiceDate, todayLocalISO } from './helpers.js';
 import { CURRENT_LANG, setInvoiceLang, t } from './i18n.js';
 import { calcTotals, itemAmount, renderItems, updateItemsFreshHint } from './items.js';
 import { LAYOUTS } from './layouts.js';
@@ -14,10 +14,43 @@ import { store } from './storage.js';
 import { toast } from './toast.js';
 import { fmt } from './utils.js';
 
+const SNAPSHOT_TEXT_FIELDS = ['number', 'date', 'currency', 'buyerName'];
+const SNAPSHOT_AMOUNT_FIELDS = ['net', 'tax'];
+
+const toFiniteNumber = (v) => {
+  const n = typeof v === 'string' && v.trim() ? Number(v) : v;
+  return isFiniteNum(n) ? n : null;
+};
+
+export function sanitizeHistoryEntry(h) {
+  if (!isPlainObject(h) || !isPlainObject(h.form)) return null;
+  const ts = toFiniteNumber(h.ts);
+  const total = toFiniteNumber(h.total);
+  if (ts === null || total === null) return null;
+  const out = { ...h, ts, total, form: { ...h.form } };
+  for (const k of SNAPSHOT_TEXT_FIELDS) {
+    const v = h[k];
+    out[k] = typeof v === 'string' ? v : isFiniteNum(v) ? String(v) : '';
+  }
+  for (const k of SNAPSHOT_AMOUNT_FIELDS) {
+    const n = toFiniteNumber(h[k]);
+    if (n === null) delete out[k];
+    else out[k] = n;
+  }
+  out.form.items = Array.isArray(h.form.items) ? h.form.items.filter(isPlainObject) : [];
+  out.form.buyer = isPlainObject(h.form.buyer) ? h.form.buyer : {};
+  if (h.form.seller !== undefined && !isPlainObject(h.form.seller)) out.form.seller = {};
+  return out;
+}
+
+export function sanitizeHistory(list) {
+  return Array.isArray(list) ? list.map(sanitizeHistoryEntry).filter(Boolean) : [];
+}
+
 export async function loadHistory() {
   try {
     const v = store.get(HISTORY_KEY);
-    if (v) state.history = JSON.parse(v) || [];
+    if (v) state.history = sanitizeHistory(JSON.parse(v));
   } catch (e) {
     console.warn('[erechnung] Failed to load history:', e?.message || e);
     state.history = [];

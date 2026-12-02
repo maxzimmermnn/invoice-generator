@@ -4,7 +4,7 @@ import { applyDueDays, LAYOUT_KEY, setInvoiceFont, setInvoiceLayout } from './de
 import { FILENAME_KEY, migrateLegacyFilenameTokens, updateFilenamePreview } from './filename.js';
 import { FONT_KEY, FONT_OPTIONS } from './font-loader.js';
 import { $, esc, isFiniteNum, isPlainObject, normalizeVatId, nullishToString, todayLocalISO } from './helpers.js';
-import { persistHistory, persistHistoryEnabled, updateDuplicateLastVisibility } from './history.js';
+import { persistHistory, persistHistoryEnabled, sanitizeHistory, updateDuplicateLastVisibility } from './history.js';
 import { effectiveInvoiceLang, INVOICE_LANG_KEY, LANG_KEY, setInvoiceLang, setLang, t, THEME_KEY } from './i18n.js';
 import { updateItemsFreshHint } from './items.js';
 import { LAYOUTS } from './layouts.js';
@@ -77,7 +77,9 @@ function sanitizeBackupPayload(raw) {
     if (isPlainObject(raw.boilerplate)) {
       const out = {};
       for (const [lang, body] of Object.entries(raw.boilerplate)) {
-        if (isPlainObject(body)) out[lang] = body;
+        if (isPlainObject(body)) {
+          out[lang] = Object.fromEntries(Object.entries(body).filter(([, v]) => typeof v === 'string'));
+        }
       }
       clean.boilerplate = out;
     } else issues.push('boilerplate');
@@ -131,9 +133,7 @@ function sanitizeBackupPayload(raw) {
   if (typeof raw.yoy_enabled === 'boolean') clean.yoy_enabled = raw.yoy_enabled;
   if (raw.history !== undefined) {
     if (Array.isArray(raw.history)) {
-      clean.history = raw.history.filter(h =>
-        isPlainObject(h) && isPlainObject(h.form) && isFiniteNum(h.ts)
-      );
+      clean.history = sanitizeHistory(raw.history);
       if (clean.history.length !== raw.history.length) issues.push('history (partial)');
     } else issues.push('history');
   }
@@ -264,6 +264,7 @@ async function confirmBackupImport() {
 }
 
 async function applyBackupPayload(payload, issues) {
+  const before = store.snapshot('erechnung:');
   try {
     const sellerCount = payload.seller ? 1 : 0;
     const buyerCount = Array.isArray(payload.buyers) ? payload.buyers.length : 0;
@@ -386,7 +387,10 @@ async function applyBackupPayload(payload, issues) {
       console.warn('[erechnung] Backup import: malformed sections were skipped or partially loaded:', issues);
     }
   } catch (e) {
-    toast(t('msg_backup_failed') + ' ' + e.message, 'err');
+    console.error(e);
+    store.restore(before, 'erechnung:');
+    toast(`${t('msg_backup_failed')} ${e.message}\n${t('msg_backup_rolled_back')}`, 'err');
+    setTimeout(() => location.reload(), 2500);
   }
 }
 
