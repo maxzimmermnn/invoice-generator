@@ -9,6 +9,14 @@
   .app-shell { padding: 12px 8px 60px; height: auto; overflow-y: visible; }
   .tab-panels { grid-row: 4; overflow-y: visible; }
   .tab-panel { padding-bottom: 24px; }
+  .home-view { overflow-y: visible; }
+  .home-view::before { display: none; }
+  .home-inner { padding: 16px 16px 32px; gap: 24px; }
+  .home-tiles { grid-template-columns: minmax(0, 1fr); }
+  .home-search { width: 100%; }
+  .crumb-item + .crumb-item::before, .crumb-home { font-size: 1.0625rem; }
+  .app-head .crumb-doc { font-size: 1.0625rem; }
+  .crumb-num { font-size: 0.9375rem; }
   .action-bar { position: sticky; bottom: 0; margin-right: 0; border-radius: 0 0 14px 14px; }
   .app-head, .seller-row, .tabs, .tab-panel, .action-bar { padding-left: 16px; padding-right: 16px; }
   .field-cols { flex-wrap: wrap; }

@@ -4,6 +4,7 @@
   .skip-link { transition: none; }
   summary.section-caption::after { transition: none; }
   .switch-knob { transition: none; }
+  .home-view::before { transition: none; }
 }
 
 @media (prefers-reduced-transparency: reduce) {
@@ -45,6 +46,8 @@
 }
 
 @media (prefers-contrast: more) {
+  .home-tile, .home-card, .home-table, .home-filter { border-color: var(--border-strong); }
+  .home-view::before { display: none; }
   .action-bar { border-top: 1px solid var(--border-strong); }
   .tabs::after, .action-bar::before { display: none; }
 }

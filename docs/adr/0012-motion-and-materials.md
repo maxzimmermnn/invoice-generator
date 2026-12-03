@@ -20,12 +20,13 @@
 - **Floating layers** (menus, popovers, tooltip) grow out of their trigger and shrink back into it. `transform-origin` is fixed in CSS for the two menus and measured for the others. The tooltip's origin is set only on a fresh open, so moving between two tooltips doesn't swing it mid-flight. `show()` unhides immediately (scale doesn't affect `offsetWidth/Height`), so positioning measures the real box.
 - **Modals**: the backdrop fades while the dialog rises from a slight scale, then leaves the same way. Both are springs, so Esc during the opening reverses it. The page behind steps back slightly, and so does the parent dialog under a stacked modal.
 - **Tabs**: one underline element slides between tabs on a spring. It is a 1 px bar stretched with `scaleX`, so moving it is transform-only. The incoming panel enters from the side the tab order points to. Without JS, the CSS border on `.tab.active` still marks the active tab. Width changes (language, late font load) are followed without animating.
+- **Views** (ADR 18): the editor scales up from the tile or row that opened it (0.96 → 1) while Home recedes (1 → 1.02) and fades; going back runs the same path to the same origin, and either direction interrupts the other. The outgoing view is frozen at its layout box so the incoming layout can take the space while it fades. Under reduced motion only opacity moves.
 - **Press feedback** happens on pointer-down: a near-instant press and a slightly slower release, so a quick tap still shows. Surfaces with a body scale down. Bare text targets (menu rows, tabs, links) dim instead, since scaling them only makes them wobble. Large drop zones dip only to 0.99, because 0.97 on a 400 px box is a lurch.
 - Avoid changing an inherited custom property every frame (a value on `#appCard` restyles the whole form). Set the property on the element itself.
 
 ### Materials
 
-- Translucent materials are used **only on floating chrome** (action bar, menus/popovers), never on modals. They are built from `--card`, so both themes follow automatically.
+- Translucent materials are used **only on floating chrome** (action bar, menus/popovers, the estimate row menu on Home), never on modals. They are built from `--card`, so both themes follow automatically.
 - Anything coloured on a material gets a **solid fill** (e.g. the action bar's outline buttons get `--card` behind their label), so contrast never depends on what is scrolling underneath.
 - The action bar floats over the scrolling panel. JS keeps three things in sync: the panel's bottom padding (the bar's height, `--action-bar-h`), the bar's right inset (the panel's scrollbar width, 0 for overlay scrollbars, so the thumb never slides under it) and the **scroll-edge shades**. These replace hard dividers and appear only where content really runs under the chrome. At ≤720 px the page scrolls instead of the panel, so the window is measured.
 

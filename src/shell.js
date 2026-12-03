@@ -1,10 +1,12 @@
 import { closeBackupModal } from './backup.js';
 import { closeValidatePopover, isValidatePopoverOpen } from './checklist.js';
 import { closeUpdateModal } from './desktop.js';
+import { closeConvertSheet, newEstimate } from './estimate-editor.js';
 import { closeEmbedModal } from './export.js';
 import { closeHelpModal, openHelpModal } from './help.js';
 import { $ } from './helpers.js';
 import { closeHistoryModal } from './history.js';
+import { closeEstimateRowMenu, isEstimateRowMenuOpen } from './home.js';
 import { THEME_KEY } from './i18n.js';
 import { requestDuplicateLast, resetNewInvoiceConfirm } from './invoice.js';
 import { _removeConfirmBtn, resetRemoveConfirm } from './items.js';
@@ -14,8 +16,10 @@ import { ElementMotion } from './motion.js';
 import { closeOnboarding } from './onboarding.js';
 import { closePastInvoiceModal } from './past-invoices.js';
 import { closeSellerMenu, isSellerMenuOpen } from './seller.js';
+import { closeSettingsModal } from './settings.js';
 import { closeStatsModal, setStatsBuyerDrillDown, statsBuyerDrillDown } from './stats-view.js';
 import { store } from './storage.js';
+import { currentDocType, currentView, onViewChange, showHome } from './views.js';
 import { closeYoYBackfillModal } from './yoy.js';
 
 const TAB_KEYS = ['buyer', 'items', 'details'];
@@ -29,6 +33,8 @@ const MODAL_CLOSERS = {
   helpModal: () => closeHelpModal(),
   statsModal: () => (statsBuyerDrillDown ? setStatsBuyerDrillDown(null) : closeStatsModal()),
   historyModal: () => closeHistoryModal(),
+  settingsModal: () => closeSettingsModal(),
+  convertSheet: () => closeConvertSheet(),
 };
 const IS_MAC = /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent || '');
 
@@ -179,6 +185,9 @@ export function setupShell() {
     if (isSellerMenuOpen() && !e.target.closest('#sellerMenu') && !e.target.closest('#sellerChip')) {
       closeSellerMenu();
     }
+    if (isEstimateRowMenuOpen() && !e.target.closest('#estimateRowMenu') && !e.target.closest('.est-menu-btn')) {
+      closeEstimateRowMenu();
+    }
     if (isValidatePopoverOpen() && !e.target.closest('#validatePopover')
         && !e.target.closest('#btnValidate') && !e.target.closest('#btnPDF') && !e.target.closest('#btnXML')
         && !e.target.closest('#btnEmbed')) {
@@ -200,6 +209,7 @@ export function setupShell() {
         return;
       }
       if (isValidatePopoverOpen()) { closeValidatePopover(); return; }
+      if (isEstimateRowMenuOpen()) { closeEstimateRowMenu({ restoreFocus: true }); return; }
       if (isOverflowMenuOpen()) { closeOverflowMenu(); return; }
       if (isSellerMenuOpen()) { closeSellerMenu(); return; }
       if (resetNewInvoiceConfirm()) { $('newInvoice').focus(); return; }
@@ -207,21 +217,33 @@ export function setupShell() {
       return;
     }
     if (mod && e.key === 'Enter') {
+      if (isModalOpen() || currentView() !== 'editor') return;
       e.preventDefault();
-      if (!isModalOpen()) $('btnPDF').click();
+      $(currentDocType() === 'estimate' ? 'btnEstimatePDF' : 'btnPDF')?.click();
       return;
     }
     if ((IS_MAC ? e.metaKey : e.ctrlKey) && (e.key === 'd' || e.key === 'D')) {
       e.preventDefault();
-      if (!isModalOpen()) requestDuplicateLast();
+      if (!isModalOpen()) requestDuplicateLast({});
       return;
     }
-    if (e.key === '?' && !isTyping && !isModalOpen()) {
+    if (isTyping || mod || e.altKey || isModalOpen() || isEstimateRowMenuOpen()) return;
+    if (e.key === '?') {
       e.preventDefault();
       openHelpModal();
       return;
     }
-    if (!isTyping && !mod && !isModalOpen() && (e.key === '1' || e.key === '2' || e.key === '3')) {
+    if (e.key === '0') {
+      e.preventDefault();
+      if (currentView() !== 'home') showHome({});
+      return;
+    }
+    if (e.key === 'e' || e.key === 'E') {
+      e.preventDefault();
+      newEstimate({});
+      return;
+    }
+    if (currentView() === 'editor' && (e.key === '1' || e.key === '2' || e.key === '3')) {
       const map = { 1: 'buyer', 2: 'items', 3: 'details' };
       setActiveTab(map[e.key]);
     }
@@ -236,5 +258,9 @@ export function setupShell() {
   });
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
     if (!store.get(THEME_KEY)) applyTheme(null, { animate: true });
+  });
+  onViewChange(() => {
+    if (isOverflowMenuOpen()) closeOverflowMenu();
+    if (isSellerMenuOpen()) closeSellerMenu();
   });
 }

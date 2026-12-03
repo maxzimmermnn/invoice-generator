@@ -34,13 +34,27 @@ Already have a designed PDF (e.g. from InDesign)? Embed XML… retrofits it with
 - **Add past invoice** backfills records that predate this tool so statistics cover full periods.
 - Statistics summarizes revenue, invoice counts, averages, a monthly chart and top buyers (click one to drill down), per currency. The Quarters tab shows Q1–Q4 with a year selector, and YoY comparison can be backfilled manually.
 - Export CSV dumps the current view as UTF-8 with semicolon separators and decimal commas, so German and French Excel read the amounts as numbers. Column headers follow the interface language.` },
-    { id: 'shortcuts', title: 'Keyboard shortcuts', md: `The ⌘/Ctrl combinations work even while you type in a field, but not while a dialog is open. Esc always works. The single keys 1 / 2 / 3 and ? work only outside text fields and dialogs.
+    { id: 'estimates', title: 'Estimates', md: `An estimate (a quote) is the second document type next to the invoice. Start one with the "New estimate" tile on Home, or press E.
 
-- ⌘/Ctrl + Enter — Create PDF
-- ⌘ + D on a Mac, Ctrl + D elsewhere — Duplicate the last exported invoice. If the form holds unsaved work, you're asked first.
-- 1 / 2 / 3 — Jump to Buyer / Items / Invoice info
+- **Autosave.** An estimate saves itself as you type. A new one appears in the list only after your first edit, and that is when its number is used up; one you leave untouched leaves nothing behind.
+- **Numbering.** Estimates have their own series, by default \`KV-{yyyy}-{counter:3}\`, independent of your invoice numbers. Change the pattern in Settings (⋯ menu).
+- **Items and options.** Buyer, items, currency, tax mode and layout work as on invoices. Tick "Optional" on a line to offer it as an option: options print in a block of their own and are never part of the total.
+- **Validity, payment terms, deposit.** Set how long the estimate is valid and the payment terms the invoice will use later. A deposit on acceptance is a percentage of the total or a fixed amount and prints below the total.
+- **Texts.** Intro and closing text have their own defaults and presets per language. Usage rights are free text per estimate and carry over to the invoice.
+- **Terms and conditions.** Keep your T&C per language in Settings or directly in the estimate. Each estimate keeps its own copy; when your terms change later, the editor offers "Use current terms". They print on pages of their own. An acceptance block with place, date and signature lines can be added.
+- **Status.** Draft → Sent (automatically once the PDF is saved) → Accepted or Declined (set by hand in the editor or in the ⋯ menu on Home). A draft or sent estimate past its validity date shows as Expired. When an invoice made from it is exported, it becomes Invoiced.
+- **Create invoice.** From the editor or from Home. If the estimate has options, pick the items that go into the invoice. The invoice gets the next invoice number, the buyer, the items, the payment terms and the usage rights, and prints "Reference: estimate KV-… of …". In the XML the estimate number travels as the seller's order reference (BT-14). You can remove the reference in Invoice info.
+- **Home.** Home lists your estimates (Open / Accepted / All) with Open, Create invoice and a ⋯ menu to set the status, duplicate, export the PDF or delete, with Undo. Estimates never count as revenue: Home shows the net sum of open estimates and the acceptance rate separately.` },
+    { id: 'shortcuts', title: 'Keyboard shortcuts', md: `The ⌘/Ctrl combinations work even while you type in a field, but not while a dialog is open. Esc always works. The single keys 0, E, 1 / 2 / 3 and ? work only outside text fields and dialogs.
+
+- 0 — Go to Home
+- E — New estimate
+- ⌘/Ctrl + Enter — In an invoice: Create PDF. In an estimate: Estimate as PDF. Nothing on Home.
+- ⌘ + D on a Mac, Ctrl + D elsewhere — Duplicate the last exported invoice and open it in the invoice editor. If the invoice holds unsaved work, you're asked first.
+- 1 / 2 / 3 — In the editor: jump to Buyer / Items / Invoice info
 - ? — Open this Help panel
-- Esc — Close the topmost dialog, menu or panel, or cancel a pending confirmation
+- Esc — Close the topmost dialog, menu or panel, or cancel a pending confirmation. Esc never leaves the editor: use 0 or "Home" in the title for that.
+- ↑ / ↓ in an estimate's ⋯ menu on Home — Move between its entries; Tab or Esc closes it
 - Tab — Inside a modal, cycles within it; the form behind stays out of reach until it closes
 - ← / → or ↑ / ↓ on the tabs — Move between Buyer, Items and Invoice info; Home / End jump to the first / last tab
 
@@ -84,13 +98,27 @@ Du hast bereits ein gestaltetes PDF, etwa aus InDesign? „XML einbetten…“ r
 - **Frühere Rechnung erfassen** trägt Vorgänge nach, die älter sind als dieses Tool, damit die Statistik ganze Zeiträume abdeckt.
 - Die Statistik fasst Umsatz, Rechnungsanzahl, Durchschnitte, ein Monatsdiagramm und die wichtigsten Kunden zusammen (anklicken für Details), getrennt nach Währung. Der Tab „Quartale“ zeigt Q1–Q4 mit Jahresauswahl, und der Jahresvergleich lässt sich manuell nachtragen.
 - „CSV exportieren“ gibt die aktuelle Ansicht als UTF-8 mit Semikolon als Trennzeichen und Dezimalkomma aus, sodass deutsches und französisches Excel die Beträge als Zahlen liest. Die Spaltenköpfe folgen der Oberflächensprache.` },
-    { id: 'shortcuts', title: 'Tastenkürzel', md: `Die ⌘/Strg-Kombinationen wirken auch, während du in einem Feld tippst, aber nicht, solange ein Dialog offen ist. Esc wirkt immer. Die Einzeltasten 1 / 2 / 3 und ? wirken nur außerhalb von Textfeldern und Dialogen.
+    { id: 'estimates', title: 'Kostenvoranschläge', md: `Ein Kostenvoranschlag (Angebot) ist neben der Rechnung die zweite Dokumentart. Du beginnst einen über die Kachel „Neuer Kostenvoranschlag“ auf der Startseite oder mit der Taste E.
 
-- ⌘/Strg + Enter — PDF erstellen
-- ⌘ + D auf dem Mac, Strg + D sonst — Letzte exportierte Rechnung duplizieren. Enthält das Formular ungesicherte Eingaben, wird vorher nachgefragt.
-- 1 / 2 / 3 — Zu Käufer / Positionen / Rechnungsdaten springen
+- **Automatisch gespeichert.** Ein Kostenvoranschlag speichert sich, während du tippst. Ein neuer erscheint erst nach der ersten Eingabe in der Liste, und erst dann ist seine Nummer vergeben; lässt du ihn unberührt, bleibt nichts zurück.
+- **Nummern.** Kostenvoranschläge haben einen eigenen Nummernkreis, standardmäßig \`KV-{yyyy}-{counter:3}\`, unabhängig von den Rechnungsnummern. Das Muster änderst du in den Einstellungen (⋯-Menü).
+- **Positionen und Optionen.** Käufer, Positionen, Währung, Steuerfall und Layout funktionieren wie bei Rechnungen. Markiere eine Zeile als „Optional“, um sie als Option anzubieten: Optionen stehen in einem eigenen Block und zählen nie zur Summe.
+- **Gültigkeit, Zahlungsziel, Anzahlung.** Lege fest, wie lange der Kostenvoranschlag gilt und welches Zahlungsziel die spätere Rechnung bekommt. Eine Anzahlung bei Auftragserteilung ist ein Prozentsatz der Summe oder ein fester Betrag und steht unter der Summe.
+- **Texte.** Einleitung und Schlusstext haben eigene Standardtexte und Vorlagen je Sprache. Nutzungsrechte sind freier Text je Kostenvoranschlag und wandern mit in die Rechnung.
+- **AGB.** Deine AGB pflegst du je Sprache in den Einstellungen oder direkt im Kostenvoranschlag. Jeder Kostenvoranschlag behält seine eigene Fassung; ändern sich deine AGB später, bietet der Editor „Aktuelle übernehmen“ an. Sie werden auf eigenen Seiten gedruckt. Ein Annahmeblock mit Ort, Datum und Unterschriftslinien lässt sich dazunehmen.
+- **Status.** Entwurf → Versendet (automatisch, sobald das PDF gespeichert ist) → Angenommen oder Abgelehnt (von Hand im Editor oder im ⋯-Menü auf der Startseite). Ein Entwurf oder versendeter Kostenvoranschlag nach Ablauf der Gültigkeit erscheint als Abgelaufen. Wird eine daraus erstellte Rechnung exportiert, ist er Abgerechnet.
+- **Rechnung erstellen.** Im Editor oder auf der Startseite. Hat der Kostenvoranschlag Optionen, wählst du die Positionen für die Rechnung aus. Die Rechnung bekommt die nächste Rechnungsnummer, Käufer, Positionen, Zahlungsziel und Nutzungsrechte und druckt „Bezug: Kostenvoranschlag KV-… vom …“. Im XML steht die Nummer des Kostenvoranschlags als Auftragsreferenz des Verkäufers (BT-14). Unter Rechnungsdaten lässt sich der Bezug entfernen.
+- **Startseite.** Die Startseite listet deine Kostenvoranschläge (Offen / Angenommen / Alle) mit Öffnen, Rechnung erstellen und einem ⋯-Menü zum Setzen des Status, Duplizieren, PDF-Export und Löschen, mit Rückgängig. Kostenvoranschläge zählen nie als Umsatz: Die Startseite zeigt die Nettosumme offener Kostenvoranschläge und die Annahmequote getrennt.` },
+    { id: 'shortcuts', title: 'Tastenkürzel', md: `Die ⌘/Strg-Kombinationen wirken auch, während du in einem Feld tippst, aber nicht, solange ein Dialog offen ist. Esc wirkt immer. Die Einzeltasten 0, E, 1 / 2 / 3 und ? wirken nur außerhalb von Textfeldern und Dialogen.
+
+- 0 — Zur Startseite
+- E — Neuer Kostenvoranschlag
+- ⌘/Strg + Enter — In einer Rechnung: PDF erstellen. In einem Kostenvoranschlag: KV als PDF. Auf der Startseite nichts.
+- ⌘ + D auf dem Mac, Strg + D sonst — Letzte exportierte Rechnung duplizieren und im Rechnungseditor öffnen. Enthält die Rechnung ungesicherte Eingaben, wird vorher nachgefragt.
+- 1 / 2 / 3 — Im Editor: zu Käufer / Positionen / Rechnungsdaten springen
 - ? — Diese Hilfe öffnen
-- Esc — Obersten Dialog, Menü oder Panel schließen, oder eine offene Rückfrage abbrechen
+- Esc — Obersten Dialog, Menü oder Panel schließen, oder eine offene Rückfrage abbrechen. Esc verlässt den Editor nie: Dafür gibt es 0 oder „Start“ im Titel.
+- ↑ / ↓ im ⋯-Menü eines Kostenvoranschlags auf der Startseite — Zwischen den Einträgen wechseln; Tab oder Esc schließt es
 - Tab — In einem Dialog bleibt der Fokus darin; das Formular dahinter ist bis zum Schließen nicht erreichbar
 - ← / → oder ↑ / ↓ auf den Tabs — Zwischen Käufer, Positionen und Rechnungsdaten wechseln; Pos1 / Ende springen zum ersten / letzten Tab
 
@@ -134,13 +162,27 @@ Tu as déjà un PDF mis en page, par exemple depuis InDesign ? « Intégrer le X
 - **Ajouter une facture passée** permet de saisir après coup des documents antérieurs à cet outil, pour que les statistiques couvrent des périodes complètes.
 - Les statistiques résument le chiffre d'affaires, le nombre de factures, les moyennes, un graphique mensuel et les principaux clients (clique sur l'un d'eux pour le détail), par devise. L'onglet « Trimestres » affiche T1–T4 avec un sélecteur d'année, et la comparaison annuelle peut être complétée manuellement.
 - « Exporter en CSV » produit la vue courante en UTF-8 avec point-virgule comme séparateur et virgule décimale, pour qu'Excel en français ou en allemand lise les montants comme des nombres. Les en-têtes de colonnes suivent la langue de l'interface.` },
-    { id: 'shortcuts', title: 'Raccourcis clavier', md: `Les combinaisons ⌘/Ctrl fonctionnent même pendant la saisie dans un champ, mais pas tant qu'une fenêtre modale est ouverte. Échap fonctionne toujours. Les touches seules 1 / 2 / 3 et ? ne fonctionnent qu'en dehors des champs de texte et des fenêtres modales.
+    { id: 'estimates', title: 'Devis', md: `Le devis est le second type de document, à côté de la facture. Commence-en un avec la tuile « Nouveau devis » sur l'accueil, ou appuie sur E.
 
-- ⌘/Ctrl + Entrée — Créer le PDF
-- ⌘ + D sur Mac, Ctrl + D ailleurs — Dupliquer la dernière facture exportée. Si le formulaire contient une saisie non enregistrée, une confirmation est demandée.
-- 1 / 2 / 3 — Aller à Client / Lignes / Détails de la facture
+- **Enregistrement automatique.** Un devis s'enregistre pendant la saisie. Un nouveau devis n'apparaît dans la liste qu'après ta première saisie, et c'est alors que son numéro est attribué ; si tu n'y touches pas, il ne laisse aucune trace.
+- **Numérotation.** Les devis ont leur propre série, par défaut \`KV-{yyyy}-{counter:3}\`, indépendante des numéros de facture. Modifie le motif dans les Réglages (menu ⋯).
+- **Lignes et options.** Client, lignes, devise, régime de TVA et mise en page fonctionnent comme pour les factures. Coche « En option » sur une ligne pour la proposer en option : les options sont imprimées dans un bloc à part et ne comptent jamais dans le total.
+- **Validité, conditions de paiement, acompte.** Indique la durée de validité du devis et les conditions de paiement de la future facture. Un acompte à la commande est un pourcentage du total ou un montant fixe, imprimé sous le total.
+- **Textes.** L'introduction et le texte de conclusion ont leurs propres textes par défaut et modèles par langue. Les droits d'utilisation sont un texte libre par devis et sont repris dans la facture.
+- **CGV.** Tes CGV se gèrent par langue dans les Réglages ou directement dans le devis. Chaque devis garde sa propre version ; si tes CGV changent ensuite, l'éditeur propose « Reprendre les actuelles ». Elles sont imprimées sur des pages à part. Un bloc d'acceptation avec lieu, date et lignes de signature (« Bon pour accord ») peut être ajouté.
+- **Statut.** Brouillon → Envoyé (automatiquement une fois le PDF enregistré) → Accepté ou Refusé (à la main dans l'éditeur ou dans le menu ⋯ de l'accueil). Un brouillon ou un devis envoyé dont la date de validité est dépassée apparaît comme Expiré. Dès qu'une facture issue de ce devis est exportée, il devient Facturé.
+- **Créer la facture.** Depuis l'éditeur ou l'accueil. Si le devis contient des options, choisis les lignes qui passent dans la facture. La facture reçoit le prochain numéro de facture, le client, les lignes, les conditions de paiement et les droits d'utilisation, et imprime « Référence : devis KV-… du … ». Dans le XML, le numéro du devis figure comme référence de commande du vendeur (BT-14). La référence peut être retirée dans Détails de la facture.
+- **Accueil.** L'accueil liste tes devis (En cours / Acceptés / Tous) avec Ouvrir, Créer la facture et un menu ⋯ pour changer le statut, dupliquer, exporter le PDF ou supprimer, avec Annuler. Les devis ne comptent jamais comme chiffre d'affaires : l'accueil affiche à part le total HT des devis en cours et le taux d'acceptation.` },
+    { id: 'shortcuts', title: 'Raccourcis clavier', md: `Les combinaisons ⌘/Ctrl fonctionnent même pendant la saisie dans un champ, mais pas tant qu'une fenêtre modale est ouverte. Échap fonctionne toujours. Les touches seules 0, E, 1 / 2 / 3 et ? ne fonctionnent qu'en dehors des champs de texte et des fenêtres modales.
+
+- 0 — Aller à l'accueil
+- E — Nouveau devis
+- ⌘/Ctrl + Entrée — Dans une facture : Créer le PDF. Dans un devis : Devis en PDF. Rien sur l'accueil.
+- ⌘ + D sur Mac, Ctrl + D ailleurs — Dupliquer la dernière facture exportée et l'ouvrir dans l'éditeur de facture. Si la facture contient une saisie non enregistrée, une confirmation est demandée.
+- 1 / 2 / 3 — Dans l'éditeur : aller à Client / Lignes / Détails de la facture
 - ? — Ouvrir cette aide
-- Échap — Fermer la fenêtre modale du dessus, le menu ou le panneau, ou annuler une confirmation en attente
+- Échap — Fermer la fenêtre modale du dessus, le menu ou le panneau, ou annuler une confirmation en attente. Échap ne quitte jamais l'éditeur : utilise 0 ou « Accueil » dans le titre.
+- ↑ / ↓ dans le menu ⋯ d'un devis sur l'accueil — Passer d'une entrée à l'autre ; Tab ou Échap le ferme
 - Tab — Dans une fenêtre modale, le focus y reste ; le formulaire derrière est hors d'atteinte jusqu'à sa fermeture
 - ← / → ou ↑ / ↓ sur les onglets — Passer de Client à Lignes puis Détails de la facture ; Début / Fin vont au premier / dernier onglet
 

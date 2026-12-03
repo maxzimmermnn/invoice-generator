@@ -25,6 +25,15 @@
 
 The tab row is a `div role="tablist"`, not `<nav>`: a navigation landmark that isn't navigation is worse than none. It uses a roving tabindex, so the tablist is one Tab stop and Arrow/Home/End move within it. Selection follows focus, which suits tabs because switching costs nothing beyond showing another panel.
 
+### Views and navigation (ADR 18)
+
+- Entering the editor moves focus to the first field of a new document or to the active tab of an opened one; returning to Home moves it to the element that opened the editor, found again by `data-return-key` when a re-render replaced it, else to Home's `<h1>`. Focus never falls back to `<body>`, also not after a row is deleted.
+- The skip link follows the view: `#homeView` on Home, `#tabPanels` in the editor. The breadcrumb is a `<nav>` landmark whose current item is the editor's `<h1>` with `aria-current="page"`.
+- The outgoing view is `inert` while it animates out, so Tab can't land in something that is fading away.
+- Row actions are real buttons. "Open" and "Create invoice" repeat on every row, so they carry `aria-describedby` pointing at the row's number; the ⋯ button has its own label with the number (`aria_est_row_menu`).
+- The row menu follows the menu pattern: `role="menu"`, the status entries are `menuitemradio` with `aria-checked`, the trigger has `aria-haspopup="menu"` / `aria-expanded` / `aria-controls`. Opening focuses the checked status (or the first entry), ↑/↓/Home/End move, Esc and Tab close it and return focus to the trigger.
+- An Undo toast is a `role="status"` region with a real button. It stays 8 s instead of 2, and the timer pauses while the pointer is over it or focus is inside (WCAG 2.2.1).
+
 ### Labels and announcements
 
 - Every item-row control sits in its own `<label>`. The visible caption is hidden on desktop (the column header names it) and shown on narrow screens, where the header row disappears. A screen-reader-only line number keeps identical columns distinguishable without printing "Line 2" five times.
@@ -42,4 +51,4 @@ The tab row is a `div role="tablist"`, not `<nav>`: a navigation landmark that i
 
 ### Keyboard shortcuts
 
-Esc always works. ⌘/Ctrl combos work while typing, but **not while a modal is open**: `inert` doesn't stop a programmatic `$('btnPDF').click()`, so ⌘Enter used to export the invoice behind a dialog and use up its number. `isModalOpen()` (modals.js) gates them. Duplicate-last is **⌘D on macOS only** (Ctrl+D is "delete forward" in macOS text fields) and Ctrl+D elsewhere; with unsaved work in the form it arms the same inline "Discard this invoice?" confirmation as New invoice (also for the header button). Bare keys (1/2/3, ?) work only outside form fields and while no modal is open, so "?" can't stack Help on top of another dialog. Esc closes the topmost layer first: the tooltip, then the **top of the modal stack** (`topModal()`, through that modal's own close function, so the statistics drill-down steps back before the modal closes), then menus and popovers, and otherwise clears a pending inline confirmation. A fixed modal order used to close a modal underneath the one the user was looking at. The Help → "Keyboard shortcuts" topic must match the `keydown` bindings.
+Esc always works. ⌘/Ctrl combos work while typing, but **not while a modal is open**: `inert` doesn't stop a programmatic `$('btnPDF').click()`, so ⌘Enter used to export the invoice behind a dialog and use up its number. `isModalOpen()` (modals.js) gates them. Duplicate-last is **⌘D on macOS only** (Ctrl+D is "delete forward" in macOS text fields) and Ctrl+D elsewhere; with unsaved work in the form it arms the same inline "Discard this invoice?" confirmation as New invoice (also for the header button). Bare keys (0, e, 1/2/3, ?) work only outside form fields and while no modal is open, so "?" can't stack Help on top of another dialog; 1/2/3 only in the editor (ADR 18). Esc closes the topmost layer first: the tooltip, then the **top of the modal stack** (`topModal()`, through that modal's own close function, so the statistics drill-down steps back before the modal closes), then menus and popovers, and otherwise clears a pending inline confirmation. A fixed modal order used to close a modal underneath the one the user was looking at. The Help → "Keyboard shortcuts" topic must match the `keydown` bindings.

@@ -1,0 +1,12 @@
+.app-card[data-view="home"] :is(.editor-only, #tabs, #tabPanels, .form-col > .action-bar, #previewResizer, #previewPane):not(.view-leaving),
+.app-card[data-view="editor"] .home-only:not(.view-leaving),
+.app-card[data-doctype="invoice"] .estimate-only,
+.app-card[data-doctype="estimate"] .invoice-only {
+  display: none !important;
+}
+
+.app-card[data-view="home"] .form-col {
+  border-right: none;
+  border-radius: 14px;
+}
+html.desktop .app-card[data-view="home"] .form-col { border-radius: 0; }
