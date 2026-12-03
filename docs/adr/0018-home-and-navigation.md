@@ -82,7 +82,7 @@ All in `strings.js` for `de`, `en` and `fr` with final texts: `view_home`, `crum
 | Agent | Owns |
 | --- | --- |
 | A Data | `estimates.js`, `estimate-to-invoice.js`, `numbering.js` (series), `backup.js`, `history.js` (estimateRef in the snapshot, `sanitizeHistoryEntry`, `cloneFromHistory` through `openInvoiceEditor()`), ADR 6/7/8 |
-| B PDF | `layouts.js`, `layouts/*.js`, `pdf.js` (estimate functions, ctx; not the Factur-X functions), `examples/`, ADR 9 |
+| B PDF | `layouts.js`, `layouts/*.js`, `pdf.js` (estimate functions, ctx; not the Factur-X functions), `xml.js` (BT-14 only), `examples/`, ADR 4 (BT-14), ADR 9 |
 | C Home | `views.js`, `home.js`, `home-stats.js`, `shell.js` (views, shortcuts, Esc, modal closers), `toast.js` (undo action), `layers.js` (row menu entry), `index.html` (header, breadcrumb, `#homeView`, overflow item), `styles/03,04,13,16` + new `styles/18-home.css`, `styles/19-views.css`, `styles.css` imports, `help-content.js`, ADR 11/12/14/16/18 |
 | D Editor | `estimate-editor.js`, `settings.js`, `invoice.js`, `items.js`, `details.js`, `texts.js`, `checklist.js`, `inline-validation.js`, `export.js`, `filename.js`, `preview.js`, `index.html` (tabs, panels, action bar, `#convertSheet`, `#settingsModal`), `styles/06,08–12,14` + new `styles/20-estimate-editor.css`, ADR 5/10/13/15/17 |
 | Integration | `main.js`, `strings.js`, `state.js`, `CLAUDE.md`, `CHANGELOG.md`, `package.json` |

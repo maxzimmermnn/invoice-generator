@@ -115,7 +115,7 @@ draft ──PDF export──▶ sent ──manual──▶ accepted | declined
 - **Totals never include optional items.** `computeTotals()` runs on the regular items only (ADR 4 unchanged).
 - **Deposit:** `percent` → `round2(totals.grand × value / 100)`, `amount` → `round2(value)` (gross, in the estimate currency), `none` → 0. The value field is read with `parseMoney()`.
 
-The invoice object (ADR 15) gains `docType: 'invoice'`, `estimateRef` (`{ id, number, date }` or `null`), `usageRights` (string, `''` by default) and `terms` (the invoice language's T&C when `terms_on_invoices` is on, else `''`). `buildXML()` ignores all four.
+The invoice object (ADR 15) gains `docType: 'invoice'`, `estimateRef` (`{ id, number, date }` or `null`), `usageRights` (string, `''` by default) and `terms` (the invoice language's T&C when `terms_on_invoices` is on, else `''`). `buildXML()` reads only `estimateRef` (BT-14, section 12) and ignores the rest.
 
 ### 8. Creating an invoice from an estimate
 
@@ -139,7 +139,7 @@ The invoice object (ADR 15) gains `docType: 'invoice'`, `estimateRef` (`{ id, nu
 - **Due days that aren't a chip value** (an estimate saying 10 days) get an extra active chip, as the VAT select does for an unlisted rate (ADR 5). Applying a draft sets the due days for this invoice **without persisting** them as the default; only a click on a chip persists.
 - **Usage rights** land in their own invoice field `r_usage_rights` (Invoice info → Texts, shown when it has text or the invoice has an `estimateRef`), and print as their own block under the totals, the same helper as on the estimate. Not in the XML note (BT-22 would carry them but print nothing) and not in the footnote (a per-language boilerplate default that the next edit would overwrite).
 - **The PDF of an invoice with `estimateRef`** prints one line, "Bezug: Kostenvoranschlag {number} vom {date}" (`pdf_estimate_ref`), in every layout. The editor shows the reference in Invoice info with a button that removes it.
-- **XML: unchanged for now.** Proposed (needs approval, section 12): BT-14.
+- **XML:** an invoice with `estimateRef` carries the estimate number as BT-14 (section 12). Without `estimateRef` the XML is byte-identical to 2.3.
 - **History:** the snapshot gains `estimateRef` (top level, for Home's "from KV-…" and search) and `form.estimateRef`, `form.usageRights`. "Duplicate last" and history reload copy `usageRights` but **drop** `estimateRef`: a copy is a new invoice, not the one that settled the estimate.
 
 ### 9. PDF
@@ -208,9 +208,9 @@ Module ownership follows ADR 16: evaluation only declares, side effects in `setu
 **`src/history.js`** (now exported): `openHistoryModal()`, `cloneFromHistory(idx)`, `snapshotSearchHaystack(snap)`.
 **`src/stats-view.js`** (now exported): `openStatsModal()`.
 
-### 12. Open questions (decided at the 3.0.0 review)
+### 12. XML reference: BT-14
 
-- **XML reference (proposed, not implemented).** EN 16931 offers BT-12 contract reference, BT-14 sales order reference, BT-17 tender or lot reference and BT-122 supporting document. BT-17 is for public tenders and doesn't fit. BT-12 implies a formal contract. **BT-14** ("an identifier of a referenced sales order, issued by the Seller", `ram:SellerOrderReferencedDocument/ram:IssuerAssignedID` in `ApplicableHeaderTradeAgreement`, after `SellerTaxRepresentativeTradeParty` and before `BuyerOrderReferencedDocument`) is the seller's own reference to what the buyer accepted, and it is in the EN 16931 (Comfort) profile. It would be written **only when `estimateRef` exists**, so an invoice without an estimate keeps byte-identical XML.
+EN 16931 offers BT-12 contract reference, BT-14 sales order reference, BT-17 tender or lot reference and BT-122 supporting document. BT-17 is for public tenders and doesn't fit. BT-12 implies a formal contract. **BT-14** ("an identifier of a referenced sales order, issued by the Seller", `ram:SellerOrderReferencedDocument/ram:IssuerAssignedID` in `ApplicableHeaderTradeAgreement`, after `SellerTaxRepresentativeTradeParty` and before `BuyerOrderReferencedDocument`) is the seller's own reference to what the buyer accepted, and it is in the EN 16931 (Comfort) profile. It is written **only when `estimateRef` exists**, so an invoice without an estimate keeps byte-identical XML. `buildXML()` reads `invoice.estimateRef?.number`; nothing else in xml.js changes.
 
 ## Consequences
 
