@@ -1,4 +1,5 @@
 import { applyBuyer, buyerByName, renderBuyerNamesMemory, renderRecentCustomerChips, updateBuyerActionUI, updateBuyerHistoryHint } from './buyers.js';
+import { onDayChange } from './day.js';
 import { applyDueDays, setInvoiceFont, storedDueDays, setInvoiceLayout, updateDeliveryPeriodUI, updateSummaryValues } from './details.js';
 import { updateFilenamePreview } from './filename.js';
 import { FONT_OPTIONS } from './font-loader.js';
@@ -9,6 +10,7 @@ import { calcTotals, itemAmount, renderItems, updateItemsFreshHint } from './ite
 import { LAYOUTS } from './layouts.js';
 import { closeModal, openModal } from './modals.js';
 import { applyNextInvoiceNumber, getNumberPattern, NUMBER_PATTERN_KEY, updateSuggestNumberChipPreview } from './numbering.js';
+import { paymentState } from './receivables.js';
 import { COUNTER_KEY, HISTORY_ENABLED_KEY, HISTORY_KEY, HISTORY_LIMIT, state } from './state.js';
 import { filterByPeriod } from './stats.js';
 import { store } from './storage.js';
@@ -249,16 +251,34 @@ export async function recordHistoryEntry(invoice, mode = 'exported') {
   notifyHistoryChange();
 }
 
-const historyFilter = { search: '', period: 'all' };
+const historyFilter = { search: '', period: 'all', payment: 'all' };
+const HISTORY_PAY_FILTERS = ['all', 'open', 'overdue', 'paid', 'void', 'unknown'];
 
-function resetHistoryFilter() {
-  historyFilter.search = '';
-  historyFilter.period = 'all';
+export function presetHistoryFilter({ search, period, payment } = {}) {
+  if (typeof search === 'string') historyFilter.search = search;
+  if (typeof period === 'string') historyFilter.period = period;
+  if (HISTORY_PAY_FILTERS.includes(payment)) historyFilter.payment = payment;
   const s = document.getElementById('historySearch');
   const p = document.getElementById('historyPeriod');
-  if (s) s.value = '';
-  if (p) p.value = 'all';
+  const pay = document.getElementById('historyPayFilter');
+  if (s) s.value = historyFilter.search;
+  if (p) p.value = historyFilter.period;
+  if (pay) pay.value = historyFilter.payment;
   renderHistoryPicker();
+}
+
+function resetHistoryFilter() {
+  presetHistoryFilter({ search: '', period: 'all', payment: 'all' });
+}
+
+function historyPaymentKind(snap, today, dueDays) {
+  return getSnapshotStatus(snap) === 'exported' ? paymentState(snap, today, { dueDays }).kind : 'draft';
+}
+
+function matchesPayFilter(kind, filter) {
+  if (filter === 'all') return true;
+  if (filter === 'open') return kind === 'open' || kind === 'overdue';
+  return kind === filter;
 }
 
 export function getSnapshotStatus(snap) {
@@ -278,8 +298,9 @@ export function snapshotSearchHaystack(s) {
   return parts.join(' ').toLowerCase();
 }
 
-function getFilteredHistory() {
+function getFilteredHistory(today, dueDays) {
   const period = historyFilter.period || 'all';
+  const payment = historyFilter.payment || 'all';
   const tokens = (historyFilter.search || '').toLowerCase().trim().split(/\s+/).filter(Boolean);
   const indexed = state.history.map((snap, idx) => ({ snap, idx }));
   let out = indexed;
@@ -292,6 +313,9 @@ function getFilteredHistory() {
       const hay = snapshotSearchHaystack(snap);
       return tokens.every(tok => hay.includes(tok));
     });
+  }
+  if (payment !== 'all') {
+    out = out.filter(({ snap }) => matchesPayFilter(historyPaymentKind(snap, today, dueDays), payment));
   }
   return out;
 }
@@ -324,7 +348,9 @@ export function renderHistoryPicker() {
     document.getElementById('emptyHistoryCta')?.addEventListener('click', closeHistoryModal);
     return;
   }
-  const filtered = getFilteredHistory();
+  const today = todayLocalISO();
+  const dueDays = storedDueDays();
+  const filtered = getFilteredHistory(today, dueDays);
   if (filtered.length === 0) {
     list.innerHTML = `<li class="history-row-empty">
       <div class="empty-state">
@@ -347,6 +373,10 @@ export function renderHistoryPicker() {
     li.dataset.idx = String(i);
     const status = getSnapshotStatus(e);
     const statusLabel = t('history_status_' + status);
+    const payKind = status === 'exported' ? historyPaymentKind(e, today, dueDays) : null;
+    const payBadge = payKind && payKind !== 'draft'
+      ? `<span class="status-pill pay-${esc(payKind)}">${esc(t('pay_status_' + payKind))}</span>`
+      : '';
     const confirming = _historyConfirmIdx === i;
     const actions = confirming
       ? `<span class="note-small">${esc(t('confirm_delete_short'))}</span>
@@ -358,7 +388,7 @@ export function renderHistoryPicker() {
       <div class="h-num">${esc(e.number || '—')}</div>
       <div class="h-buyer"><span class="h-buyer-name">${esc(e.buyerName || '—')}</span><span class="status-pill ${status}">${esc(statusLabel)}</span></div>
       <div class="h-date">${esc(formatDate(e.date))}</div>
-      <div class="h-total">${esc(formatTotal(e.total, e.currency))}</div>
+      <div class="h-total"><span>${esc(formatTotal(e.total, e.currency))}</span>${payBadge}</div>
       <div class="history-row-actions">${actions}</div>
     `;
     list.appendChild(li);
@@ -551,6 +581,12 @@ export function setupHistory() {
     historyFilter.period = e.target.value;
     renderHistoryPicker();
   });
+  $('historyPayFilter').addEventListener('change', (e) => {
+    historyFilter.payment = HISTORY_PAY_FILTERS.includes(e.target.value) ? e.target.value : 'all';
+    renderHistoryPicker();
+  });
+  onHistoryChange(renderHistoryPicker);
+  onDayChange(renderHistoryPicker);
   $('historyEnable').addEventListener('change', async (e) => {
     state.historyEnabled = e.target.checked;
     await persistHistoryEnabled();
