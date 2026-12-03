@@ -89,6 +89,8 @@ async function runEmbedXML() {
   }
 }
 
+export async function exportEstimatePDF(estimate, trigger) {}
+
 export function setupExport() {
   drop.addEventListener('click', () => fileInput.click());
   drop.addEventListener('keydown', (e) => {

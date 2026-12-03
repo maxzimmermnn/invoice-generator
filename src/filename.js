@@ -30,6 +30,14 @@ export function resolveFilenamePattern(pattern, invoice = collectInvoice()) {
   return sanitizeFilename(result) || 'rechnung';
 }
 
+export function resolveEstimateFilename(pattern, estimate) {
+  return sanitizeFilename(estimate?.number) || 'estimate';
+}
+
+export function updateEstimateFilenamePreview() {}
+
+export async function loadEstimateFilenamePattern() {}
+
 export function updateFilenamePreview() {
   const pattern = $('r_filename').value;
   const resolved = resolveFilenamePattern(pattern);

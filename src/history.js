@@ -177,7 +177,7 @@ export function getSnapshotStatus(snap) {
   return snap.imported ? 'draft' : 'exported';
 }
 
-function snapshotSearchHaystack(s) {
+export function snapshotSearchHaystack(s) {
   const parts = [
     s.number || '',
     s.date || '',
@@ -349,7 +349,7 @@ export async function applyHistorySnapshot(snap) {
   updateSummaryValues();
 }
 
-async function cloneFromHistory(idx) {
+export async function cloneFromHistory(idx) {
   if (idx === undefined || !state.history[idx]) {
     toast(t('msg_history_no_select'), 'err'); return;
   }
@@ -393,7 +393,7 @@ async function clearAllHistory() {
   toast(t('msg_history_cleared'), 'ok');
 }
 
-function openHistoryModal() {
+export function openHistoryModal() {
   const modal = $('historyModal');
   if (!modal) return;
   openModal(modal);

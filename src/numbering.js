@@ -7,6 +7,7 @@ import { toast } from './toast.js';
 
 export const NUMBER_PATTERN_KEY = 'erechnung:number_pattern:v1';
 export const DEFAULT_NUMBER_PATTERN = '{yyyy}-{counter:5}';
+export const DEFAULT_ESTIMATE_NUMBER_PATTERN = 'KV-{yyyy}-{counter:3}';
 
 export function parseCounterValue(stored) {
   if (!stored) return 0;
@@ -130,8 +131,16 @@ export async function recordInvoiceNumber(num) {
   if (value > current) await setCounterValue(value);
 }
 
-async function saveNumberPattern(pattern) {
+export async function saveNumberPattern(pattern, series = 'invoice') {
   store.set(NUMBER_PATTERN_KEY, pattern);
+}
+
+export async function suggestNextNumber(series = 'invoice') {
+  return suggestNextInvoiceNumber();
+}
+
+export async function recordNumber(num, series = 'invoice') {
+  return recordInvoiceNumber(num);
 }
 
 export async function updateSuggestNumberChipPreview() {

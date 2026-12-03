@@ -3,12 +3,15 @@ import { loadBuyers, renderBuyerPicker, setupBuyers, updateBuyerHistoryHint } fr
 import { setupChecklist } from './checklist.js';
 import { IS_DESKTOP, setupDesktopShell } from './desktop.js';
 import { applyDueDays, loadDueDays, loadInvoiceSettings, renderLayoutSegment, setupDetails, updateDeliveryPeriodUI, updateSummaryValues } from './details.js';
+import { setupEstimateEditor } from './estimate-editor.js';
+import { loadEstimates, setupEstimates } from './estimates.js';
 import { setupExport } from './export.js';
-import { loadFilenamePattern, setupFilename, updateFilenamePreview } from './filename.js';
+import { loadEstimateFilenamePattern, loadFilenamePattern, setupFilename, updateFilenamePreview } from './filename.js';
 import { injectUIFontFaces } from './font-loader.js';
 import { setupHelp } from './help.js';
 import { $, todayLocalISO } from './helpers.js';
 import { loadHistory, renderHistoryPicker, setupHistory } from './history.js';
+import { setupHome } from './home.js';
 import { applyTranslations, setupI18n, t, THEME_KEY, updateLangSegment } from './i18n.js';
 import { refreshInlineValidation, setupInlineValidation } from './inline-validation.js';
 import { setupInvoice } from './invoice.js';
@@ -20,12 +23,14 @@ import { openOnboarding, setupOnboarding } from './onboarding.js';
 import { setupPastInvoices } from './past-invoices.js';
 import { loadPreviewEnabled, schedulePreviewRender, setupPreviewListeners } from './preview.js';
 import { isSellerConfigured, loadSeller, setupSeller, updateSellerChip } from './seller.js';
+import { setupSettings } from './settings.js';
 import { applyTheme, setActiveTab, setupShell } from './shell.js';
 import { state } from './state.js';
 import { setupStatsView } from './stats-view.js';
 import { store } from './storage.js';
-import { applyPresetTextsIfEmpty, loadFootnotes, loadTextPresets, setupTextPresetUI, setupTexts } from './texts.js';
+import { applyPresetTextsIfEmpty, loadEstimateTextPresets, loadFootnotes, loadTextPresets, setupEstimateTextPresetUI, setupTextPresetUI, setupTexts } from './texts.js';
 import { toast } from './toast.js';
+import { setupViews, showHome } from './views.js';
 import { loadYoY, setupYoy } from './yoy.js';
 
 async function init() {
@@ -44,6 +49,9 @@ async function init() {
     loadFootnotes(),
     loadTextPresets(),
     loadHistory(),
+    loadEstimates(),
+    loadEstimateTextPresets(),
+    loadEstimateFilenamePattern(),
     loadYoY(),
     loadDueDays(),
     loadFilenamePattern(),
@@ -66,11 +74,13 @@ async function init() {
   renderLayoutSegment();
   updateSummaryValues();
   setupTextPresetUI();
+  setupEstimateTextPresetUI();
   applyPresetTextsIfEmpty();
 
   setupInlineValidation();
   refreshInlineValidation();
 
+  await showHome();
   if (!isSellerConfigured()) openOnboarding();
 
   await loadPreviewEnabled();
@@ -87,20 +97,25 @@ setupLayers();
 setupChecklist();
 setupModals();
 setupShell();
+setupViews();
 setupDetails();
 setupOnboarding();
 setupBackup();
+setupSettings();
 setupHelp();
 setupTexts();
 setupItems();
 setupHistory();
+setupEstimates();
 setupInvoice();
+setupEstimateEditor();
 setupBuyers();
 setupPastInvoices();
 setupStatsView();
 setupYoy();
 setupNumbering();
 setupFilename();
+setupHome();
 init().catch(err => {
   console.error('Init failed:', err);
   toast(t('msg_error') + ' ' + (err && err.message ? err.message : err), 'err');

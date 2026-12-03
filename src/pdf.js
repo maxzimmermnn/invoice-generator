@@ -3,6 +3,7 @@ import { countryName } from './countries.js';
 import { loadInvoiceFonts } from './font-loader.js';
 import { currencySymbol, pdfText, xmlEsc } from './helpers.js';
 import { tInvoice } from './i18n.js';
+import { collectEstimate } from './estimate-editor.js';
 import { collectInvoice } from './invoice.js';
 import { DEFAULT_LAYOUT, LAYOUTS } from './layouts.js';
 import { fmtPDF } from './utils.js';
@@ -18,6 +19,19 @@ export async function generateInvoicePDF(invoice = collectInvoice()) {
 export async function generatePreviewPDFBytes() {
   const pdfDoc = await generateInvoicePDF();
   return pdfDoc.save({ useObjectStreams: false });
+}
+
+export async function generateEstimatePDF(estimate = collectEstimate()) {
+  return PDFDocument.create();
+}
+
+export async function generateEstimatePreviewPDFBytes(estimate = collectEstimate()) {
+  const pdfDoc = await generateEstimatePDF(estimate);
+  return pdfDoc.save({ useObjectStreams: false });
+}
+
+export function finalizeEstimatePDF(pdfDoc, estimate) {
+  setPDFTrailerID(pdfDoc);
 }
 
 async function buildInvoiceContext(pdfDoc, invoice) {

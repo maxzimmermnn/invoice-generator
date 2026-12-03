@@ -565,7 +565,7 @@ function exportStatsCSV() {
   }
 }
 
-function openStatsModal() {
+export function openStatsModal() {
   const modal = $('statsModal');
   if (!modal) return;
   statsBuyerDrillDown = null;

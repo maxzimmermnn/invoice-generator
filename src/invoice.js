@@ -44,6 +44,10 @@ export function collectInvoice() {
     invoiceLang: INVOICE_LANG || '',
     font: state.font,
     layout: state.layout,
+    docType: 'invoice',
+    estimateRef: null,
+    usageRights: '',
+    terms: '',
   };
 }
 
@@ -88,7 +92,7 @@ async function duplicateLastInvoice() {
   toast(t('msg_duplicated_last'), 'ok');
 }
 
-function isInvoiceDirty() {
+export function isInvoiceDirty() {
   if ($('b_name').value.trim() || $('b_line1').value.trim()) return true;
   if (['r_project', 'r_category', 'r_note'].some(id => $(id).value.trim())) return true;
   return !(state.items.length === 0 || (state.items.length === 1
@@ -113,13 +117,40 @@ export function resetNewInvoiceConfirm() {
   return true;
 }
 
-export async function requestDuplicateLast() {
+export async function requestDuplicateLast({ from } = {}) {
   if (latestExportedSnapshot() && isInvoiceDirty()) {
     armDiscardConfirm(duplicateLastInvoice);
     return;
   }
   await duplicateLastInvoice();
 }
+
+export function captureInvoiceDraft() {
+  return null;
+}
+
+export async function applyInvoiceDraft(draft) {}
+
+export function invoiceDraftSummary() {
+  return { number: $('r_number').value.trim(), buyerName: $('b_name').value.trim() };
+}
+
+export async function openInvoiceEditor({ from } = {}) {}
+
+export async function requestReplaceInvoice(action, { from } = {}) {
+  if (isInvoiceDirty()) { armDiscardConfirm(action); return; }
+  await action();
+}
+
+export async function requestNewInvoice({ from } = {}) {
+  await requestReplaceInvoice(newInvoice, { from });
+}
+
+export function currentEstimateRef() {
+  return null;
+}
+
+export function clearEstimateRef() {}
 
 export function setupInvoice() {
   $('newInvoice').addEventListener('click', () => {

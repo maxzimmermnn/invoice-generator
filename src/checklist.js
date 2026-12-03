@@ -159,6 +159,14 @@ export function collectInvoiceProblems(invoice = collectInvoice()) {
   ].filter(p => p.bad);
 }
 
+export function collectEstimateProblems(estimate) {
+  return [];
+}
+
+export function estimatePreflight(trigger, estimate) {
+  return true;
+}
+
 let _popoverAction = null;
 
 function renderValidatePopover(problems, passes, footKey, trigger = $('btnValidate'), action = null) {

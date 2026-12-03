@@ -44,6 +44,8 @@ export async function loadDueDays() {
   } catch (_) {}
 }
 
+export function setDueDays(n, { persist = false } = {}) {}
+
 export function applyDueDays() {
   updateDueDateUI();
   schedulePreviewRender();

@@ -306,3 +306,34 @@ export function setupTexts() {
   });
   window.addEventListener('pagehide', flushBoilerplateSave);
 }
+
+export function estimateDefaultTexts(lang) {
+  const strings = I18N[lang] || I18N.en;
+  return { intro: strings.est_default_intro, closing: strings.est_default_closing };
+}
+
+export async function loadEstimateTextPresets() {}
+
+export function sanitizeEstimateTextPresets(raw) {
+  return null;
+}
+
+export function setupEstimateTextPresetUI() {}
+
+export function flushEstimateTextsSave() {}
+
+export function boilerplateFor(lang) {
+  return { intro: '', payment_note: '', greeting: '', signature: '', footnote: '' };
+}
+
+export function getTerms(lang) {
+  return '';
+}
+
+export function setTerms(lang, text) {}
+
+export function termsOnInvoices() {
+  return false;
+}
+
+export function setTermsOnInvoices(on) {}

@@ -20,3 +20,5 @@ Non-obvious decisions about this codebase live here, not in code comments ([ADR 
 | [14](0014-ui-shell-and-theme.md) | Shell layout, theme tokens, type |
 | [15](0015-invoice-object.md) | The pipeline reads an invoice object, not the DOM |
 | [16](0016-modules-and-startup.md) | Topic modules and a fixed start-up order |
+| [17](0017-estimates.md) | Estimates: data model, status, numbering, PDF, conversion |
+| [18](0018-home-and-navigation.md) | Home view, views, wayfinding, shortcuts |
