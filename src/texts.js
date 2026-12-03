@@ -1,6 +1,6 @@
 import { $, esc, isPlainObject, nullishToString } from './helpers.js';
 import { effectiveInvoiceLang, t, tInvoice } from './i18n.js';
-import { BOILERPLATE_KEY, FOOTNOTES_KEY, state, TEXTPRESETS_KEY } from './state.js';
+import { BOILERPLATE_KEY, ESTIMATE_TEXTPRESETS_KEY, ESTIMATE_TEXTS_KEY, FOOTNOTES_KEY, state, TERMS_KEY, TERMS_ON_INVOICES_KEY, TEXTPRESETS_KEY } from './state.js';
 import { store } from './storage.js';
 import { I18N } from './strings.js';
 import { toast } from './toast.js';
@@ -42,6 +42,30 @@ export async function loadBoilerplateForLang(lang) {
 
 export const TEXT_BLOCKS = ['intro', 'paymentNote', 'footnote'];
 const TEXT_BLOCK_FIELD = { intro: 'r_intro', paymentNote: 'r_payment_note', footnote: 'r_footnote' };
+export const ESTIMATE_TEXT_BLOCKS = ['intro', 'closing'];
+
+const PRESET_GROUPS = {
+  invoice: {
+    storageKey: TEXTPRESETS_KEY,
+    blocks: TEXT_BLOCKS,
+    field: TEXT_BLOCK_FIELD,
+    idPrefix: 'preset',
+    presetsProp: 'textPresets',
+    selectedProp: 'selectedPreset',
+  },
+  estimate: {
+    storageKey: ESTIMATE_TEXTPRESETS_KEY,
+    blocks: ESTIMATE_TEXT_BLOCKS,
+    field: { intro: 'est_intro', closing: 'est_closing' },
+    idPrefix: 'estPreset',
+    presetsProp: 'estimateTextPresets',
+    selectedProp: 'estimateSelectedPreset',
+  },
+};
+
+const presetEl = (g, part, key) => $(g.idPrefix + part + '_' + key);
+const presetsOf = (g) => state[g.presetsProp];
+const selectedOf = (g) => state[g.selectedProp];
 
 const RC_HEURISTIC = /reverse\s*charge|autoliquidation|steuerschuldnerschaft/i;
 const RC_LEGAL_PRESENT = /art\.\s*196/i;
@@ -85,10 +109,23 @@ function defaultTextPresets() {
   };
 }
 
-export function sanitizeTextPresets(raw) {
-  const out = { intro: [], paymentNote: [], footnote: [] };
+function defaultEstimateTextPresets() {
+  return {
+    intro: [
+      { id: 'standard', name: t('preset_name_standard'), text: t('est_default_intro') },
+      { id: 'short',    name: t('preset_name_short'),    text: t('est_preset_text_intro_short') },
+    ],
+    closing: [
+      { id: 'standard', name: t('preset_name_standard'),     text: t('est_default_closing') },
+      { id: 'validity', name: t('est_preset_name_validity'), text: t('est_preset_text_closing_validity') },
+    ],
+  };
+}
+
+function sanitizePresetLists(raw, blocks) {
   if (!isPlainObject(raw)) return null;
-  for (const key of TEXT_BLOCKS) {
+  const out = {};
+  for (const key of blocks) {
     const list = raw[key];
     if (!Array.isArray(list)) return null;
     out[key] = list
@@ -99,23 +136,44 @@ export function sanitizeTextPresets(raw) {
   return out;
 }
 
-export async function loadTextPresets() {
-  let loaded = null;
+export function sanitizeTextPresets(raw) {
+  return sanitizePresetLists(raw, TEXT_BLOCKS);
+}
+
+export function sanitizeEstimateTextPresets(raw) {
+  return sanitizePresetLists(raw, ESTIMATE_TEXT_BLOCKS);
+}
+
+function readStoredPresets(g) {
   try {
-    const v = store.get(TEXTPRESETS_KEY);
-    if (v) {
-      const parsed = JSON.parse(v);
-      const presets = sanitizeTextPresets(parsed.presets);
-      if (presets) {
-        loaded = presets;
-        if (isPlainObject(parsed.selected)) {
-          for (const key of TEXT_BLOCKS) {
-            if (typeof parsed.selected[key] === 'string') state.selectedPreset[key] = parsed.selected[key];
-          }
-        }
+    const v = store.get(g.storageKey);
+    if (!v) return null;
+    const parsed = JSON.parse(v);
+    const presets = sanitizePresetLists(parsed.presets, g.blocks);
+    if (!presets) return null;
+    if (isPlainObject(parsed.selected)) {
+      for (const key of g.blocks) {
+        if (typeof parsed.selected[key] === 'string') selectedOf(g)[key] = parsed.selected[key];
       }
     }
-  } catch (e) { console.warn('[erechnung] Failed to load text presets:', e?.message || e); }
+    return presets;
+  } catch (e) {
+    console.warn('[erechnung] Failed to load text presets:', e?.message || e);
+    return null;
+  }
+}
+
+function ensureSelectedPresets(g) {
+  for (const key of g.blocks) {
+    if (!presetsOf(g)[key].some(p => p.id === selectedOf(g)[key])) {
+      selectedOf(g)[key] = presetsOf(g)[key][0]?.id || '';
+    }
+  }
+}
+
+export async function loadTextPresets() {
+  const g = PRESET_GROUPS.invoice;
+  let loaded = readStoredPresets(g);
 
   if (!loaded) {
     loaded = defaultTextPresets();
@@ -137,123 +195,166 @@ export async function loadTextPresets() {
     state.textPresets = loaded;
     if (relabelSmallbizPreset(loaded)) await persistTextPresets();
   }
-  for (const key of TEXT_BLOCKS) {
-    if (!state.textPresets[key].some(p => p.id === state.selectedPreset[key])) {
-      state.selectedPreset[key] = state.textPresets[key][0]?.id || '';
-    }
-  }
+  ensureSelectedPresets(g);
   renderTextPresetSelects();
 }
 
-export async function persistTextPresets() {
-  const ok = store.set(TEXTPRESETS_KEY, JSON.stringify({
-    presets: state.textPresets,
-    selected: state.selectedPreset,
+export async function loadEstimateTextPresets() {
+  const g = PRESET_GROUPS.estimate;
+  const loaded = readStoredPresets(g);
+  if (loaded) {
+    state.estimateTextPresets = loaded;
+  } else {
+    state.estimateTextPresets = defaultEstimateTextPresets();
+    state.estimateSelectedPreset = { intro: 'standard', closing: 'standard' };
+    await persistEstimateTextPresets();
+  }
+  ensureSelectedPresets(g);
+  renderEstimateTextPresetSelects();
+}
+
+async function persistPresets(g) {
+  const ok = store.set(g.storageKey, JSON.stringify({
+    presets: presetsOf(g),
+    selected: selectedOf(g),
   }));
   if (!ok) toast(t('msg_save_failed'), 'err');
 }
 
-export function renderTextPresetSelects() {
-  for (const key of TEXT_BLOCKS) {
-    const sel = $('presetSelect_' + key);
+export async function persistTextPresets() {
+  await persistPresets(PRESET_GROUPS.invoice);
+}
+
+export async function persistEstimateTextPresets() {
+  await persistPresets(PRESET_GROUPS.estimate);
+}
+
+function renderPresetSelects(g) {
+  for (const key of g.blocks) {
+    const sel = presetEl(g, 'Select', key);
     if (!sel) continue;
-    sel.innerHTML = state.textPresets[key]
+    sel.innerHTML = presetsOf(g)[key]
       .map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`)
       .join('');
-    sel.value = state.selectedPreset[key];
-    const del = $('presetDelete_' + key);
-    if (del) del.hidden = state.textPresets[key].length <= 1;
-    updateTextBlockDirtyUI(key);
+    sel.value = selectedOf(g)[key];
+    const del = presetEl(g, 'Delete', key);
+    if (del) del.hidden = presetsOf(g)[key].length <= 1;
+    updateBlockDirtyUI(g, key);
   }
 }
 
-function selectedPresetOf(key) {
-  return state.textPresets[key].find(p => p.id === state.selectedPreset[key]) || null;
+export function renderTextPresetSelects() {
+  renderPresetSelects(PRESET_GROUPS.invoice);
 }
 
-function updateTextBlockDirtyUI(key) {
-  const field = $(TEXT_BLOCK_FIELD[key]);
-  const row = $('presetSaveRow_' + key);
+export function renderEstimateTextPresetSelects() {
+  renderPresetSelects(PRESET_GROUPS.estimate);
+}
+
+function selectedPresetOf(g, key) {
+  return presetsOf(g)[key].find(p => p.id === selectedOf(g)[key]) || null;
+}
+
+function updateBlockDirtyUI(g, key) {
+  const field = $(g.field[key]);
+  const row = presetEl(g, 'SaveRow', key);
   if (!field || !row) return;
-  const preset = selectedPresetOf(key);
+  const preset = selectedPresetOf(g, key);
   const dirty = !preset || preset.text !== field.value;
   row.hidden = !dirty;
   if (!dirty) {
-    const naming = $('presetNaming_' + key);
-    const link = $('presetSaveLink_' + key);
+    const naming = presetEl(g, 'Naming', key);
+    const link = presetEl(g, 'SaveLink', key);
     if (naming) naming.hidden = true;
     if (link) link.hidden = false;
   }
 }
 
-async function selectTextPreset(key, presetId) {
-  const preset = state.textPresets[key].find(p => p.id === presetId);
+function updateTextBlockDirtyUI(key) {
+  updateBlockDirtyUI(PRESET_GROUPS.invoice, key);
+}
+
+export function updateEstimateTextBlocksDirtyUI() {
+  for (const key of ESTIMATE_TEXT_BLOCKS) updateBlockDirtyUI(PRESET_GROUPS.estimate, key);
+}
+
+async function selectPreset(g, key, presetId) {
+  const preset = presetsOf(g)[key].find(p => p.id === presetId);
   if (!preset) return;
-  state.selectedPreset[key] = presetId;
+  selectedOf(g)[key] = presetId;
   let text = preset.text;
-  if (key === 'footnote' && RC_HEURISTIC.test(text) && !RC_LEGAL_PRESENT.test(text)) {
+  if (g === PRESET_GROUPS.invoice && key === 'footnote' && RC_HEURISTIC.test(text) && !RC_LEGAL_PRESENT.test(text)) {
     text = tInvoice('rc_legal_text') + '\n\n' + text;
     toast(t('msg_rc_legal_added'), 'ok');
   }
-  const field = $(TEXT_BLOCK_FIELD[key]);
+  const field = $(g.field[key]);
   field.value = text;
   field.dispatchEvent(new Event('input', { bubbles: true }));
-  await persistTextPresets();
-  updateTextBlockDirtyUI(key);
+  await persistPresets(g);
+  updateBlockDirtyUI(g, key);
 }
 
-async function saveTextPresetAs(key) {
-  const nameInput = $('presetName_' + key);
+async function savePresetAs(g, key) {
+  const nameInput = presetEl(g, 'Name', key);
   const name = (nameInput?.value || '').trim();
   if (!name) return;
-  const preset = { id: presetSlug(name), name, text: $(TEXT_BLOCK_FIELD[key]).value };
-  state.textPresets[key].push(preset);
-  state.selectedPreset[key] = preset.id;
-  await persistTextPresets();
-  renderTextPresetSelects();
+  const preset = { id: presetSlug(name), name, text: $(g.field[key]).value };
+  presetsOf(g)[key].push(preset);
+  selectedOf(g)[key] = preset.id;
+  await persistPresets(g);
+  renderPresetSelects(g);
   nameInput.value = '';
   toast(t('msg_preset_saved'), 'ok');
 }
 
-async function deleteSelectedTextPreset(key) {
-  const remaining = state.textPresets[key].filter(p => p.id !== state.selectedPreset[key]);
+async function deleteSelectedPreset(g, key) {
+  const remaining = presetsOf(g)[key].filter(p => p.id !== selectedOf(g)[key]);
   if (remaining.length === 0) return;
-  state.textPresets[key] = remaining;
-  state.selectedPreset[key] = remaining[0].id;
-  const field = $(TEXT_BLOCK_FIELD[key]);
+  presetsOf(g)[key] = remaining;
+  selectedOf(g)[key] = remaining[0].id;
+  const field = $(g.field[key]);
   field.value = remaining[0].text;
   field.dispatchEvent(new Event('input', { bubbles: true }));
-  await persistTextPresets();
-  renderTextPresetSelects();
+  await persistPresets(g);
+  renderPresetSelects(g);
   toast(t('msg_preset_deleted'), 'ok');
 }
 
-export function setupTextPresetUI() {
-  for (const key of TEXT_BLOCKS) {
-    $('presetSelect_' + key)?.addEventListener('change', (e) => selectTextPreset(key, e.target.value));
-    $('presetDelete_' + key)?.addEventListener('click', () => deleteSelectedTextPreset(key));
-    $('presetSaveLink_' + key)?.addEventListener('click', () => {
-      $('presetSaveLink_' + key).hidden = true;
-      $('presetNaming_' + key).hidden = false;
-      $('presetName_' + key)?.focus();
+function setupPresetUI(g) {
+  for (const key of g.blocks) {
+    presetEl(g, 'Select', key)?.addEventListener('change', (e) => selectPreset(g, key, e.target.value));
+    presetEl(g, 'Delete', key)?.addEventListener('click', () => deleteSelectedPreset(g, key));
+    presetEl(g, 'SaveLink', key)?.addEventListener('click', () => {
+      presetEl(g, 'SaveLink', key).hidden = true;
+      presetEl(g, 'Naming', key).hidden = false;
+      presetEl(g, 'Name', key)?.focus();
     });
-    $('presetNameCancel_' + key)?.addEventListener('click', () => {
-      $('presetNaming_' + key).hidden = true;
-      $('presetSaveLink_' + key).hidden = false;
+    presetEl(g, 'NameCancel', key)?.addEventListener('click', () => {
+      presetEl(g, 'Naming', key).hidden = true;
+      presetEl(g, 'SaveLink', key).hidden = false;
     });
-    $('presetNameSave_' + key)?.addEventListener('click', () => saveTextPresetAs(key));
-    $('presetName_' + key)?.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') { e.preventDefault(); saveTextPresetAs(key); }
+    presetEl(g, 'NameSave', key)?.addEventListener('click', () => savePresetAs(g, key));
+    presetEl(g, 'Name', key)?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); savePresetAs(g, key); }
     });
-    $(TEXT_BLOCK_FIELD[key])?.addEventListener('input', () => updateTextBlockDirtyUI(key));
+    $(g.field[key])?.addEventListener('input', () => updateBlockDirtyUI(g, key));
   }
 }
 
+export function setupTextPresetUI() {
+  setupPresetUI(PRESET_GROUPS.invoice);
+}
+
+export function setupEstimateTextPresetUI() {
+  setupPresetUI(PRESET_GROUPS.estimate);
+}
+
 export function applyPresetTextsIfEmpty() {
+  const g = PRESET_GROUPS.invoice;
   for (const key of TEXT_BLOCKS) {
     const field = $(TEXT_BLOCK_FIELD[key]);
     if (!field || field.value.trim()) continue;
-    const preset = selectedPresetOf(key);
+    const preset = selectedPresetOf(g, key);
     if (preset && preset.text) field.value = preset.text;
     updateTextBlockDirtyUI(key);
   }
@@ -300,40 +401,90 @@ function scheduleBoilerplateSave() {
   }, 800);
 }
 
-export function setupTexts() {
-  ['r_intro', 'r_payment_note', 'r_greeting', 'r_signature', 'r_footnote'].forEach(id => {
-    $(id).addEventListener('input', scheduleBoilerplateSave);
-  });
-  window.addEventListener('pagehide', flushBoilerplateSave);
+function readJSONMap(key) {
+  try {
+    const raw = store.get(key);
+    const parsed = raw ? JSON.parse(raw) : null;
+    return isPlainObject(parsed) ? parsed : {};
+  } catch (_) {
+    return {};
+  }
 }
 
 export function estimateDefaultTexts(lang) {
   const strings = I18N[lang] || I18N.en;
-  return { intro: strings.est_default_intro, closing: strings.est_default_closing };
+  const saved = readJSONMap(ESTIMATE_TEXTS_KEY)[lang];
+  const pick = (k, fallback) => (isPlainObject(saved) && typeof saved[k] === 'string' ? saved[k] : fallback);
+  return { intro: pick('intro', strings.est_default_intro), closing: pick('closing', strings.est_default_closing) };
 }
 
-export async function loadEstimateTextPresets() {}
+let _estimateTextsSaveTimer = null;
+let _estimateTextsSaveLang = null;
 
-export function sanitizeEstimateTextPresets(raw) {
-  return null;
+function saveEstimateTextsFor(lang) {
+  const map = readJSONMap(ESTIMATE_TEXTS_KEY);
+  map[lang] = { intro: $('est_intro').value, closing: $('est_closing').value };
+  if (!store.set(ESTIMATE_TEXTS_KEY, JSON.stringify(map))) toast(t('msg_save_failed'), 'err');
 }
 
-export function setupEstimateTextPresetUI() {}
+export function flushEstimateTextsSave() {
+  if (!_estimateTextsSaveTimer) return;
+  clearTimeout(_estimateTextsSaveTimer);
+  _estimateTextsSaveTimer = null;
+  saveEstimateTextsFor(_estimateTextsSaveLang);
+}
 
-export function flushEstimateTextsSave() {}
+function scheduleEstimateTextsSave() {
+  const lang = effectiveInvoiceLang();
+  if (_estimateTextsSaveTimer && lang !== _estimateTextsSaveLang) flushEstimateTextsSave();
+  if (_estimateTextsSaveTimer) clearTimeout(_estimateTextsSaveTimer);
+  _estimateTextsSaveLang = lang;
+  _estimateTextsSaveTimer = setTimeout(() => {
+    _estimateTextsSaveTimer = null;
+    saveEstimateTextsFor(lang);
+  }, 800);
+}
 
 export function boilerplateFor(lang) {
-  return { intro: '', payment_note: '', greeting: '', signature: '', footnote: '' };
+  if (_boilerplateSaveTimer && _boilerplateSaveLang === lang) flushBoilerplateSave();
+  const saved = readJSONMap(BOILERPLATE_KEY)[lang];
+  const b = isPlainObject(saved) ? saved : {};
+  return {
+    intro: nullishToString(b.intro),
+    payment_note: nullishToString(b.payment_note),
+    greeting: nullishToString(b.greeting),
+    signature: nullishToString(b.signature),
+    footnote: nullishToString(b.footnote),
+  };
 }
 
 export function getTerms(lang) {
-  return '';
+  const text = readJSONMap(TERMS_KEY)[lang];
+  return typeof text === 'string' ? text : '';
 }
 
-export function setTerms(lang, text) {}
+export function setTerms(lang, text) {
+  if (!lang) return;
+  const map = readJSONMap(TERMS_KEY);
+  map[lang] = nullishToString(text);
+  if (!store.set(TERMS_KEY, JSON.stringify(map))) toast(t('msg_save_failed'), 'err');
+}
 
 export function termsOnInvoices() {
-  return false;
+  return store.get(TERMS_ON_INVOICES_KEY) === 'true';
 }
 
-export function setTermsOnInvoices(on) {}
+export function setTermsOnInvoices(on) {
+  if (!store.set(TERMS_ON_INVOICES_KEY, on ? 'true' : 'false')) toast(t('msg_save_failed'), 'err');
+}
+
+export function setupTexts() {
+  ['r_intro', 'r_payment_note', 'r_greeting', 'r_signature', 'r_footnote'].forEach(id => {
+    $(id).addEventListener('input', scheduleBoilerplateSave);
+  });
+  ['est_intro', 'est_closing'].forEach(id => {
+    $(id)?.addEventListener('input', scheduleEstimateTextsSave);
+  });
+  window.addEventListener('pagehide', flushBoilerplateSave);
+  window.addEventListener('pagehide', flushEstimateTextsSave);
+}

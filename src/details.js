@@ -1,3 +1,4 @@
+import { isEstimateOpen, onEstimateLanguageChange } from './estimate-editor.js';
 import { updateFilenamePreview } from './filename.js';
 import { DEFAULT_FONT_KEY, FONT_KEY, FONT_OPTIONS } from './font-loader.js';
 import { $, esc, parseInvoiceDate, todayLocalISO } from './helpers.js';
@@ -8,6 +9,8 @@ import { DEFAULT_LAYOUT, LAYOUTS } from './layouts.js';
 import { schedulePreviewRender } from './preview.js';
 import { DUE_DAYS_KEY, state } from './state.js';
 import { store } from './storage.js';
+
+export const DAY_CHIP_VALUES = [14, 30, 60, 90];
 
 export function setInvoiceFont(key) {
   state.font = FONT_OPTIONS[key] ? key : DEFAULT_FONT_KEY;
@@ -36,15 +39,50 @@ export function loadInvoiceSettings() {
   $('invoiceLangSelect').value = INVOICE_LANG || '';
 }
 
+export function storedDueDays() {
+  const n = parseInt(store.get(DUE_DAYS_KEY), 10);
+  return DAY_CHIP_VALUES.includes(n) ? n : 14;
+}
+
 export async function loadDueDays() {
   try {
     const v = store.get(DUE_DAYS_KEY);
     const n = parseInt(v, 10);
-    if ([14, 30, 60, 90].includes(n)) state.dueDays = n;
+    if (DAY_CHIP_VALUES.includes(n)) state.dueDays = n;
   } catch (_) {}
 }
 
-export function setDueDays(n, { persist = false } = {}) {}
+export function setDueDays(n, { persist = false } = {}) {
+  const days = parseInt(n, 10);
+  if (!Number.isFinite(days) || days < 0) return;
+  state.dueDays = days;
+  if (persist && DAY_CHIP_VALUES.includes(days)) {
+    try { store.set(DUE_DAYS_KEY, String(days)); } catch (_) {}
+  }
+  applyDueDays();
+}
+
+export function renderDayChips(host, active) {
+  if (!host) return;
+  const n = parseInt(active, 10);
+  host.querySelectorAll('button[data-extra]').forEach(btn => {
+    if (parseInt(btn.dataset.days, 10) !== n) btn.remove();
+  });
+  const buttons = () => [...host.querySelectorAll('button[data-days]')];
+  if (Number.isFinite(n) && n >= 0 && !buttons().some(btn => parseInt(btn.dataset.days, 10) === n)) {
+    const extra = document.createElement('button');
+    extra.type = 'button';
+    extra.dataset.days = String(n);
+    extra.dataset.extra = '';
+    host.insertBefore(extra, buttons().find(btn => parseInt(btn.dataset.days, 10) > n) || null);
+  }
+  buttons().forEach(btn => {
+    btn.textContent = t('chip_days', { n: btn.dataset.days });
+    const on = parseInt(btn.dataset.days, 10) === n;
+    btn.classList.toggle('active', on);
+    btn.setAttribute('aria-pressed', String(on));
+  });
+}
 
 export function applyDueDays() {
   updateDueDateUI();
@@ -52,9 +90,9 @@ export function applyDueDays() {
 }
 
 export function updateDueDateUI() {
-  document.querySelectorAll('#dueChips button').forEach(btn => {
+  renderDayChips(document.getElementById('dueChips'), state.dueDays);
+  document.querySelectorAll('#estValidChips button[data-days], #estPaymentChips button[data-days]').forEach(btn => {
     btn.textContent = t('chip_days', { n: btn.dataset.days });
-    btn.classList.toggle('active', parseInt(btn.dataset.days, 10) === state.dueDays);
   });
   const display = document.getElementById('dueDateDisplay');
   if (display) {
@@ -92,12 +130,9 @@ export function renderLayoutSegment() {
 }
 
 export function setupDetails() {
-  document.querySelectorAll('#dueChips button').forEach(btn => {
-    btn.addEventListener('click', async () => {
-      state.dueDays = parseInt(btn.dataset.days, 10);
-      try { store.set(DUE_DAYS_KEY, String(state.dueDays)); } catch (_) {}
-      applyDueDays();
-    });
+  $('dueChips').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-days]');
+    if (btn) setDueDays(btn.dataset.days, { persist: true });
   });
   $('r_date').addEventListener('change', applyDueDays);
   document.getElementById('addDeliveryEnd').addEventListener('click', () => {
@@ -118,6 +153,9 @@ export function setupDetails() {
     calcTotals();
     updateSummaryValues();
   });
-  $('invoiceLangSelect').addEventListener('change', (e) => setInvoiceLang(e.target.value));
+  $('invoiceLangSelect').addEventListener('change', (e) => {
+    if (isEstimateOpen()) onEstimateLanguageChange(e.target.value);
+    else setInvoiceLang(e.target.value);
+  });
   $('invoiceFontSelect').addEventListener('change', (e) => setInvoiceFont(e.target.value));
 }

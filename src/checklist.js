@@ -1,4 +1,5 @@
 import { normalizeCountry } from './countries.js';
+import { collectEstimate } from './estimate-editor.js';
 import { DEFAULT_FONT_KEY, fontCharacterSet, FONT_OPTIONS, isFontDecodable } from './font-loader.js';
 import { $, esc, isValidIBAN, nullishToString, parseInvoiceDate, pdfText } from './helpers.js';
 import { findNumberConflict } from './history.js';
@@ -7,7 +8,9 @@ import { collectInvoice } from './invoice.js';
 import { layer } from './layers.js';
 import { openSellerMenu, startSellerEdit } from './seller.js';
 import { setActiveTab } from './shell.js';
+import { state } from './state.js';
 import { toast } from './toast.js';
+import { currentDocType } from './views.js';
 import { buildXML } from './xml.js';
 
 let _correctionConfirmed = null;
@@ -32,11 +35,7 @@ export function exportPreflight(trigger, invoice) {
     return true;
   }
   _correctionConfirmed = null;
-  renderValidatePopover(blocking, [], 'validate_footer_blocking', trigger);
-  const first = blocking[0];
-  if (first.field) revealField(first.field);
-  else if (first.tab) setActiveTab(first.tab);
-  toast(t('msg_export_blocked', { n: blocking.length }), 'err');
+  showBlockingProblems(trigger, blocking);
   return false;
 }
 
@@ -61,7 +60,7 @@ function revealField(id) {
     openSellerMenu();
     if (document.getElementById('sellerEdit').hidden) startSellerEdit();
   } else {
-    const tab = PROBLEM_FIELD_TAB[id.charAt(0)];
+    const tab = id.startsWith('est_') ? 'details' : PROBLEM_FIELD_TAB[id.charAt(0)];
     if (tab) setActiveTab(tab);
   }
   let d = el.closest('details');
@@ -93,25 +92,27 @@ function formatSnapDate(snap) {
   try { return parseInvoiceDate(iso).toLocaleDateString(CURRENT_LANG); } catch { return iso; }
 }
 
-function printedTexts(invoice) {
+function printedTexts(doc) {
   return [
-    ...Object.values(invoice.seller || {}),
-    ...Object.values(invoice.buyer || {}),
-    invoice.number, invoice.project, invoice.category,
-    ...Object.values(invoice.texts || {}),
-    ...(invoice.items || []).map(it => it.desc),
+    ...Object.values(doc.seller || {}),
+    ...Object.values(doc.buyer || {}),
+    doc.number, doc.project, doc.category,
+    ...Object.values(doc.texts || {}),
+    ...(doc.items || []).map(it => it.desc),
+    doc.usageRights,
+    doc.docType === 'estimate' && !doc.attachTerms ? '' : doc.terms,
   ];
 }
 
-function unsupportedCharsProblem(invoice) {
-  const font = (FONT_OPTIONS[invoice.font] || FONT_OPTIONS[DEFAULT_FONT_KEY]).label;
-  if (!isFontDecodable(invoice.font)) {
+function unsupportedCharsProblem(doc) {
+  const font = (FONT_OPTIONS[doc.font] || FONT_OPTIONS[DEFAULT_FONT_KEY]).label;
+  if (!isFontDecodable(doc.font)) {
     return { bad: true, key: 'validate_font_unavailable', vars: { font }, tab: 'details', blocking: true };
   }
-  const charset = fontCharacterSet(invoice.font);
+  const charset = fontCharacterSet(doc.font);
   if (!charset) return { bad: false };
   const missing = new Set();
-  for (const text of printedTexts(invoice)) {
+  for (const text of printedTexts(doc)) {
     for (const ch of pdfText(nullishToString(text))) {
       if (ch !== '\n' && !charset.has(ch.codePointAt(0))) missing.add(ch);
     }
@@ -159,12 +160,52 @@ export function collectInvoiceProblems(invoice = collectInvoice()) {
   ].filter(p => p.bad);
 }
 
-export function collectEstimateProblems(estimate) {
-  return [];
+export function collectEstimateProblems(estimate = collectEstimate()) {
+  if (!estimate) return [];
+  const { mode, seller, buyer } = estimate;
+  const iban = seller.iban;
+  const items = estimate.items || [];
+  return [
+    { bad: !estimate.number, key: 'validate_est_missing_number', field: 'est_number', blocking: true },
+    { bad: !estimate.date, key: 'validate_missing_date', field: 'est_date', blocking: true },
+    { bad: !buyer?.name, key: 'validate_missing_buyer_name', field: 'b_name', blocking: true },
+    { bad: !items.some(it => !it.optional), key: 'validate_est_no_items', tab: 'items', blocking: true },
+    { bad: !!(estimate.date && estimate.validUntil && estimate.validUntil < estimate.date), key: 'validate_est_valid_order', field: 'est_valid_until', blocking: true },
+    unsupportedCharsProblem(estimate),
+    { bad: mode === 'AE' && !buyer?.vat, key: 'validate_est_rc_buyer_vat', field: 'b_vat' },
+    { bad: !!estimate.attachTerms && !nullishToString(estimate.terms).trim(), key: 'validate_est_terms_empty', field: 'est_terms' },
+    { bad: !!iban && !isValidIBAN(iban), key: 'validate_invalid_iban', field: 's_iban' },
+  ].filter(p => p.bad);
+}
+
+function showBlockingProblems(trigger, blocking) {
+  renderValidatePopover(blocking, [], 'validate_footer_blocking', trigger);
+  const first = blocking[0];
+  if (first.field) revealField(first.field);
+  else if (first.tab) setActiveTab(first.tab);
+  toast(t('msg_export_blocked', { n: blocking.length }), 'err');
 }
 
 export function estimatePreflight(trigger, estimate) {
-  return true;
+  const blocking = collectEstimateProblems(estimate).filter(p => p.blocking);
+  if (blocking.length === 0) {
+    closeValidatePopover();
+    return true;
+  }
+  showBlockingProblems(trigger, blocking);
+  return false;
+}
+
+function runEstimateValidation() {
+  const found = collectEstimateProblems(collectEstimate());
+  const ibanProblems = found.filter(p => p.key === 'validate_invalid_iban');
+  const fieldProblems = found.filter(p => p.key !== 'validate_invalid_iban');
+  const passes = [];
+  if (fieldProblems.length === 0) passes.push(t('validate_pass_fields'));
+  if (state.seller?.iban && ibanProblems.length === 0) passes.push(t('validate_pass_iban'));
+  const problems = [...fieldProblems, ...ibanProblems];
+  renderValidatePopover(problems, passes,
+    problems.some(p => p.blocking) ? 'validate_footer_blocking' : 'validate_footer');
 }
 
 let _popoverAction = null;
@@ -221,6 +262,11 @@ export function setupChecklist() {
     const pop = document.getElementById('validatePopover');
     if (!pop) return;
     if (layer('validatePopover').open) { closeValidatePopover(); return; }
+    if (currentDocType() === 'estimate') {
+      runEstimateValidation();
+      pop.focus();
+      return;
+    }
 
     const invoice = collectInvoice();
     const found = collectInvoiceProblems(invoice);
