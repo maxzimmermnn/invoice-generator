@@ -1,4 +1,6 @@
 import { defaultVatForCountry } from './countries.js';
+import { formDeposit, isEstimateOpen } from './estimate-editor.js';
+import { estimateTotals } from './estimates.js';
 import { $, currencySymbol, esc, parseMoney, parseQuantity } from './helpers.js';
 import { t } from './i18n.js';
 import { schedulePreviewRender } from './preview.js';
@@ -126,6 +128,7 @@ export function renderItems() {
     const line = esc(t('aria_item_line', { n: state.items.indexOf(it) + 1 }));
     const cap = (key) => `<span class="cell-label">${esc(t(key))}</span>`
       + `<span class="visually-hidden"> · ${line}</span>`;
+    row.classList.toggle('is-optional', !!it.optional);
     row.innerHTML = `
       <label class="item-cell cell-desc-wrap">
         ${cap('th_desc')}
@@ -153,11 +156,23 @@ export function renderItems() {
         ${cap('th_total')}
         <div class="line-total" data-line-total></div>
       </div>
+      <label class="item-cell cell-optional estimate-only">
+        <span class="cell-label">${esc(t('f_optional'))}</span>
+        <span class="switch">
+          <input type="checkbox" data-k="optional"${it.optional ? ' checked' : ''} aria-label="${esc(t('aria_item_optional', { n: state.items.indexOf(it) + 1 }))}">
+          <span class="switch-track" aria-hidden="true"><span class="switch-knob"></span></span>
+        </span>
+      </label>
       <button class="remove" data-remove data-line="${line}" aria-label="${esc(t('aria_remove_item'))} · ${line}">✕</button>
     `;
     container.appendChild(row);
 
-    row.querySelectorAll('[data-k]').forEach(el => {
+    row.querySelector('[data-k="optional"]').addEventListener('change', (ev) => {
+      it.optional = ev.target.checked;
+      row.classList.toggle('is-optional', it.optional);
+      calcTotals();
+    });
+    row.querySelectorAll('[data-k]:not([data-k="optional"])').forEach(el => {
       const isNumeric = (k) => k === 'qty' || k === 'price' || k === 'vat';
       const isAmount = (k) => k === 'qty' || k === 'price';
       const parseField = () => {
@@ -272,11 +287,30 @@ function announceTotal(text) {
   }, TOTAL_ANNOUNCE_DELAY_MS);
 }
 
+function renderEstimateTotalsRows(extras, sym) {
+  const optionsRow = document.getElementById('estOptionsRow');
+  const depositRow = document.getElementById('estDepositRow');
+  const display = document.getElementById('estDepositDisplay');
+  const hasOptions = !!extras && extras.optionalItems.length > 0;
+  const hasDeposit = !!extras && formDeposit().type !== 'none';
+  if (optionsRow) optionsRow.hidden = !hasOptions;
+  if (depositRow) depositRow.hidden = !hasDeposit;
+  if (hasOptions) $('t_options').textContent = `${fmt(extras.optionsNet)} ${sym}`;
+  const deposit = hasDeposit ? `${fmt(extras.depositAmount)} ${sym}` : '';
+  if (hasDeposit) $('t_deposit').textContent = deposit;
+  if (display) display.textContent = deposit ? '= ' + deposit : '';
+}
+
 export function calcTotals() {
   const mode = $('r_taxmode').value;
-  const { net, tax, grand, groups } = computeTotals(state.items, mode);
+  const estimate = isEstimateOpen();
+  const extras = estimate
+    ? estimateTotals({ items: state.items, mode, deposit: formDeposit() })
+    : null;
+  const { net, tax, grand, groups } = extras ? extras.totals : computeTotals(state.items, mode);
 
   const sym = currencySymbol($('r_currency')?.value || 'EUR');
+  renderEstimateTotalsRows(extras, sym);
 
   const vatRows = document.getElementById('vatRows');
   if (vatRows) {

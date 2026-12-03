@@ -162,7 +162,7 @@
   <div class="tabs" id="tabs" role="tablist">
     <button class="tab active" type="button" role="tab" id="tab-btn-buyer" aria-controls="tab-buyer" aria-selected="true" data-tab="buyer" data-i18n="tab_buyer"></button>
     <button class="tab" type="button" role="tab" id="tab-btn-items" aria-controls="tab-items" aria-selected="false" tabindex="-1" data-tab="items" data-i18n="tab_items"></button>
-    <button class="tab" type="button" role="tab" id="tab-btn-details" aria-controls="tab-details" aria-selected="false" tabindex="-1" data-tab="details" data-i18n="tab_details"></button>
+    <button class="tab" type="button" role="tab" id="tab-btn-details" aria-controls="tab-details" aria-selected="false" tabindex="-1" data-tab="details"><span class="invoice-only" data-i18n="tab_details"></span><span class="estimate-only" data-i18n="tab_details_estimate"></span></button>
   </div>
 
   <div class="tab-panels" id="tabPanels" tabindex="-1">
@@ -249,6 +249,7 @@
           <div data-i18n="th_qty"></div>
           <div data-i18n="th_vat_pct"></div>
           <div data-i18n="th_total"></div>
+          <div class="estimate-only" data-i18n="th_optional"></div>
           <div></div>
         </div>
 
@@ -263,6 +264,8 @@
           <div id="vatRows"></div>
           <div class="totals-row"><span id="t_tax_label">VAT</span><span id="t_tax">0,00</span></div>
           <div class="totals-row grand"><span data-i18n="total_grand"></span><span id="t_total">0,00</span></div>
+          <div class="totals-row est-extra-row estimate-only" id="estDepositRow" hidden><span data-i18n="total_deposit"></span><span id="t_deposit"></span></div>
+          <div class="totals-row est-extra-row estimate-only" id="estOptionsRow" hidden><span data-i18n="total_options"></span><span id="t_options"></span></div>
         </div>
         <div id="totalsAnnounce" class="visually-hidden" role="status" aria-live="polite"></div>
 
@@ -275,47 +278,79 @@
     <section class="tab-panel" id="tab-details" role="tabpanel" aria-labelledby="tab-btn-details" tabindex="-1" hidden>
       <div class="panel-inner">
 
+        <div class="info-banner estimate-ref-banner invoice-only" id="invoiceEstimateRef" hidden>
+          <span id="invoiceEstimateRefText"></span>
+          <button type="button" class="link-muted" id="removeEstimateRef" data-i18n="btn_remove_estimate_ref"></button>
+        </div>
+
         <div class="info-section">
-          <div class="section-caption" data-i18n="sec_numbering"></div>
-          <div class="field-cols">
-            <label class="u-field col-1"><span data-i18n="f_number"></span>
-              <input type="text" id="r_number">
-            </label>
-            <label class="u-field col-1"><span data-i18n="f_date"></span>
-              <input type="date" id="r_date">
-            </label>
-          </div>
-          <div class="number-pattern-row">
-            <button type="button" class="chip-btn" id="suggestNumber"></button>
-            <button type="button" class="link-muted" id="numberPatternToggle" data-i18n="f_number_pattern_summary"></button>
-          </div>
-          <div class="number-pattern-body" id="numberPatternBody" hidden>
-            <div class="inline-row">
-              <input type="text" id="r_number_pattern" placeholder="{yyyy}-{counter:5}" data-i18n-aria-label="aria_number_pattern">
-              <button type="button" class="btn-sm" id="saveNumberPattern" data-i18n="btn_save_pattern"></button>
+          <div class="section-caption invoice-only" data-i18n="sec_numbering"></div>
+          <div class="section-caption estimate-only" data-i18n="sec_estimate"></div>
+
+          <div class="estimate-only est-section" id="estimateDetails">
+            <div class="field-cols">
+              <label class="u-field col-1"><span data-i18n="f_est_number"></span>
+                <input type="text" id="est_number" autocomplete="off">
+              </label>
+              <label class="u-field col-1"><span data-i18n="th_date"></span>
+                <input type="date" id="est_date">
+              </label>
             </div>
-            <div class="token-chips" id="numberPatternChips">
-              <button type="button" data-token="{yyyy}">{yyyy}</button>
-              <button type="button" data-token="{yy}">{yy}</button>
-              <button type="button" data-token="{mm}">{mm}</button>
-              <button type="button" data-token="{dd}">{dd}</button>
-              <button type="button" data-token="{counter}">{counter}</button>
-              <button type="button" data-token="{counter:3}">{counter:3}</button>
-              <button type="button" data-token="{counter:5}">{counter:5}</button>
+            <div class="field-stack">
+              <label class="mini-label" for="est_valid_until" data-i18n="f_est_valid"></label>
+              <div class="due-row">
+                <div class="due-chips" id="estValidChips">
+                  <button type="button" data-days="14">+14d</button>
+                  <button type="button" data-days="30">+30d</button>
+                  <button type="button" data-days="60">+60d</button>
+                  <button type="button" data-days="90">+90d</button>
+                </div>
+                <input type="date" id="est_valid_until" class="u-input" data-i18n-aria-label="aria_est_valid_until">
+              </div>
             </div>
-            <p class="note-small" data-i18n="f_number_pattern_hint"></p>
           </div>
 
-          <div class="field-stack">
-            <label class="mini-label" data-i18n="f_due"></label>
-            <div class="due-row">
-              <div class="due-chips" id="dueChips">
-                <button type="button" data-days="14">+14d</button>
-                <button type="button" data-days="30">+30d</button>
-                <button type="button" data-days="60">+60d</button>
-                <button type="button" data-days="90">+90d</button>
+          <div class="invoice-only invoice-numbering">
+            <div class="field-cols">
+              <label class="u-field col-1"><span data-i18n="f_number"></span>
+                <input type="text" id="r_number">
+              </label>
+              <label class="u-field col-1"><span data-i18n="f_date"></span>
+                <input type="date" id="r_date">
+              </label>
+            </div>
+            <div class="number-pattern-row">
+              <button type="button" class="chip-btn" id="suggestNumber"></button>
+              <button type="button" class="link-muted" id="numberPatternToggle" data-i18n="f_number_pattern_summary"></button>
+            </div>
+            <div class="number-pattern-body" id="numberPatternBody" hidden>
+              <div class="inline-row">
+                <input type="text" id="r_number_pattern" placeholder="{yyyy}-{counter:5}" data-i18n-aria-label="aria_number_pattern">
+                <button type="button" class="btn-sm" id="saveNumberPattern" data-i18n="btn_save_pattern"></button>
               </div>
-              <span class="due-display" id="dueDateDisplay"></span>
+              <div class="token-chips" id="numberPatternChips">
+                <button type="button" data-token="{yyyy}">{yyyy}</button>
+                <button type="button" data-token="{yy}">{yy}</button>
+                <button type="button" data-token="{mm}">{mm}</button>
+                <button type="button" data-token="{dd}">{dd}</button>
+                <button type="button" data-token="{counter}">{counter}</button>
+                <button type="button" data-token="{counter:3}">{counter:3}</button>
+                <button type="button" data-token="{counter:5}">{counter:5}</button>
+              </div>
+              <p class="note-small" data-i18n="f_number_pattern_hint"></p>
+            </div>
+
+            <div class="field-stack">
+              <label class="mini-label" data-i18n="f_due"></label>
+              <div class="due-row">
+                <div class="due-chips" id="dueChips">
+                  <button type="button" data-days="14">+14d</button>
+                  <button type="button" data-days="30">+30d</button>
+                  <button type="button" data-days="60">+60d</button>
+                  <button type="button" data-days="90">+90d</button>
+                </div>
+                <span class="due-display" id="dueDateDisplay"></span>
+              </div>
             </div>
           </div>
 
@@ -336,6 +371,37 @@
           </div>
         </div>
 
+        <details class="info-details estimate-only" open>
+          <summary class="section-caption" data-i18n="sec_est_terms_payment"></summary>
+          <div class="details-body">
+            <div class="field-stack">
+              <span class="mini-label" id="lbl_est_payment" data-i18n="f_est_payment_days"></span>
+              <div class="due-row">
+                <div class="due-chips" id="estPaymentChips" role="group" aria-labelledby="lbl_est_payment">
+                  <button type="button" data-days="14">+14d</button>
+                  <button type="button" data-days="30">+30d</button>
+                  <button type="button" data-days="60">+60d</button>
+                  <button type="button" data-days="90">+90d</button>
+                </div>
+                <span class="due-display" id="estPaymentDisplay"></span>
+              </div>
+            </div>
+            <div class="field-stack">
+              <label class="mini-label" for="est_deposit_type" data-i18n="f_est_deposit"></label>
+              <div class="deposit-row">
+                <select id="est_deposit_type" class="select-box" data-i18n-aria-label="aria_est_deposit_type">
+                  <option value="none" data-i18n="est_deposit_none"></option>
+                  <option value="percent" data-i18n="est_deposit_percent"></option>
+                  <option value="amount" data-i18n="est_deposit_amount"></option>
+                </select>
+                <input type="text" inputmode="decimal" id="est_deposit_value" class="u-input" data-i18n-aria-label="aria_est_deposit_value" hidden>
+                <span class="deposit-unit" id="estDepositUnit" hidden></span>
+                <span class="due-display" id="estDepositDisplay"></span>
+              </div>
+            </div>
+          </div>
+        </details>
+
         <details class="info-details" open>
           <summary class="section-caption" data-i18n="sec_project_category"></summary>
           <div class="details-body">
@@ -350,7 +416,7 @@
           </div>
         </details>
 
-        <details class="info-details" open>
+        <details class="info-details invoice-only" open>
           <summary class="section-caption" data-i18n="sec_text_blocks"></summary>
           <div class="details-body text-blocks">
 
@@ -423,6 +489,87 @@
               <label class="mini-label" for="r_note" data-i18n="f_note"></label>
               <textarea id="r_note" rows="2"></textarea>
             </div>
+            <div class="text-block" id="usageRightsBlock" hidden>
+              <label class="mini-label" for="r_usage_rights" data-i18n="f_usage_rights"></label>
+              <textarea id="r_usage_rights" rows="2" data-i18n-placeholder="f_est_usage_rights_placeholder"></textarea>
+            </div>
+          </div>
+        </details>
+
+        <details class="info-details estimate-only" open>
+          <summary class="section-caption" data-i18n="sec_est_texts"></summary>
+          <div class="details-body text-blocks">
+
+            <div class="text-block" data-block="intro">
+              <div class="text-block-head">
+                <label class="mini-label" for="est_intro" data-i18n="f_est_intro"></label>
+                <div class="text-block-preset">
+                  <select id="estPresetSelect_intro" class="select-sm" data-i18n-aria-label="aria_est_preset_intro"></select>
+                  <button type="button" class="link-faint preset-delete" id="estPresetDelete_intro" data-i18n-title="preset_delete_title" data-i18n-aria-label="preset_delete_title">✕</button>
+                </div>
+              </div>
+              <textarea id="est_intro" rows="2" data-i18n-placeholder="f_est_intro_placeholder"></textarea>
+              <div class="preset-save-row" id="estPresetSaveRow_intro" hidden>
+                <button type="button" class="link-accent preset-save-link" id="estPresetSaveLink_intro" data-i18n="preset_save_as"></button>
+                <div class="preset-naming" id="estPresetNaming_intro" hidden>
+                  <input type="text" id="estPresetName_intro" data-i18n-placeholder="preset_name_placeholder" data-i18n-aria-label="preset_name_placeholder">
+                  <button type="button" class="btn-accent btn-xs" id="estPresetNameSave_intro" data-i18n="btn_save"></button>
+                  <button type="button" class="link-muted" id="estPresetNameCancel_intro" data-i18n="btn_cancel"></button>
+                </div>
+              </div>
+            </div>
+
+            <div class="text-block" data-block="closing">
+              <div class="text-block-head">
+                <label class="mini-label" for="est_closing" data-i18n="f_est_closing"></label>
+                <div class="text-block-preset">
+                  <select id="estPresetSelect_closing" class="select-sm" data-i18n-aria-label="aria_est_preset_closing"></select>
+                  <button type="button" class="link-faint preset-delete" id="estPresetDelete_closing" data-i18n-title="preset_delete_title" data-i18n-aria-label="preset_delete_title">✕</button>
+                </div>
+              </div>
+              <textarea id="est_closing" rows="2" data-i18n-placeholder="f_est_closing_placeholder"></textarea>
+              <div class="preset-save-row" id="estPresetSaveRow_closing" hidden>
+                <button type="button" class="link-accent preset-save-link" id="estPresetSaveLink_closing" data-i18n="preset_save_as"></button>
+                <div class="preset-naming" id="estPresetNaming_closing" hidden>
+                  <input type="text" id="estPresetName_closing" data-i18n-placeholder="preset_name_placeholder" data-i18n-aria-label="preset_name_placeholder">
+                  <button type="button" class="btn-accent btn-xs" id="estPresetNameSave_closing" data-i18n="btn_save"></button>
+                  <button type="button" class="link-muted" id="estPresetNameCancel_closing" data-i18n="btn_cancel"></button>
+                </div>
+              </div>
+            </div>
+
+            <div class="text-block">
+              <label class="mini-label" for="est_usage_rights" data-i18n="f_est_usage_rights"></label>
+              <textarea id="est_usage_rights" rows="2" data-i18n-placeholder="f_est_usage_rights_placeholder"></textarea>
+            </div>
+          </div>
+        </details>
+
+        <details class="info-details estimate-only">
+          <summary class="section-caption" data-i18n="sec_terms"></summary>
+          <div class="details-body">
+            <div class="text-block">
+              <label class="mini-label" for="est_terms" id="lbl_est_terms"></label>
+              <div class="info-banner terms-outdated" id="estTermsOutdated" hidden>
+                <span data-i18n="terms_outdated"></span>
+                <button type="button" class="link-accent" id="estTermsRefresh" data-i18n="terms_refresh"></button>
+              </div>
+              <textarea id="est_terms" rows="6" data-i18n-placeholder="f_terms_placeholder"></textarea>
+            </div>
+            <label class="switch-label est-switch">
+              <span data-i18n="f_attach_terms"></span>
+              <span class="switch">
+                <input type="checkbox" id="est_attach_terms">
+                <span class="switch-track" aria-hidden="true"><span class="switch-knob"></span></span>
+              </span>
+            </label>
+            <label class="switch-label est-switch">
+              <span data-i18n="f_acceptance_block"></span>
+              <span class="switch">
+                <input type="checkbox" id="est_acceptance" checked>
+                <span class="switch-track" aria-hidden="true"><span class="switch-knob"></span></span>
+              </span>
+            </label>
           </div>
         </details>
 
@@ -479,7 +626,7 @@
           </div>
         </details>
 
-        <details class="info-details">
+        <details class="info-details invoice-only">
           <summary class="section-caption" data-i18n="sec_filename"></summary>
           <div class="details-body">
             <label class="s-field"><span data-i18n="f_filename_pattern"></span>
@@ -501,15 +648,62 @@
           </div>
         </details>
 
+        <details class="info-details estimate-only">
+          <summary class="section-caption" data-i18n="sec_filename"></summary>
+          <div class="details-body">
+            <label class="s-field"><span data-i18n="f_est_filename_pattern"></span>
+              <input type="text" id="est_filename" class="input-box" placeholder="{nr}_{buyer}_{project}" value="{nr}_{buyer}_{project}">
+            </label>
+            <div class="token-chip-row">
+              <span class="note-small" data-i18n="filename_insert_label"></span>
+              <div class="token-chips" id="estFilenameChips">
+                <button type="button" data-token="{nr}">{nr}</button>
+                <button type="button" data-token="{buyer}">{buyer}</button>
+                <button type="button" data-token="{project}">{project}</button>
+                <button type="button" data-token="{date}">{date}</button>
+                <button type="button" data-token="{category}">{category}</button>
+                <button type="button" data-token="{seller}">{seller}</button>
+                <button type="button" data-token="{layout}">{layout}</button>
+              </div>
+            </div>
+            <div class="filename-preview" id="estFilenamePreview"></div>
+          </div>
+        </details>
+
+        <details class="info-details estimate-only" open>
+          <summary class="section-caption" data-i18n="sec_est_internal"></summary>
+          <div class="details-body">
+            <label class="s-field"><span data-i18n="f_est_status"></span>
+              <select id="est_status" class="select-box">
+                <option value="draft" data-i18n="est_status_draft"></option>
+                <option value="sent" data-i18n="est_status_sent"></option>
+                <option value="accepted" data-i18n="est_status_accepted"></option>
+                <option value="declined" data-i18n="est_status_declined"></option>
+                <option value="invoiced" data-i18n="est_status_invoiced" disabled></option>
+              </select>
+            </label>
+            <div class="text-block">
+              <label class="mini-label" for="est_note" data-i18n="f_est_note"></label>
+              <textarea id="est_note" rows="2"></textarea>
+            </div>
+            <div class="field-stack">
+              <span class="mini-label" id="lbl_est_invoices" data-i18n="est_linked_invoices"></span>
+              <ul class="est-linked-list" id="estInvoicesList" aria-labelledby="lbl_est_invoices"></ul>
+            </div>
+          </div>
+        </details>
+
       </div>
     </section>
   </div>
 
   <div class="action-bar">
-    <button type="button" class="btn-primary" id="btnPDF"><span data-i18n="btn_create_pdf"></span> <kbd class="kbd-hint">⌘↵</kbd></button>
-    <button type="button" class="btn-outline" id="btnXML" data-i18n="btn_xml_only"></button>
+    <button type="button" class="btn-primary invoice-only" id="btnPDF"><span data-i18n="btn_create_pdf"></span> <kbd class="kbd-hint">⌘↵</kbd></button>
+    <button type="button" class="btn-outline invoice-only" id="btnXML" data-i18n="btn_xml_only"></button>
+    <button type="button" class="btn-primary estimate-only" id="btnEstimatePDF"><span data-i18n="btn_estimate_pdf"></span> <kbd class="kbd-hint">⌘↵</kbd></button>
+    <button type="button" class="btn-outline estimate-only" id="btnEstimateToInvoice" data-i18n="est_action_invoice"></button>
     <button type="button" class="btn-outline" id="btnValidate" data-i18n="btn_validate"></button>
-    <button type="button" class="btn-outline" id="btnEmbed" data-i18n="btn_embed_xml"></button>
+    <button type="button" class="btn-outline invoice-only" id="btnEmbed" data-i18n="btn_embed_xml"></button>
 
     <div class="validate-popover" id="validatePopover" hidden
          role="group" tabindex="-1" data-i18n-aria-label="validate_title"></div>
@@ -879,6 +1073,72 @@
     <div class="modal-actions">
       <button id="yoyBackfillSave" class="btn-accent" type="button" data-i18n="yoy_save"></button>
     </div>
+  </div>
+</div>
+
+<div class="modal" id="convertSheet" hidden>
+  <div class="modal-content convert-sheet-content">
+    <div class="modal-head">
+      <h2 data-i18n="convert_title"></h2>
+      <button id="convertSheetClose" class="modal-x" type="button" data-i18n-aria-label="aria_close">✕</button>
+    </div>
+    <p class="modal-intro" data-i18n="convert_body"></p>
+    <ul class="convert-item-list" id="convertItemList"></ul>
+    <p class="warn-banner" id="convertSheetError" role="alert" data-i18n="convert_none_selected" hidden></p>
+    <div class="modal-actions">
+      <button id="convertSheetCancel" class="btn-outline" type="button" data-i18n="btn_cancel"></button>
+      <button id="convertSheetConfirm" class="btn-accent" type="button" data-i18n="est_action_invoice"></button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="settingsModal" hidden>
+  <div class="modal-content settings-modal-content">
+    <div class="modal-head">
+      <h2 data-i18n="settings_title"></h2>
+      <button id="settingsClose" class="modal-x" type="button" data-i18n-aria-label="aria_close">✕</button>
+    </div>
+
+    <section class="settings-section">
+      <h3 class="settings-section-title" data-i18n="settings_terms_caption"></h3>
+      <label class="s-field settings-lang"><span data-i18n="settings_terms_lang"></span>
+        <select id="set_terms_lang" class="select-box">
+          <option value="de">Deutsch</option>
+          <option value="en">English</option>
+          <option value="fr">Français</option>
+        </select>
+      </label>
+      <label class="mini-label" for="set_terms" id="lbl_set_terms"></label>
+      <textarea id="set_terms" rows="8" data-i18n-placeholder="f_terms_placeholder"></textarea>
+      <label class="switch-label">
+        <span data-i18n="settings_terms_on_invoices"></span>
+        <span class="switch">
+          <input type="checkbox" id="set_terms_on_invoices" aria-describedby="setTermsOnInvoicesHint">
+          <span class="switch-track" aria-hidden="true"><span class="switch-knob"></span></span>
+        </span>
+      </label>
+      <p class="note-small" id="setTermsOnInvoicesHint" data-i18n="settings_terms_on_invoices_hint"></p>
+    </section>
+
+    <section class="settings-section">
+      <h3 class="settings-section-title" data-i18n="settings_estimates_caption"></h3>
+      <label class="mini-label" for="set_est_number_pattern" data-i18n="settings_est_pattern"></label>
+      <div class="inline-row">
+        <input type="text" id="set_est_number_pattern" placeholder="KV-{yyyy}-{counter:3}" autocomplete="off" data-i18n-aria-label="aria_est_number_pattern">
+        <button type="button" class="btn-sm" id="saveEstNumberPattern" data-i18n="btn_save_pattern"></button>
+      </div>
+      <div class="token-chips" id="setEstPatternChips">
+        <button type="button" data-token="{yyyy}">{yyyy}</button>
+        <button type="button" data-token="{yy}">{yy}</button>
+        <button type="button" data-token="{mm}">{mm}</button>
+        <button type="button" data-token="{dd}">{dd}</button>
+        <button type="button" data-token="{counter}">{counter}</button>
+        <button type="button" data-token="{counter:3}">{counter:3}</button>
+        <button type="button" data-token="{counter:5}">{counter:5}</button>
+      </div>
+      <div class="filename-preview" id="setEstPatternPreview" aria-live="polite"></div>
+      <p class="note-small" data-i18n="settings_est_pattern_hint"></p>
+    </section>
   </div>
 </div>
 

@@ -33,6 +33,11 @@
 - Defaults are deliberately asymmetric: seller country **DE**, buyer country **FR**. The app was first built for a German seller billing French clients, and users elsewhere overwrite both on first use.
 - Changing the seller country **overwrites every item's VAT rate** with that country's standard rate (`DEFAULT_VAT_BY_COUNTRY`, fallback 20 %, the most common EU rate). Switching country is an explicit signal, and a per-line rate is cheap to re-edit. This runs when a changed seller country is saved, from the seller edit form or onboarding (`setSeller()`), not while typing. Loading the seller or importing a backup doesn't retune, so persisted items aren't overwritten. The initial empty line item is added only after persisted state has loaded, so it starts with the seller country's rate rather than being patched afterwards.
 - The per-line VAT select offers 0/7/19/20/21. A rate outside that list (a history clone, a country default like 5.5 %) gets an extra option, so the select still shows the real value.
+- The day chips (invoice due date, estimate payment terms) work the same way: `renderDayChips()` adds an extra active chip for a value outside 14/30/60/90, such as an invoice made from an estimate with 10 days. `setDueDays(n, { persist })` sets the due days for the invoice in the form; only a click on a standard chip persists the default (`due_days:v1` and the backup accept only the four chip values), and a new invoice or "Duplicate last" starts from the persisted default again.
+
+### Optional items (estimates)
+
+In the estimate editor every item row has an "Optional" switch (`data-k="optional"`). Optional items stay in the list and in the PDF's options block, but never in the totals: `calcTotals()` runs `estimateTotals()` on the estimate's items, so the grand total, the options sum and the deposit shown under the totals are the same numbers the PDF prints. The switch is hidden in the invoice editor, and `collectInvoice()` and `captureInvoiceDraft()` drop the flag, so an invoice item never carries it.
 
 ### Buyers
 
@@ -41,6 +46,8 @@
 ### "New invoice"
 
 It discards the buyer, the line items and the free-text fields, and nothing can undo that, so it first arms an inline confirmation (the same pattern as Delete customer and Clear history). A form that is already pristine skips the prompt, since there is nothing to lose.
+
+Every action that replaces the invoice draft (New invoice, Duplicate last, Create invoice from an estimate) goes through `requestReplaceInvoice(action)` ([ADR 18](0018-home-and-navigation.md)): it first brings the invoice back into the editor (restoring the stash when an estimate was open), then arms this same confirmation if `isInvoiceDirty()`. Usage rights and an estimate reference count as unsaved work. The confirmation is reset whenever an estimate is opened, so a stale "Yes" can never replace the invoice later.
 
 ### Help markdown
 

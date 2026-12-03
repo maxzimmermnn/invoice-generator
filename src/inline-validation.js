@@ -58,6 +58,13 @@ function checkDates() {
   }
   setFieldError($('r_date'), dateErr);
   setFieldError($('r_delivery_end'), (dStart && dEnd && dEnd < dStart) ? 'err_delivery_end_order' : null);
+  checkEstimateDates();
+}
+
+function checkEstimateDates() {
+  const date = $('est_date')?.value;
+  const until = $('est_valid_until')?.value;
+  setFieldError($('est_valid_until'), (date && until && until < date) ? 'validate_est_valid_order' : null);
 }
 
 export function setupInlineValidation() {
@@ -90,10 +97,16 @@ export function setupInlineValidation() {
     el.addEventListener('input', checkDates);
     el.addEventListener('blur', checkDates);
   });
+  ['est_date', 'est_valid_until'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('input', checkEstimateDates);
+    el.addEventListener('blur', checkEstimateDates);
+  });
 }
 
 export function refreshInlineValidation() {
-  ['s_iban', 's_vat', 'b_vat', 'r_date', 'r_delivery', 'r_delivery_end'].forEach(id => {
+  ['s_iban', 's_vat', 'b_vat', 'r_date', 'r_delivery', 'r_delivery_end', 'est_valid_until'].forEach(id => {
     const el = document.getElementById(id);
     if (!el) return;
     el.classList.remove('invalid');

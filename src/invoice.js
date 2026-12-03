@@ -1,18 +1,34 @@
-import { clearBuyer, collectBuyer, renderRecentCustomerChips, updateBuyerActionUI, updateBuyerHistoryHint } from './buyers.js';
-import { applyDueDays, updateDeliveryPeriodUI, updateSummaryValues } from './details.js';
+import { applyBuyer, buyerById, clearBuyer, collectBuyer, renderRecentCustomerChips, updateBuyerActionUI, updateBuyerHistoryHint } from './buyers.js';
+import { defaultVatForCountry } from './countries.js';
+import { applyDueDays, setDueDays, setInvoiceFont, setInvoiceLayout, storedDueDays, updateDeliveryPeriodUI, updateSummaryValues } from './details.js';
+import { detachEstimate, flushEstimateSave, isEstimateOpen } from './estimate-editor.js';
 import { updateFilenamePreview } from './filename.js';
-import { $, todayLocalISO } from './helpers.js';
+import { FONT_OPTIONS } from './font-loader.js';
+import { $, isPlainObject, nullishToString, parseInvoiceDate, todayLocalISO } from './helpers.js';
 import { applyHistorySnapshot, latestExportedSnapshot } from './history.js';
-import { INVOICE_LANG, t } from './i18n.js';
+import { CURRENT_LANG, effectiveInvoiceLang, INVOICE_LANG, setInvoiceLang, t } from './i18n.js';
 import { refreshInlineValidation } from './inline-validation.js';
-import { addItem, calcTotals } from './items.js';
+import { addItem, calcTotals, itemAmount, renderItems } from './items.js';
+import { LAYOUTS } from './layouts.js';
 import { applyNextInvoiceNumber } from './numbering.js';
 import { schedulePreviewRender } from './preview.js';
 import { setActiveTab } from './shell.js';
 import { state } from './state.js';
-import { collectBoilerplate } from './texts.js';
+import { applyBoilerplate, collectBoilerplate, flushBoilerplateSave, getTerms, termsOnInvoices } from './texts.js';
 import { toast } from './toast.js';
 import { computeTotals } from './totals.js';
+import { showEditor, updateBreadcrumb } from './views.js';
+
+const BUYER_FIELD_IDS = {
+  name: 'b_name', name2: 'b_name2', line1: 'b_line1', zip: 'b_zip', city: 'b_city', country: 'b_country',
+  vat: 'b_vat', email: 'b_email', phone: 'b_phone', siret: 'b_siret', reference: 'b_reference',
+};
+
+let _estimateRef = null;
+let _stash = null;
+let _discardAction = null;
+
+const invoiceItems = () => state.items.map(({ optional, ...it }) => ({ ...it }));
 
 export function dueDateFor(dateISO) {
   const [y, m, d] = (dateISO || todayLocalISO()).split('-').map(Number);
@@ -24,7 +40,7 @@ export function dueDateFor(dateISO) {
 export function collectInvoice() {
   const mode = $('r_taxmode').value;
   const date = $('r_date').value;
-  const items = state.items.map(it => ({ ...it }));
+  const items = invoiceItems();
   return {
     seller: { ...state.seller },
     buyer: collectBuyer(),
@@ -45,13 +61,44 @@ export function collectInvoice() {
     font: state.font,
     layout: state.layout,
     docType: 'invoice',
-    estimateRef: null,
-    usageRights: '',
-    terms: '',
+    estimateRef: _estimateRef ? { ..._estimateRef } : null,
+    usageRights: $('r_usage_rights').value.trim(),
+    terms: termsOnInvoices() ? getTerms(effectiveInvoiceLang()) : '',
   };
 }
 
-async function newInvoice() {
+function renderEstimateRefUI() {
+  const banner = document.getElementById('invoiceEstimateRef');
+  if (banner) {
+    banner.hidden = !_estimateRef;
+    if (_estimateRef) {
+      const d = parseInvoiceDate(_estimateRef.date);
+      const date = Number.isNaN(d.getTime()) ? _estimateRef.date : d.toLocaleDateString(CURRENT_LANG);
+      $('invoiceEstimateRefText').textContent = t('invoice_estimate_ref', { number: _estimateRef.number, date });
+    }
+  }
+  const block = document.getElementById('usageRightsBlock');
+  if (block) block.hidden = !(_estimateRef || $('r_usage_rights').value.trim());
+}
+
+export function currentEstimateRef() {
+  return _estimateRef ? { ..._estimateRef } : null;
+}
+
+export function clearEstimateRef() {
+  const had = !!_estimateRef;
+  _estimateRef = null;
+  renderEstimateRefUI();
+  if (had) schedulePreviewRender();
+}
+
+export function setInvoiceUsageRights(text) {
+  $('r_usage_rights').value = nullishToString(text);
+  renderEstimateRefUI();
+  schedulePreviewRender();
+}
+
+async function resetInvoiceForm() {
   clearBuyer();
   $('buyerPicker').value = '';
 
@@ -61,9 +108,12 @@ async function newInvoice() {
   $('r_project').value = '';
   $('r_category').value = '';
   $('r_note').value = '';
+  $('r_usage_rights').value = '';
   $('r_date').value = todayLocalISO();
   $('r_delivery').value = '';
   $('r_delivery_end').value = '';
+  _estimateRef = null;
+  state.dueDays = storedDueDays();
 
   await applyNextInvoiceNumber();
 
@@ -76,8 +126,14 @@ async function newInvoice() {
   renderRecentCustomerChips();
   updateSummaryValues();
   refreshInlineValidation();
+  renderEstimateRefUI();
+  updateBreadcrumb();
   setActiveTab('buyer');
   schedulePreviewRender();
+}
+
+async function newInvoice() {
+  await resetInvoiceForm();
   toast(t('msg_new_invoice'), 'ok');
 }
 
@@ -87,19 +143,133 @@ async function duplicateLastInvoice() {
     toast(t('msg_duplicate_no_history'), 'err');
     return;
   }
+  state.dueDays = storedDueDays();
   await applyHistorySnapshot(snap);
+  renderEstimateRefUI();
+  updateBreadcrumb();
   setActiveTab('buyer');
   toast(t('msg_duplicated_last'), 'ok');
 }
 
-export function isInvoiceDirty() {
-  if ($('b_name').value.trim() || $('b_line1').value.trim()) return true;
-  if (['r_project', 'r_category', 'r_note'].some(id => $(id).value.trim())) return true;
-  return !(state.items.length === 0 || (state.items.length === 1
-    && !(state.items[0].desc || '').trim()
-    && (Number(state.items[0].price) || 0) === 0));
+function readBuyerFields() {
+  const out = {};
+  for (const [k, id] of Object.entries(BUYER_FIELD_IDS)) out[k] = $(id).value;
+  return out;
 }
-let _discardAction = null;
+
+function itemsArePristine(items) {
+  return items.length === 0 || (items.length === 1
+    && !nullishToString(items[0].desc).trim()
+    && (Number(items[0].price) || 0) === 0);
+}
+
+function draftIsDirty(d) {
+  const buyer = d.buyer || {};
+  if (nullishToString(buyer.name).trim() || nullishToString(buyer.line1).trim()) return true;
+  if ([d.project, d.category, d.note, d.usageRights].some(v => nullishToString(v).trim())) return true;
+  if (d.estimateRef) return true;
+  return !itemsArePristine(d.items || []);
+}
+
+export function captureInvoiceDraft() {
+  return {
+    buyer: readBuyerFields(),
+    buyerId: $('buyerPicker').value,
+    items: invoiceItems(),
+    number: $('r_number').value,
+    date: $('r_date').value,
+    delivery: $('r_delivery').value,
+    deliveryEnd: $('r_delivery_end').value,
+    dueDays: state.dueDays,
+    currency: $('r_currency').value,
+    mode: $('r_taxmode').value,
+    project: $('r_project').value,
+    category: $('r_category').value,
+    note: $('r_note').value,
+    usageRights: $('r_usage_rights').value,
+    estimateRef: _estimateRef ? { ..._estimateRef } : null,
+    invoiceLang: INVOICE_LANG || '',
+    font: state.font,
+    layout: state.layout,
+    texts: collectBoilerplate(),
+  };
+}
+
+export function stashInvoiceDraft() {
+  flushBoilerplateSave();
+  resetNewInvoiceConfirm();
+  _stash = captureInvoiceDraft();
+}
+
+function selectValue(id, value) {
+  const el = $(id);
+  if (el && [...el.options].some(o => o.value === value)) el.value = value;
+}
+
+export async function applyInvoiceDraft(draft) {
+  if (!isPlainObject(draft)) return;
+  flushBoilerplateSave();
+
+  applyBuyer(isPlainObject(draft.buyer) ? draft.buyer : {});
+  $('buyerPicker').value = buyerById(draft.buyerId) ? draft.buyerId : '';
+
+  const defaultVat = defaultVatForCountry(state.seller.country);
+  state.items = (Array.isArray(draft.items) ? draft.items : []).map(it => ({
+    id: it.id || crypto.randomUUID(),
+    desc: nullishToString(it.desc),
+    qty: itemAmount(it.qty, 1),
+    unit: it.unit || 'C62',
+    price: itemAmount(it.price, 0),
+    vat: it.vat ?? defaultVat,
+  }));
+  if (state.items.length === 0) addItem({ desc: '', qty: 1, price: 0 });
+  else renderItems();
+
+  $('r_number').value = nullishToString(draft.number);
+  $('r_date').value = nullishToString(draft.date);
+  $('r_delivery').value = nullishToString(draft.delivery);
+  $('r_delivery_end').value = nullishToString(draft.deliveryEnd);
+  selectValue('r_currency', draft.currency);
+  selectValue('r_taxmode', draft.mode);
+  $('r_project').value = nullishToString(draft.project);
+  $('r_category').value = nullishToString(draft.category);
+  $('r_note').value = nullishToString(draft.note);
+  $('r_usage_rights').value = nullishToString(draft.usageRights);
+  _estimateRef = isPlainObject(draft.estimateRef) ? { ...draft.estimateRef } : null;
+
+  if (isPlainObject(draft.texts)) {
+    setInvoiceLang(draft.invoiceLang || '', { reloadBoilerplate: false });
+    applyBoilerplate(draft.texts);
+  } else {
+    setInvoiceLang(draft.invoiceLang || '');
+  }
+  if (FONT_OPTIONS[draft.font]) setInvoiceFont(draft.font);
+  if (LAYOUTS[draft.layout]) setInvoiceLayout(draft.layout);
+  const due = Number(draft.dueDays);
+  setDueDays(Number.isFinite(due) && due >= 0 ? due : storedDueDays(), { persist: false });
+
+  calcTotals();
+  updateFilenamePreview();
+  updateBuyerHistoryHint();
+  updateDeliveryPeriodUI();
+  updateBuyerActionUI();
+  renderRecentCustomerChips();
+  updateSummaryValues();
+  refreshInlineValidation();
+  renderEstimateRefUI();
+  updateBreadcrumb();
+  schedulePreviewRender();
+}
+
+export function isInvoiceDirty() {
+  if (isEstimateOpen()) return _stash ? draftIsDirty(_stash) : false;
+  return draftIsDirty(captureInvoiceDraft());
+}
+
+export function invoiceDraftSummary() {
+  const d = isEstimateOpen() && _stash ? _stash : captureInvoiceDraft();
+  return { number: nullishToString(d.number).trim(), buyerName: nullishToString(d.buyer?.name).trim() };
+}
 
 function armDiscardConfirm(action) {
   _discardAction = action;
@@ -117,46 +287,38 @@ export function resetNewInvoiceConfirm() {
   return true;
 }
 
-export async function requestDuplicateLast({ from } = {}) {
-  if (latestExportedSnapshot() && isInvoiceDirty()) {
-    armDiscardConfirm(duplicateLastInvoice);
-    return;
+export async function openInvoiceEditor({ from, tab, fresh } = {}) {
+  if (isEstimateOpen()) {
+    await flushEstimateSave();
+    detachEstimate();
+    const stash = _stash;
+    _stash = null;
+    if (stash) await applyInvoiceDraft(stash);
+    else await resetInvoiceForm();
   }
-  await duplicateLastInvoice();
+  await showEditor('invoice', { from, tab, fresh });
 }
 
-export function captureInvoiceDraft() {
-  return null;
-}
-
-export async function applyInvoiceDraft(draft) {}
-
-export function invoiceDraftSummary() {
-  return { number: $('r_number').value.trim(), buyerName: $('b_name').value.trim() };
-}
-
-export async function openInvoiceEditor({ from } = {}) {}
-
-export async function requestReplaceInvoice(action, { from } = {}) {
+export async function requestReplaceInvoice(action, { from, tab, fresh } = {}) {
+  await openInvoiceEditor({ from, tab, fresh });
   if (isInvoiceDirty()) { armDiscardConfirm(action); return; }
   await action();
 }
 
 export async function requestNewInvoice({ from } = {}) {
-  await requestReplaceInvoice(newInvoice, { from });
+  await requestReplaceInvoice(newInvoice, { from, fresh: true });
 }
 
-export function currentEstimateRef() {
-  return null;
+export async function requestDuplicateLast({ from } = {}) {
+  if (!latestExportedSnapshot()) {
+    toast(t('msg_duplicate_no_history'), 'err');
+    return;
+  }
+  await requestReplaceInvoice(duplicateLastInvoice, { from });
 }
-
-export function clearEstimateRef() {}
 
 export function setupInvoice() {
-  $('newInvoice').addEventListener('click', () => {
-    if (!isInvoiceDirty()) { newInvoice(); return; }
-    armDiscardConfirm(newInvoice);
-  });
+  $('newInvoice').addEventListener('click', () => requestNewInvoice({ from: $('newInvoice') }));
   $('newInvoiceYes').addEventListener('click', async () => {
     const action = _discardAction || newInvoice;
     resetNewInvoiceConfirm();
@@ -167,5 +329,9 @@ export function setupInvoice() {
     resetNewInvoiceConfirm();
     $('newInvoice').focus();
   });
-  $('duplicateLast').addEventListener('click', requestDuplicateLast);
+  $('duplicateLast').addEventListener('click', () => requestDuplicateLast({ from: $('duplicateLast') }));
+  $('removeEstimateRef').addEventListener('click', () => {
+    clearEstimateRef();
+    $('tab-details').focus();
+  });
 }

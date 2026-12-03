@@ -1,8 +1,10 @@
 import { IS_DESKTOP } from './desktop.js';
 import { $ } from './helpers.js';
 import { reducedMotion, rubberband, Spring, springConfig, unrubberband } from './motion.js';
-import { generatePreviewPDFBytes } from './pdf.js';
+import { isEstimateOpen } from './estimate-editor.js';
+import { generateEstimatePreviewPDFBytes, generatePreviewPDFBytes } from './pdf.js';
 import { store } from './storage.js';
+import { currentDocType, currentView, onViewChange } from './views.js';
 
 const PREVIEW_ENABLED_KEY = 'erechnung:preview_enabled:v1';
 export const PREVIEW_WIDTH_KEY = 'erechnung:preview_width:v1';
@@ -18,7 +20,13 @@ export let previewEnabled = true;
 let previewResizing = false;
 
 function isPreviewActive() {
-  return previewEnabled && PREVIEW_MEDIA_QUERY.matches;
+  return previewEnabled && PREVIEW_MEDIA_QUERY.matches && currentView() !== 'home';
+}
+
+function previewBytes() {
+  const estimate = currentDocType() === 'estimate';
+  if (estimate !== isEstimateOpen()) return null;
+  return estimate ? generateEstimatePreviewPDFBytes() : generatePreviewPDFBytes();
 }
 
 export function schedulePreviewRender() {
@@ -41,8 +49,10 @@ async function renderPreviewNow() {
   if (statusEl) statusEl.hidden = false;
   let failed = false;
   try {
-    const bytes = await generatePreviewPDFBytes();
-    if (!previewEnabled) return;
+    const pending = previewBytes();
+    if (!pending) return;
+    const bytes = await pending;
+    if (!isPreviewActive()) return;
     const blob = new Blob([bytes], { type: 'application/pdf' });
     if (previewBlobUrl) URL.revokeObjectURL(previewBlobUrl);
     previewBlobUrl = URL.createObjectURL(blob);
@@ -93,6 +103,10 @@ export function setupPreviewListeners() {
   }
   const toggle = document.getElementById('previewToggle');
   if (toggle) toggle.addEventListener('click', () => setPreviewEnabled(!previewEnabled));
+  onViewChange(() => {
+    if (previewRenderTimer) { clearTimeout(previewRenderTimer); previewRenderTimer = null; }
+    if (currentView() !== 'home') renderPreviewNow();
+  });
 }
 
 export async function loadPreviewEnabled() {
