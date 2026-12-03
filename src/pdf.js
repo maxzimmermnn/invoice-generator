@@ -6,7 +6,8 @@ import { tInvoice } from './i18n.js';
 import { collectEstimate } from './estimate-editor.js';
 import { collectInvoice } from './invoice.js';
 import { DEFAULT_LAYOUT, LAYOUTS } from './layouts.js';
-import { fmtPDF } from './utils.js';
+import { computeTotals } from './totals.js';
+import { fmtPDF, round2 } from './utils.js';
 
 export async function generateInvoicePDF(invoice = collectInvoice()) {
   const pdfDoc = await PDFDocument.create();
@@ -22,7 +23,12 @@ export async function generatePreviewPDFBytes() {
 }
 
 export async function generateEstimatePDF(estimate = collectEstimate()) {
-  return PDFDocument.create();
+  const pdfDoc = await PDFDocument.create();
+  const ctx = await buildEstimateContext(pdfDoc, estimate);
+  const renderer = (LAYOUTS[estimate.layout] || LAYOUTS[DEFAULT_LAYOUT]).render;
+  await renderer(pdfDoc, ctx);
+  finalizeEstimatePDF(pdfDoc, estimate);
+  return pdfDoc;
 }
 
 export async function generateEstimatePreviewPDFBytes(estimate = collectEstimate()) {
@@ -31,8 +37,27 @@ export async function generateEstimatePreviewPDFBytes(estimate = collectEstimate
 }
 
 export function finalizeEstimatePDF(pdfDoc, estimate) {
+  const producer = tInvoice('pdf_doc_producer');
+  pdfDoc.setTitle([tInvoice('pdf_doc_title_estimate'), estimate.number].filter(Boolean).join(' '));
+  pdfDoc.setAuthor(estimate.seller?.name || '');
+  pdfDoc.setSubject(tInvoice('pdf_doc_subject_estimate'));
+  pdfDoc.setProducer(producer);
+  pdfDoc.setCreator(producer);
   setPDFTrailerID(pdfDoc);
 }
+
+function pdfFormatters(currency) {
+  const currencySym = currencySymbol(currency) || currency;
+  const fmtDate = (iso) => {
+    if (!iso) return '';
+    const [y, m, d] = iso.split('-');
+    return `${d}.${m}.${y}`;
+  };
+  const fmtMoney = (n) => `${fmtPDF(n)} ${currencySym}`;
+  return { currencySym, fmtDate, fmtMoney };
+}
+
+const trimmed = (v) => String(v ?? '').trim();
 
 async function buildInvoiceContext(pdfDoc, invoice) {
   const fonts = await loadInvoiceFonts(pdfDoc, invoice.font);
@@ -44,14 +69,7 @@ async function buildInvoiceContext(pdfDoc, invoice) {
   const greeting = texts.greeting.trim();
   const signature = texts.signature.trim() || seller.name || '';
   const footnote = texts.footnote.trim();
-  const currencySym = currencySymbol(currency) || currency;
-
-  const fmtDate = (iso) => {
-    if (!iso) return '';
-    const [y, m, d] = iso.split('-');
-    return `${d}.${m}.${y}`;
-  };
-  const fmtMoney = (n) => `${fmtPDF(n)} ${currencySym}`;
+  const { currencySym, fmtDate, fmtMoney } = pdfFormatters(currency);
   const paymentNote = paymentNoteTpl.replace(/\{due\}/gi, due ? fmtDate(due) : '').replace(/  +/g, ' ');
 
   return {
@@ -64,6 +82,76 @@ async function buildInvoiceContext(pdfDoc, invoice) {
     fmtDate, fmtMoney,
     countryName,
     tInvoice,
+    docType: 'invoice',
+    docLabel: tInvoice('pdf_invoice_label'),
+    partyLabel: tInvoice('pdf_billed_to'),
+    estimateRef: invoice.estimateRef?.number ? invoice.estimateRef : null,
+    usageRights: trimmed(invoice.usageRights),
+    terms: trimmed(invoice.terms),
+    validUntil: '', paymentDays: null,
+    optionalItems: [], optionsNet: 0, deposit: null,
+    closing: '', acceptanceBlock: false,
+  };
+}
+
+function lineNet(it) {
+  return round2((Number(it.qty) || 0) * (Number(it.price) || 0));
+}
+
+function estimateDeposit(deposit, totals) {
+  if (!deposit || (deposit.type !== 'percent' && deposit.type !== 'amount')) return null;
+  const value = Number(deposit.value) || 0;
+  const amount = Number.isFinite(deposit.amount)
+    ? deposit.amount
+    : round2(deposit.type === 'percent' ? totals.grand * value / 100 : value);
+  return amount > 0 ? { type: deposit.type, value, amount } : null;
+}
+
+async function buildEstimateContext(pdfDoc, estimate) {
+  const fonts = await loadInvoiceFonts(pdfDoc, estimate.font);
+
+  const { seller, buyer, mode, number, date, currency } = estimate;
+  const allItems = estimate.items || [];
+  const items = estimate.regularItems || allItems.filter(it => !it.optional);
+  const optionalItems = estimate.optionalItems || allItems.filter(it => it.optional);
+  const totals = estimate.totals || computeTotals(items, mode);
+  const optionsNet = Number.isFinite(estimate.optionsNet)
+    ? estimate.optionsNet
+    : optionalItems.reduce((sum, it) => round2(sum + lineNet(it)), 0);
+  const texts = estimate.texts || {};
+  const paymentDays = Number(estimate.paymentDays) > 0 ? Number(estimate.paymentDays) : null;
+  const { currencySym, fmtDate, fmtMoney } = pdfFormatters(currency);
+
+  return {
+    pdfDoc, fonts,
+    seller, buyer,
+    mode, number, date,
+    delivery: estimate.delivery || '',
+    deliveryEnd: estimate.deliveryEnd || '',
+    due: '', currency, currencySym,
+    project: trimmed(estimate.project), category: trimmed(estimate.category),
+    intro: trimmed(texts.intro),
+    paymentNote: paymentDays === null ? '' : tInvoice('pdf_payment_terms_estimate', { days: paymentDays }),
+    greeting: trimmed(texts.greeting),
+    signature: trimmed(texts.signature) || seller.name || '',
+    footnote: '',
+    items,
+    totals,
+    fmtDate, fmtMoney,
+    countryName,
+    tInvoice,
+    docType: 'estimate',
+    docLabel: tInvoice('pdf_estimate_label'),
+    partyLabel: tInvoice('est_col_buyer').toUpperCase(),
+    validUntil: estimate.validUntil || '',
+    paymentDays,
+    optionalItems, optionsNet,
+    deposit: estimateDeposit(estimate.deposit, totals),
+    usageRights: trimmed(texts.usageRights),
+    closing: trimmed(texts.closing),
+    acceptanceBlock: estimate.acceptanceBlock !== false,
+    terms: estimate.attachTerms ? trimmed(estimate.terms) : '',
+    estimateRef: null,
   };
 }
 
