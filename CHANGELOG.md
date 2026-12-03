@@ -1,3 +1,34 @@
+## [3.1.0] - 2026-12-03
+
+### Added
+
+- **Open and overdue invoices.** A new card on the start page shows what
+  is still owed: the open total and how much of it is overdue, per
+  currency, how long the oldest has been waiting, and an aging overview
+  (1–30, 31–60, over 60 days). The list below shows open, overdue and
+  paid invoices with "due in 5 days", "due today" or "9 days overdue".
+  Nothing is connected to your bank or e-mail: you mark payments
+  yourself.
+- **Mark as paid** with the date the money arrived, **mark as void**, or
+  **reopen** (also from the History dialog). Every change can be undone
+  from the notification or with ⌘/Ctrl+Z.
+- **Older invoices** from before this version have no payment status and
+  don't count until you sort them: mark everything before a date as
+  paid in one go, tick them off one by one, or decide later.
+- **Open** loads an exported invoice into the editor exactly as it was,
+  with its number and dates, for example to correct it.
+- The History dialog shows each invoice's payment status and filters by
+  it. The customer hint in the editor mentions open and overdue
+  invoices, and the overview card shows the overdue total.
+- The start page notices when the date changes, so an app left open
+  overnight shows the right due dates in the morning.
+
+### Changed
+
+- The history limit (1000 entries) never removes an open invoice. It
+  drops hand-entered past invoices first, then paid and voided ones,
+  then old ones without a payment status.
+
 ## [3.0.0] - 2026-12-03
 
 ### Added
