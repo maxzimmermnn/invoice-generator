@@ -22,3 +22,4 @@ Non-obvious decisions about this codebase live here, not in code comments ([ADR 
 | [16](0016-modules-and-startup.md) | Topic modules and a fixed start-up order |
 | [17](0017-estimates.md) | Estimates: data model, status, numbering, PDF, conversion |
 | [18](0018-home-and-navigation.md) | Home view, views, wayfinding, shortcuts |
+| [19](0019-receivables.md) | Open and overdue invoices, payment status, history limit |
