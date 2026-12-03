@@ -1,3 +1,28 @@
+## [3.1.1] - 2026-12-03
+
+### Changed
+
+- **Slimmer editor header.** History and Statistics left the editor
+  header; the start page reaches both ("Show all" under Invoices,
+  "Details" in "At a glance"). "New invoice" and "Duplicate last" (still
+  ⌘/Ctrl+D) moved into the ⋯ menu of the invoice editor.
+- **Seller identity in the header.** The identity chip sits at the top
+  right next to the ⋯ menu on the start page and in the editor, instead
+  of a separate row under the title. In tight windows it drops the VAT
+  ID first, then shortens the name, then shows only the initials; the
+  full text stays in the tooltip. Its menu opens right below it and
+  never runs out of the window.
+- **The start page uses wide windows.** On large screens the open
+  invoices span the width, estimates and invoices sit side by side and
+  "At a glance" has its own column; in narrow windows "At a glance"
+  moves up under the tiles as a compact strip.
+- **Shortcuts in the tiles.** "Duplicate last" (with the number and
+  customer it will copy) and "Resume draft" are now part of the "New
+  invoice" and "New estimate" tiles. "Resume draft" also appears for an
+  estimate draft that is still open.
+- Consistent corner radii throughout, and field underlines that line up
+  across a row, including date fields.
+
 ## [3.1.0] - 2026-12-03
 
 ### Added
