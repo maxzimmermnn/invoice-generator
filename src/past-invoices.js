@@ -1,10 +1,11 @@
 import { buyerById, buyersByName, renderBuyerNamesMemory } from './buyers.js';
 import { defaultVatForCountry } from './countries.js';
 import { $, esc, parseMoney, todayLocalISO } from './helpers.js';
-import { closeHistoryModal, persistHistory, renderHistoryPicker, updateDuplicateLastVisibility } from './history.js';
+import { closeHistoryModal, notifyHistoryChange, persistHistory, renderHistoryPicker, updateDuplicateLastVisibility } from './history.js';
 import { t } from './i18n.js';
 import { updateItemsFreshHint } from './items.js';
 import { closeModal, openModal } from './modals.js';
+import { trimHistory } from './receivables.js';
 import { collectSeller } from './seller.js';
 import { HISTORY_LIMIT, state } from './state.js';
 import { toast } from './toast.js';
@@ -110,13 +111,13 @@ async function savePastInvoice() {
     },
   };
 
-  state.history.unshift(snap);
-  if (state.history.length > HISTORY_LIMIT) state.history.length = HISTORY_LIMIT;
+  state.history = trimHistory([snap, ...state.history], HISTORY_LIMIT, todayLocalISO());
   await persistHistory();
   renderHistoryPicker();
   renderBuyerNamesMemory();
   updateDuplicateLastVisibility();
   updateItemsFreshHint();
+  notifyHistoryChange();
   closePastInvoiceModal();
   toast(t('msg_history_added'), 'ok');
 }
