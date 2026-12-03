@@ -65,9 +65,12 @@ The history ([ADR 8](0008-history-and-statistics.md)) knows every exported invoi
 ### 6. Where it shows
 
 - **Home, card "Open invoices"** (above the estimates): per currency one row with "Open: sum · n invoices" and "Of which overdue: sum · n · oldest X days", and an aging bar with the three buckets (count and sum as text, the bar is decoration). List with filter chips Open | Overdue | Paid, the newest 8 matches and "Show all (n)" (opens the History modal with the matching payment filter). Row: number, buyer, amount, due text ("due in 5 days", "due today", "9 days overdue"), actions **Paid**, **Open**, menu (**Void**, **Reopen**). Empty states: "All paid" for Open, "Nothing overdue", "Nothing marked as paid yet". With history recording switched off, the card says that new invoices won't appear.
-- **Open** loads the snapshot into the invoice editor **unchanged** (number, date and due date kept), through `requestReplaceInvoice()`. Exporting it again is then a correction (ADR 10), which keeps the payment (§1).
+  - The **Open** chip lists open and overdue invoices together, by due date; the History filter "Open" matches the same set, so the "Show all (n)" counts agree. The chips are hidden while all three lists are empty.
+  - The row menu offers **Void** on open and overdue rows and **Reopen** on paid and void ones. Void invoices appear only in the History modal, not on Home.
+- **Open** loads the snapshot into the invoice editor **unchanged** (number, date and due date kept), through `requestReplaceInvoice()`. Exporting it again is then a correction (ADR 10), which keeps the payment (§1). `openSnapshotUnchanged(snap, from)` maps the snapshot to the editor's `InvoiceDraft` shape and loads it with `applyInvoiceDraft()`; the due date is kept by setting the due days to the gap between invoice date and due date. The estimate reference and the texts are kept too. It then calls `markInvoiceExported()`, so an untouched exported invoice doesn't show up as "Resume draft". The existing Load (a clone with a new number) is unchanged.
+- **Paid popover keyboard:** Enter confirms, Esc and an outside click close it, and tabbing out of it (past its last control, or Shift+Tab from the date field) closes it and returns focus to the Paid button.
 - **Overdue is not colour-only** (ADR 11): the due text says "overdue", is set in bold and the row carries a text badge; colour, if any, uses tokens with AA contrast in light and dark.
-- **History modal:** a payment badge per exported row (Open, Overdue, Paid, Void, No status) and a payment filter next to the period filter. The search stays.
+- **History modal:** a payment badge per exported row (Open, Overdue, Paid, Void, No status), in the total column so long buyer names keep their room, and a payment filter next to the period filter. The search stays. `presetHistoryFilter({ search, period, payment })` lets Home open the modal with a filter set ("Show all" of the invoices section resets the payment filter to all).
 - **Invoice editor:** the existing buyer hint (`updateBuyerHistoryHint()`) adds "2 open invoices, 1 overdue" for the chosen buyer (buyer name compared like the duplicate-number check).
 - **Home stats card** adds "Overdue" with the overdue sum in the card's leading currency.
 - **Today moves.** `onDayChange(fn)` (day.js) fires when the local date changed: checked on `focus` and `visibilitychange`, and by a timer set to the next local midnight. Home, the receivables card and the estimate list re-render on it, so an app left open overnight is right in the morning.
@@ -87,16 +90,16 @@ The Factur-X pipeline, XML and the PDF layouts are untouched: `payment` lives on
 **receivables.js** (pure: no DOM, no storage, importable in Node; imports only `utils.js`):
 `PAYMENT_STATUSES`, `AGING_BUCKETS`, `DEFAULT_DUE_DAYS`, `isValidISODate(iso)`, `daysBetween(fromIso, toIso)`, `sanitizePayment(raw, snap)` (without `snap` the draft check is skipped), `snapshotKey(snap)`, `isExportedSnapshot(snap)`, `snapshotDue(snap, { dueDays })` → `{ due, estimated }`, `paymentState(snap, today, { dueDays })` → `{ kind, due, dueEstimated, daysUntilDue, daysOverdue, amount, currency, payment }` (`payment` is the sanitized payment or `null`; `daysUntilDue` is set only for `open`, `daysOverdue` only for `overdue`), `computeReceivables(history, today, { dueDays })` → `{ currencies: [{ currency, openCount, openSum, overdueCount, overdueSum, oldestOverdueDays, buckets: [{ id: '1-30'|'31-60'|'61+', count, sum }] }], rows: { open, overdue, paid, void }, unknownCount }` (rows are `{ key, snap, state }`), `buyerReceivables(history, buyerName, today, { dueDays })` → `{ open, overdue }`, `unknownEntries(history)`, `legacyPayments(entries, { cutoff, paidKeys, today, dueDays })` → `[{ key, payment }]`, `trimHistory(list, limit, today)`.
 
-**history.js** (data, agent A): `setSnapshotPayment(key, payment)` → `{ ok, previous }`, `setSnapshotPayments(changes)` (bulk, one write, `changes` = `[{ key, payment }]`) → `[{ key, previous, ok }]`, `onHistoryChange(fn)` → unsubscribe, `notifyHistoryChange()`, and `recordHistoryEntry()` / `sanitizeHistoryEntry()` as above.
+**history.js** (data): `setSnapshotPayment(key, payment)` → `{ ok, previous }`, `setSnapshotPayments(changes)` (bulk, one write, `changes` = `[{ key, payment }]`) → `[{ key, previous, ok }]`, `onHistoryChange(fn)` → unsubscribe, `notifyHistoryChange()`, and `recordHistoryEntry()` / `sanitizeHistoryEntry()` as above.
 
-**day.js** (UI, agent B): `onDayChange(fn)` → unsubscribe, `setupDay()`.
+**day.js** (UI): `onDayChange(fn)` → unsubscribe, `setupDay()`.
 
-**receivables-view.js** (UI, agent B): `renderReceivables()`, `setupReceivables()`, `openPaidPopover(key, trigger)`, `closeReceivablesLayers()`, `isRecvRowMenuOpen()`.
+**receivables-view.js** (UI): `renderReceivables()`, `setupReceivables()`, `openPaidPopover(key, trigger)`, `closeReceivablesLayers()` → whether something closed, `isRecvRowMenuOpen()`, `isReceivablesLayerOpen()` (menu or popover; shell.js ignores bare keys while it is open), `closeLegacyModal()` (in shell's `MODAL_CLOSERS`), `openSnapshotUnchanged(snap, from)`.
 
 ## DOM ids
 
 Home: `homeReceivables`, `homeReceivablesTitle`, `recvSummary`, `recvHistoryOff`, `recvLegacy`, `recvLegacyTitle`, `recvLegacyCutoff`, `recvLegacyApply`, `recvLegacyReview`, `recvLegacyLater`, `recvFilter` (buttons `data-filter="open|overdue|paid"`), `recvList`, `recvEmpty`, `recvEmptyTitle`, `recvEmptyBody`, `recvAll`, `homeStatOverdue`.
-Layers: `recvPaidPopover` (`recvPaidTitle`, `recvPaidDate`, `recvPaidError`, `recvPaidConfirm`, `recvPaidCancel`), `recvRowMenu` (items `data-menu="void|reopen"`).
+Layers: `recvPaidPopover` (`recvPaidTitle`, `recvPaidSub` (number · buyer), `recvPaidDate`, `recvPaidError`, `recvPaidConfirm`, `recvPaidCancel`), `recvRowMenu` (items `data-menu="void|reopen"`).
 Modal: `recvLegacyModal` (`recvLegacyModalTitle`, `recvLegacyList`, `recvLegacyAll`, `recvLegacySave`, `recvLegacyCancel`, `recvLegacyClose`).
 History modal: `historyPayFilter`. Buyer hint: the existing `buyerHistoryHint`.
 Styles: `src/styles/21-receivables.css`.

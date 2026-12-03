@@ -10,12 +10,11 @@ import { calcTotals, itemAmount, renderItems, updateItemsFreshHint } from './ite
 import { LAYOUTS } from './layouts.js';
 import { closeModal, openModal } from './modals.js';
 import { applyNextInvoiceNumber, getNumberPattern, NUMBER_PATTERN_KEY, updateSuggestNumberChipPreview } from './numbering.js';
-import { paymentState } from './receivables.js';
+import { isExportedSnapshot, paymentState, sanitizePayment, snapshotKey, trimHistory } from './receivables.js';
 import { COUNTER_KEY, HISTORY_ENABLED_KEY, HISTORY_KEY, HISTORY_LIMIT, state } from './state.js';
 import { filterByPeriod } from './stats.js';
 import { store } from './storage.js';
 import { flushBoilerplateSave } from './texts.js';
-import { isExportedSnapshot, sanitizePayment, snapshotKey, trimHistory } from './receivables.js';
 import { toast } from './toast.js';
 import { fmt } from './utils.js';
 
