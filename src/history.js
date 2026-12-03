@@ -4,6 +4,7 @@ import { updateFilenamePreview } from './filename.js';
 import { FONT_OPTIONS } from './font-loader.js';
 import { $, currencySymbol, esc, isFiniteNum, isPlainObject, nullishToString, parseInvoiceDate, todayLocalISO } from './helpers.js';
 import { CURRENT_LANG, setInvoiceLang, t } from './i18n.js';
+import { clearEstimateRef, openInvoiceEditor } from './invoice.js';
 import { calcTotals, itemAmount, renderItems, updateItemsFreshHint } from './items.js';
 import { LAYOUTS } from './layouts.js';
 import { closeModal, openModal } from './modals.js';
@@ -14,6 +15,7 @@ import { store } from './storage.js';
 import { flushBoilerplateSave } from './texts.js';
 import { toast } from './toast.js';
 import { fmt } from './utils.js';
+import { currentDocType, currentView } from './views.js';
 
 const SNAPSHOT_TEXT_FIELDS = ['number', 'date', 'currency', 'buyerName'];
 const SNAPSHOT_AMOUNT_FIELDS = ['net', 'tax'];
@@ -22,6 +24,18 @@ const toFiniteNumber = (v) => {
   const n = typeof v === 'string' && v.trim() ? Number(v) : v;
   return isFiniteNum(n) ? n : null;
 };
+
+function sanitizeEstimateRef(ref) {
+  if (!isPlainObject(ref)) return null;
+  const { id, number, date } = ref;
+  if (typeof id !== 'string' || typeof number !== 'string' || typeof date !== 'string') return null;
+  return { id, number, date };
+}
+
+function setOptional(target, key, value) {
+  if (value === null || value === undefined) delete target[key];
+  else target[key] = value;
+}
 
 export function sanitizeHistoryEntry(h) {
   if (!isPlainObject(h) || !isPlainObject(h.form)) return null;
@@ -41,6 +55,9 @@ export function sanitizeHistoryEntry(h) {
   out.form.items = Array.isArray(h.form.items) ? h.form.items.filter(isPlainObject) : [];
   out.form.buyer = isPlainObject(h.form.buyer) ? h.form.buyer : {};
   if (h.form.seller !== undefined && !isPlainObject(h.form.seller)) out.form.seller = {};
+  setOptional(out, 'estimateRef', sanitizeEstimateRef(h.estimateRef));
+  setOptional(out.form, 'estimateRef', sanitizeEstimateRef(h.form.estimateRef));
+  setOptional(out.form, 'usageRights', typeof h.form.usageRights === 'string' && h.form.usageRights ? h.form.usageRights : null);
   return out;
 }
 
@@ -82,7 +99,9 @@ export async function persistHistoryEnabled() {
 
 function buildHistorySnapshot(invoice) {
   const { texts, totals } = invoice;
-  return {
+  const estimateRef = sanitizeEstimateRef(invoice.estimateRef);
+  const usageRights = typeof invoice.usageRights === 'string' ? invoice.usageRights : '';
+  const snap = {
     v: 1,
     ts: Date.now(),
     number: invoice.number,
@@ -118,6 +137,12 @@ function buildHistorySnapshot(invoice) {
       layout: invoice.layout,
     },
   };
+  if (estimateRef) {
+    snap.estimateRef = estimateRef;
+    snap.form.estimateRef = { ...estimateRef };
+  }
+  if (usageRights) snap.form.usageRights = usageRights;
+  return snap;
 }
 
 function buyerKey(name) {
@@ -332,6 +357,8 @@ export async function applyHistorySnapshot(snap) {
   if (f.font && FONT_OPTIONS[f.font]) setInvoiceFont(f.font);
   if (f.layout && LAYOUTS[f.layout]) setInvoiceLayout(f.layout);
 
+  clearEstimateRef();
+
   $('r_number').value = '';
   $('r_date').value = todayLocalISO();
   $('r_delivery').value = '';
@@ -354,6 +381,7 @@ export async function cloneFromHistory(idx) {
     toast(t('msg_history_no_select'), 'err'); return;
   }
   const snap = state.history[idx];
+  if (currentView() !== 'editor' || currentDocType() !== 'invoice') await openInvoiceEditor();
   await applyHistorySnapshot(snap);
   closeHistoryModal();
   toast(snap.imported ? t('msg_history_clone_partial') : t('msg_history_cloned'), 'ok');
