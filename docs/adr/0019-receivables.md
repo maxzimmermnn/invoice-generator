@@ -83,7 +83,7 @@ The Factur-X pipeline, XML and the PDF layouts are untouched: `payment` lives on
 **receivables.js** (pure: no DOM, no storage, importable in Node; imports only `utils.js`):
 `PAYMENT_STATUSES`, `sanitizePayment(raw, snap)`, `snapshotKey(snap)`, `isExportedSnapshot(snap)`, `snapshotDue(snap, { dueDays })` → `{ due, estimated }`, `paymentState(snap, today, { dueDays })` → `{ kind, due, dueEstimated, daysUntilDue, daysOverdue, amount, currency }`, `computeReceivables(history, today, { dueDays })` → `{ currencies: [{ currency, openCount, openSum, overdueCount, overdueSum, oldestOverdueDays, buckets: [{ id: '1-30'|'31-60'|'61+', count, sum }] }], rows: { open, overdue, paid, void }, unknownCount }` (rows are `{ key, snap, state }`), `buyerReceivables(history, buyerName, today, { dueDays })` → `{ open, overdue }`, `unknownEntries(history)`, `legacyPayments(entries, { cutoff, paidKeys, today, dueDays })` → `[{ key, payment }]`, `trimHistory(list, limit, today)`.
 
-**history.js** (data, agent A): `setSnapshotPayment(key, payment)` → `{ ok, previous }`, `setSnapshotPayments(changes)` (bulk, one write) → previous payments, `onHistoryChange(fn)` → unsubscribe, and `recordHistoryEntry()` / `sanitizeHistoryEntry()` as above.
+**history.js** (data, agent A): `setSnapshotPayment(key, payment)` → `{ ok, previous }`, `setSnapshotPayments(changes)` (bulk, one write, `changes` = `[{ key, payment }]`) → `[{ key, previous }]`, `onHistoryChange(fn)` → unsubscribe, `notifyHistoryChange()`, and `recordHistoryEntry()` / `sanitizeHistoryEntry()` as above.
 
 **day.js** (UI, agent B): `onDayChange(fn)` → unsubscribe, `setupDay()`.
 

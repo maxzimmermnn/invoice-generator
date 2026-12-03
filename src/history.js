@@ -17,6 +17,27 @@ import { toast } from './toast.js';
 import { fmt } from './utils.js';
 
 const SNAPSHOT_TEXT_FIELDS = ['number', 'date', 'currency', 'buyerName'];
+const _historyListeners = new Set();
+
+export function onHistoryChange(fn) {
+  _historyListeners.add(fn);
+  return () => _historyListeners.delete(fn);
+}
+
+export function notifyHistoryChange() {
+  for (const fn of _historyListeners) {
+    try { fn(); } catch (e) { console.error(e); }
+  }
+}
+
+export async function setSnapshotPayment(key, payment) {
+  return { ok: false, previous: null };
+}
+
+export async function setSnapshotPayments(changes) {
+  return [];
+}
+
 const SNAPSHOT_AMOUNT_FIELDS = ['net', 'tax'];
 
 const toFiniteNumber = (v) => {
