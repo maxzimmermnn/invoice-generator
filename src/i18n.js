@@ -54,7 +54,11 @@ export function t(key, vars) {
 }
 
 export function tInvoice(key, vars) {
-  const lang = effectiveInvoiceLang();
+  return tInvoiceIn('', key, vars);
+}
+
+export function tInvoiceIn(lang, key, vars) {
+  lang = I18N[lang] ? lang : effectiveInvoiceLang();
   let s = (I18N[lang] && I18N[lang][key]) || I18N.en[key] || key;
   if (vars) for (const [k, v] of Object.entries(vars)) s = s.replaceAll(`{${k}}`, v);
   return s;

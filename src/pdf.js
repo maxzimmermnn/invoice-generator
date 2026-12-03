@@ -2,7 +2,7 @@ import { AFRelationship, decodePDFRawStream, PDFArray, PDFDict, PDFDocument, PDF
 import { countryName } from './countries.js';
 import { loadInvoiceFonts } from './font-loader.js';
 import { currencySymbol, pdfText, xmlEsc } from './helpers.js';
-import { tInvoice } from './i18n.js';
+import { tInvoice, tInvoiceIn } from './i18n.js';
 import { collectEstimate } from './estimate-editor.js';
 import { collectInvoice } from './invoice.js';
 import { DEFAULT_LAYOUT, LAYOUTS } from './layouts.js';
@@ -37,6 +37,7 @@ export async function generateEstimatePreviewPDFBytes(estimate = collectEstimate
 }
 
 export function finalizeEstimatePDF(pdfDoc, estimate) {
+  const tInvoice = (key, vars) => tInvoiceIn(estimate.invoiceLang, key, vars);
   const producer = tInvoice('pdf_doc_producer');
   pdfDoc.setTitle([tInvoice('pdf_doc_title_estimate'), estimate.number].filter(Boolean).join(' '));
   pdfDoc.setAuthor(estimate.seller?.name || '');
@@ -108,6 +109,7 @@ function estimateDeposit(deposit, totals) {
 }
 
 async function buildEstimateContext(pdfDoc, estimate) {
+  const tInvoice = (key, vars) => tInvoiceIn(estimate.invoiceLang, key, vars);
   const fonts = await loadInvoiceFonts(pdfDoc, estimate.font);
 
   const { seller, buyer, mode, number, date, currency } = estimate;
@@ -142,7 +144,7 @@ async function buildEstimateContext(pdfDoc, estimate) {
     tInvoice,
     docType: 'estimate',
     docLabel: tInvoice('pdf_estimate_label'),
-    partyLabel: tInvoice('est_col_buyer').toUpperCase(),
+    partyLabel: tInvoice('pdf_estimate_to'),
     validUntil: estimate.validUntil || '',
     paymentDays,
     optionalItems, optionsNet,
