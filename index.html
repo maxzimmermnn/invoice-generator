@@ -43,24 +43,24 @@
       </nav>
     </div>
     <div class="head-actions">
-      <button id="newInvoice" class="btn-sm editor-only invoice-only" type="button" data-i18n-title="btn_new_invoice">
-        <span data-i18n="btn_new_invoice_short"></span>
-      </button>
-      <div id="newInvoiceConfirm" class="confirm-inline editor-only invoice-only" hidden>
-        <span data-i18n="confirm_discard_invoice"></span>
-        <button id="newInvoiceYes" class="link-accent" type="button" data-i18n="confirm_yes"></button>
-        <button id="newInvoiceNo" class="link-muted" type="button" data-i18n="confirm_no"></button>
-      </div>
-      <button id="duplicateLast" class="btn-sm editor-only invoice-only" type="button" data-i18n-title="btn_duplicate_last">
-        <span data-i18n="btn_duplicate_short"></span> <kbd class="kbd-hint" data-kbd="D">⌘D</kbd>
-      </button>
-      <button id="openHistory" class="btn-sm editor-only" type="button" data-i18n="label_history"></button>
-      <button id="openStats" class="btn-sm editor-only" type="button" data-i18n="label_stats"></button>
       <button id="previewToggle" class="btn-icon preview-toggle editor-only" type="button"
               aria-pressed="true" data-i18n-title="aria_preview_toggle" data-i18n-aria-label="aria_preview_toggle">◎</button>
       <button id="overflowToggle" class="btn-icon" type="button" aria-haspopup="true" aria-expanded="false" data-i18n-aria-label="aria_more_menu">⋯</button>
 
       <div class="overflow-menu" id="overflowMenu" hidden>
+        <div class="menu-doc editor-only invoice-only">
+          <button id="newInvoice" class="menu-item" type="button" data-i18n="btn_new_invoice_short"></button>
+          <button id="duplicateLast" class="menu-item menu-item-kbd" type="button">
+            <span data-i18n="btn_duplicate_last"></span> <kbd class="kbd-hint" data-kbd="D">⌘D</kbd>
+          </button>
+          <div id="newInvoiceConfirm" class="confirm-inline menu-confirm" role="group" aria-labelledby="newInvoiceConfirmText" hidden>
+            <span id="newInvoiceConfirmText" data-i18n="confirm_discard_invoice"></span>
+            <span class="menu-confirm-actions">
+              <button id="newInvoiceYes" class="link-accent" type="button" data-i18n="confirm_yes"></button>
+              <button id="newInvoiceNo" class="link-muted" type="button" data-i18n="confirm_no"></button>
+            </span>
+          </div>
+        </div>
         <div class="menu-caption" data-i18n="menu_ui_language"></div>
         <div class="segmented" id="langSegment">
           <button type="button" data-lang="de">DE</button>

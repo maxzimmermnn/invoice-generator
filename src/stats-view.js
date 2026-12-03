@@ -581,7 +581,6 @@ export function closeStatsModal() {
 }
 
 export function setupStatsView() {
-  $('openStats').addEventListener('click', openStatsModal);
   $('statsClose').addEventListener('click', closeStatsModal);
   $('statsPeriod').addEventListener('change', renderStatistics);
   $('statsTabOverview').addEventListener('click', () => setStatsView('overview'));

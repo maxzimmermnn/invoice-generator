@@ -181,3 +181,15 @@
   margin-top: 6px;
   padding-top: 10px;
 }
+
+.menu-doc {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+.menu-item-kbd { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.menu-item[aria-disabled="true"] { color: var(--text-faint); cursor: not-allowed; }
+.menu-confirm { flex-wrap: wrap; padding: 4px; color: var(--text); }
+.menu-confirm-actions { display: inline-flex; gap: 10px; margin-left: auto; }

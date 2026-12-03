@@ -102,9 +102,21 @@ export function setActiveTab(key, focusTab) {
 function isOverflowMenuOpen() {
   return layer('overflowMenu').open;
 }
-export function closeOverflowMenu() {
-  layer('overflowMenu').hide();
-  document.getElementById('overflowToggle')?.setAttribute('aria-expanded', 'false');
+export function openOverflowMenu() {
+  const toggle = document.getElementById('overflowToggle');
+  if (!layer('overflowMenu').open) layer('overflowMenu').show();
+  toggle?.setAttribute('aria-expanded', 'true');
+  closeSellerMenu();
+}
+
+export function closeOverflowMenu({ restoreFocus = false } = {}) {
+  const menu = document.getElementById('overflowMenu');
+  const toggle = document.getElementById('overflowToggle');
+  const hadFocus = !!menu && menu.contains(document.activeElement);
+  resetNewInvoiceConfirm();
+  if (layer('overflowMenu').open) layer('overflowMenu').hide();
+  toggle?.setAttribute('aria-expanded', 'false');
+  if ((restoreFocus || hadFocus) && toggle && toggle.getClientRects().length) toggle.focus();
 }
 
 export function applyTheme(pref, { animate = false } = {}) {
@@ -183,10 +195,8 @@ export function setupShell() {
     narrow.addEventListener('change', measure);
   })();
   document.getElementById('overflowToggle').addEventListener('click', () => {
-    const open = !layer('overflowMenu').open;
-    if (open) layer('overflowMenu').show(); else layer('overflowMenu').hide();
-    document.getElementById('overflowToggle').setAttribute('aria-expanded', String(open));
-    if (open) closeSellerMenu();
+    if (layer('overflowMenu').open) closeOverflowMenu();
+    else openOverflowMenu();
   });
   document.addEventListener('click', (e) => {
     if (isOverflowMenuOpen() && !e.target.closest('#overflowMenu') && !e.target.closest('#overflowToggle')) {
@@ -221,9 +231,8 @@ export function setupShell() {
       if (isValidatePopoverOpen()) { closeValidatePopover(); return; }
       if (isEstimateRowMenuOpen()) { closeEstimateRowMenu({ restoreFocus: true }); return; }
       if (closeReceivablesLayers({ restoreFocus: true })) return;
-      if (isOverflowMenuOpen()) { closeOverflowMenu(); return; }
+      if (isOverflowMenuOpen()) { closeOverflowMenu({ restoreFocus: true }); return; }
       if (isSellerMenuOpen()) { closeSellerMenu(); return; }
-      if (resetNewInvoiceConfirm()) { $('newInvoice').focus(); return; }
       if (_removeConfirmBtn) resetRemoveConfirm();
       return;
     }

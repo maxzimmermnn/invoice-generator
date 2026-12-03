@@ -12,7 +12,7 @@ import { addItem, calcTotals, itemAmount, renderItems } from './items.js';
 import { LAYOUTS } from './layouts.js';
 import { applyNextInvoiceNumber, keepUnusedInvoiceNumber } from './numbering.js';
 import { schedulePreviewRender } from './preview.js';
-import { setActiveTab } from './shell.js';
+import { closeOverflowMenu, openOverflowMenu, setActiveTab } from './shell.js';
 import { state } from './state.js';
 import { applyBoilerplate, collectBoilerplate, flushBoilerplateSave, getTerms, termsOnInvoices } from './texts.js';
 import { toast } from './toast.js';
@@ -295,7 +295,9 @@ export function invoiceDraftSummary() {
 function armDiscardConfirm(action) {
   _discardAction = action;
   $('newInvoice').hidden = true;
+  $('duplicateLast').hidden = true;
   $('newInvoiceConfirm').hidden = false;
+  openOverflowMenu();
   $('newInvoiceYes').focus();
 }
 
@@ -305,7 +307,12 @@ export function resetNewInvoiceConfirm() {
   if (!row || row.hidden) return false;
   row.hidden = true;
   $('newInvoice').hidden = false;
+  $('duplicateLast').hidden = false;
   return true;
+}
+
+function closeMenuUnlessArmed() {
+  if (!_discardAction) closeOverflowMenu({ restoreFocus: true });
 }
 
 export async function releaseEstimate() {
@@ -342,18 +349,24 @@ export async function requestDuplicateLast({ from } = {}) {
 }
 
 export function setupInvoice() {
-  $('newInvoice').addEventListener('click', () => requestNewInvoice({ from: $('newInvoice') }));
+  $('newInvoice').addEventListener('click', async () => {
+    await requestNewInvoice({ from: $('overflowToggle') });
+    closeMenuUnlessArmed();
+  });
   $('newInvoiceYes').addEventListener('click', async () => {
     const action = _discardAction || newInvoice;
     resetNewInvoiceConfirm();
+    closeOverflowMenu({ restoreFocus: true });
     await action();
-    $('newInvoice').focus();
   });
   $('newInvoiceNo').addEventListener('click', () => {
     resetNewInvoiceConfirm();
-    $('newInvoice').focus();
+    closeOverflowMenu({ restoreFocus: true });
   });
-  $('duplicateLast').addEventListener('click', () => requestDuplicateLast({ from: $('duplicateLast') }));
+  $('duplicateLast').addEventListener('click', async () => {
+    await requestDuplicateLast({ from: $('overflowToggle') });
+    closeMenuUnlessArmed();
+  });
   $('removeEstimateRef').addEventListener('click', () => {
     clearEstimateRef();
     $('tab-details').focus();

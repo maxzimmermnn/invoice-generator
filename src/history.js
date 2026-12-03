@@ -614,7 +614,6 @@ async function syncFromOtherTab(e) {
 
 export function setupHistory() {
   window.addEventListener('storage', syncFromOtherTab);
-  $('openHistory').addEventListener('click', openHistoryModal);
   $('historyClose').addEventListener('click', closeHistoryModal);
   $('historyModal').addEventListener('click', (e) => {
     if (e.target === $('historyModal')) closeHistoryModal();

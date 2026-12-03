@@ -28,7 +28,7 @@ Already have a designed PDF (e.g. from InDesign)? Embed XML… retrofits it with
 - Tokens: \`{nr}\`, \`{buyer}\`, \`{project}\`, \`{date}\`, \`{category}\`, \`{seller}\`, \`{layout}\`.
 - A live preview below shows the resolved filename with its \`.pdf\` suffix.
 - The pattern is saved automatically as you type.` },
-    { id: 'history', title: 'History & statistics', md: `Every generated invoice is saved automatically (up to 1000 entries, oldest dropped first) — toggleable via the Auto-save switch in the History modal.
+    { id: 'history', title: 'History & statistics', md: `Every generated invoice is saved automatically (up to 1000 entries, oldest dropped first) — toggleable via the Auto-save switch in the History modal. Open the History from the start page with "Show all" under Invoices, and the statistics with "Details" in "At a glance".
 
 - **Reload** a past invoice back into the form. All fields including buyer, items, tax mode, language, font and layout are restored; the number is auto-assigned.
 - **Add past invoice** backfills records that predate this tool so statistics cover full periods.
@@ -58,7 +58,7 @@ Already have a designed PDF (e.g. from InDesign)? Embed XML… retrofits it with
 - 0 — Go to Home
 - E — New estimate
 - ⌘/Ctrl + Enter — In an invoice: Create PDF. In an estimate: Estimate as PDF. Nothing on Home.
-- ⌘ + D on a Mac, Ctrl + D elsewhere — Duplicate the last exported invoice and open it in the invoice editor. If the invoice holds unsaved work, you're asked first.
+- ⌘ + D on a Mac, Ctrl + D elsewhere — Duplicate the last exported invoice and open it in the invoice editor (also in the invoice editor's ⋯ menu, next to "New invoice"). If the invoice holds unsaved work, the ⋯ menu opens and asks first.
 - ⌘/Ctrl + Z — While a notification offers Undo (after deleting an estimate, or changing an invoice's payment status): undo. Inside a text field it undoes your typing as usual.
 - 1 / 2 / 3 — In the editor: jump to Buyer / Items / Invoice info (Estimate info in an estimate)
 - ? — Open this Help panel
@@ -101,7 +101,7 @@ Du hast bereits ein gestaltetes PDF, etwa aus InDesign? „XML einbetten…“ r
 - Platzhalter: \`{nr}\`, \`{buyer}\`, \`{project}\`, \`{date}\`, \`{category}\`, \`{seller}\`, \`{layout}\`.
 - Eine Live-Vorschau darunter zeigt den aufgelösten Dateinamen samt \`.pdf\`-Endung.
 - Das Muster wird beim Tippen automatisch gespeichert.` },
-    { id: 'history', title: 'Verlauf & Statistik', md: `Jede erzeugte Rechnung wird automatisch gespeichert (bis zu 1000 Einträge, die ältesten fallen zuerst heraus) — abschaltbar über den Schalter „Automatisch speichern“ im Verlaufs-Dialog.
+    { id: 'history', title: 'Verlauf & Statistik', md: `Jede erzeugte Rechnung wird automatisch gespeichert (bis zu 1000 Einträge, die ältesten fallen zuerst heraus) — abschaltbar über den Schalter „Automatisch speichern“ im Verlaufs-Dialog. Den Verlauf öffnest du auf der Startseite mit „Alle anzeigen“ unter Rechnungen, die Statistik mit „Details“ im „Überblick“.
 
 - **Neu laden** holt eine frühere Rechnung zurück ins Formular. Alle Felder werden wiederhergestellt, inklusive Käufer, Positionen, Steuerfall, Sprache, Schrift und Layout; die Nummer wird neu vergeben.
 - **Frühere Rechnung erfassen** trägt Vorgänge nach, die älter sind als dieses Tool, damit die Statistik ganze Zeiträume abdeckt.
@@ -131,7 +131,7 @@ Du hast bereits ein gestaltetes PDF, etwa aus InDesign? „XML einbetten…“ r
 - 0 — Zur Startseite
 - E — Neuer Kostenvoranschlag
 - ⌘/Strg + Enter — Im Editor: PDF erstellen, für die Rechnung wie für den Kostenvoranschlag. Auf der Startseite nichts.
-- ⌘ + D auf dem Mac, Strg + D sonst — Letzte exportierte Rechnung duplizieren und im Rechnungseditor öffnen. Enthält die Rechnung ungesicherte Eingaben, wird vorher nachgefragt.
+- ⌘ + D auf dem Mac, Strg + D sonst — Letzte exportierte Rechnung duplizieren und im Rechnungseditor öffnen (auch im ⋯-Menü des Rechnungseditors, neben „Neue Rechnung“). Enthält die Rechnung ungesicherte Eingaben, öffnet sich das ⋯-Menü und fragt vorher nach.
 - ⌘/Strg + Z — Solange eine Meldung „Rückgängig“ anbietet (nach dem Löschen eines Kostenvoranschlags oder einer Änderung am Zahlstatus): rückgängig machen. In einem Textfeld macht es wie gewohnt das Tippen rückgängig.
 - 1 / 2 / 3 — Im Editor: zu Käufer / Positionen / Rechnungsdaten (im Kostenvoranschlag: Angaben) springen
 - ? — Diese Hilfe öffnen
@@ -174,7 +174,7 @@ Tu as déjà un PDF mis en page, par exemple depuis InDesign ? « Intégrer le X
 - Jetons : \`{nr}\`, \`{buyer}\`, \`{project}\`, \`{date}\`, \`{category}\`, \`{seller}\`, \`{layout}\`.
 - Un aperçu en direct, juste en dessous, montre le nom résolu avec son extension \`.pdf\`.
 - Le motif est enregistré automatiquement au fil de la frappe.` },
-    { id: 'history', title: 'Historique & statistiques', md: `Chaque facture générée est enregistrée automatiquement (jusqu'à 1000 entrées, les plus anciennes disparaissant en premier) — désactivable via l'interrupteur « Enregistrement automatique » dans la fenêtre Historique.
+    { id: 'history', title: 'Historique & statistiques', md: `Chaque facture générée est enregistrée automatiquement (jusqu'à 1000 entrées, les plus anciennes disparaissant en premier) — désactivable via l'interrupteur « Enregistrement automatique » dans la fenêtre Historique. Ouvre l'historique depuis l'accueil avec « Tout afficher » sous Factures, et les statistiques avec « Détails » dans « En bref ».
 
 - **Recharger** ramène une facture passée dans le formulaire. Tous les champs sont restaurés, y compris client, lignes, régime de TVA, langue, police et mise en page ; le numéro est réattribué.
 - **Ajouter une facture passée** permet de saisir après coup des documents antérieurs à cet outil, pour que les statistiques couvrent des périodes complètes.
@@ -204,7 +204,7 @@ Tu as déjà un PDF mis en page, par exemple depuis InDesign ? « Intégrer le X
 - 0 — Aller à l'accueil
 - E — Nouveau devis
 - ⌘/Ctrl + Entrée — Dans une facture : Créer le PDF. Dans un devis : Devis en PDF. Rien sur l'accueil.
-- ⌘ + D sur Mac, Ctrl + D ailleurs — Dupliquer la dernière facture exportée et l'ouvrir dans l'éditeur de facture. Si la facture contient une saisie non enregistrée, une confirmation est demandée.
+- ⌘ + D sur Mac, Ctrl + D ailleurs — Dupliquer la dernière facture exportée et l'ouvrir dans l'éditeur de facture (aussi dans le menu ⋯ de l'éditeur de facture, à côté de « Nouvelle facture »). Si la facture contient une saisie non enregistrée, le menu ⋯ s'ouvre et demande une confirmation.
 - ⌘/Ctrl + Z — Tant qu'une notification propose Annuler (après la suppression d'un devis ou un changement de statut de paiement) : annuler. Dans un champ de texte, annule la saisie comme d'habitude.
 - 1 / 2 / 3 — Dans l'éditeur : aller à Client / Lignes / Détails de la facture (Infos devis dans un devis)
 - ? — Ouvrir cette aide
