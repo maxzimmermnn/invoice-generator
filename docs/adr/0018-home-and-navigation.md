@@ -1,6 +1,6 @@
 # 18. Home view and navigation between documents
 
-- Status: proposed (contract for the 3.0.0 estimates work)
+- Status: accepted (3.0.0)
 - Date: 2026-12-03
 
 ## Context
@@ -34,7 +34,7 @@ Until 2.3 the app was one screen: the invoice form. With estimates ([ADR 17](001
 - **Two action tiles**, "New invoice" and "New estimate", and below them, quieter, "Duplicate last invoice" and "Resume draft".
 - **Estimates**: filter chips Open (effective draft, sent, expired) | Accepted | All, default Open. Rows: number, buyer, project, net amount (regular items), valid until (a hint at ≤ 7 days or expired), status pill, and the actions Open, Create invoice and a menu (set status, duplicate, export PDF, delete). Deleting is immediate and offers **Undo** in the toast instead of a confirmation. Empty state with a short explanation and a button.
 - **Invoices**: the history embedded, newest first, with a search field (the same haystack as the History modal) and the newest **8** matches. "Show all (n)" **opens the existing History modal** rather than expanding inline: the modal already has the period filter, deletion, past invoices, clear-all and the auto-save switch, and a second copy of those controls would drift. A row whose snapshot has `estimateRef` shows "from KV-…".
-- **Layout.** At full width the tiles span the top, the two lists sit in the main column and "At a glance" is a sticky card on the right. In one column (≤ 1100 px) the card moves below the lists, because the lists are what Home is for. The estimate row folds the status pill under the number, so the buyer and project keep a readable width next to the three actions. Below 900 px rows become two-line cards without a header row.
+- **Layout.** At full width the tiles span the top, the two lists sit in the main column and "At a glance" is a sticky card on the right. In one column (≤ 1100 px) the card moves below the lists, because the lists are what Home is for. The estimate row folds the status pill under the number, so the buyer and project keep a readable width next to the three actions. Below 900 px rows become cards without a header row (number and amount, buyer and validity, actions).
 - **Re-rendering.** Home renders on entering it, on `onEstimatesChange()`, on a `storage` event for the history key, when the History modal closes (deleting, clearing and adding past invoices happen there) and on a language switch. Each re-render is a full, cheap innerHTML pass; row actions use event delegation set up once in `setupHome()`.
 - **Row actions and focus.** Every row button carries `data-return-key` (`est:<id>:open`, `hist:<ts>:<number>`, …), so focus can find "the same" button after a re-render replaced it. After a delete, focus moves to the row that took its place, then to the empty-state button, then to the section heading. Undo focuses the restored row.
 - **Search** uses `snapshotSearchHaystack()` with the History modal's token rule (every token must match). "Show all (n)" counts the matches and copies the query into the modal's search field before opening it.
@@ -67,6 +67,7 @@ Until 2.3 the app was one screen: the invoice form. With estimates ([ADR 17](001
 | `1` `2` `3` | editor only | Tabs (unchanged) |
 | ⌘/Ctrl+Enter | editor | invoice: Create PDF (unchanged); estimate: KV as PDF. Nothing on Home |
 | ⌘D / Ctrl+D | anywhere, no modal | Duplicate last (switches to the invoice editor) |
+| ⌘Z / Ctrl+Z | outside text fields, no modal | Runs the Undo of the newest toast that offers one; otherwise left alone |
 | `?`, Esc | anywhere | unchanged |
 
 Bare keys follow the existing rule (ADR 11): never while typing, never with a modal open, and also not while the estimate row menu is open (its arrow keys own the keyboard then). ⌘/Ctrl+Enter on Home does nothing and leaves the event alone. `0` sits next to the tab numbers; `e` avoids the browser and macOS shortcuts that every ⌘/Ctrl+Shift combination collides with somewhere (Firefox's ⌘⇧E network panel, ⌘⇧H home page). Esc closes the estimate row menu like the other menus and never navigates. The Help topic "Keyboard shortcuts" lists all of them.
@@ -75,27 +76,3 @@ Bare keys follow the existing rule (ADR 11): never while typing, never with a mo
 
 - Anything that writes into the shared form must first make sure the editor holds the right document (`openInvoiceEditor()` or `openEstimate()`), or it writes invoice data into an estimate.
 - New header controls must say whether they are `editor-only`, `home-only` or both.
-
-## Appendix: implementation contract (removed when 3.0.0 is integrated)
-
-### New DOM ids
-
-**Shell / navigation (C)**: `homeView`, `crumbNav`, `crumbHome`, `crumbDoc`, `appTitle`, `openSettings` (overflow menu item; wired by `settings.js`).
-
-**Home (C)**: `tileNewInvoice`, `tileNewEstimate`, `homeDuplicateLast`, `homeResumeDraft`, `homeResumeHint`, `homeEstimatesTitle`, `estimateFilter` (buttons `data-filter="open|accepted|all"`), `estimateList`, `estimateEmpty`, `estimateEmptyCta`, `estimateRowMenu` (one shared menu, `layer('estimateRowMenu')`), `homeInvoicesTitle`, `homeHistorySearch`, `homeHistoryList`, `homeHistoryEmpty`, `homeHistoryAll`, `homeStats`, `homeStatYearNet`, `homeStatMonthNet`, `homeStatCount`, `homeStatOpenEstimates`, `homeStatAcceptRate`, `homeStatAcceptHint`, `homeStatsCurrencyNote`, `homeStatsDetails`.
-
-**Estimate editor (D)**: tab label spans in `tab-btn-details` (`.invoice-only` / `.estimate-only`); `estimateDetails` (section in `tab-details`), `est_number`, `est_date`, `estValidChips` (`data-days` 14/30/60/90), `est_valid_until`, `estPaymentChips` (`data-days` 14/30/60/90), `estPaymentDisplay`, `est_deposit_type`, `est_deposit_value`, `estDepositDisplay`, `est_intro`, `est_closing`, preset controls `estPresetSelect_<b>`, `estPresetDelete_<b>`, `estPresetSaveRow_<b>`, `estPresetSaveLink_<b>`, `estPresetNaming_<b>`, `estPresetName_<b>`, `estPresetNameSave_<b>`, `estPresetNameCancel_<b>` for `<b>` = `intro` | `closing`; `est_usage_rights`, `est_terms`, `estTermsOutdated`, `estTermsRefresh`, `est_attach_terms`, `est_acceptance`, `est_note`, `est_status`, `estInvoicesList`, `est_filename`, `estFilenameChips`, `estFilenamePreview`. Items: a checkbox `data-k="optional"` per row, `estOptionsRow` / `t_options`, `estDepositRow` / `t_deposit` in the totals block. Invoice side: `invoiceEstimateRef`, `invoiceEstimateRefText`, `removeEstimateRef`, `r_usage_rights`, `usageRightsBlock`, extra due chip rendered into `dueChips`. Action bar: `btnEstimatePDF`, `btnEstimateToInvoice`. Item sheet: `convertSheet`, `convertSheetClose`, `convertItemList`, `convertSheetConfirm`, `convertSheetCancel`, `convertSheetError`. Settings: `settingsModal`, `settingsClose`, `set_terms_lang`, `set_terms`, `set_terms_on_invoices`, `set_est_number_pattern`, `setEstPatternChips`, `saveEstNumberPattern`, `setEstPatternPreview`.
-
-### New I18N keys
-
-All in `strings.js` for `de`, `en` and `fr` with final texts: `view_home`, `crumb_aria`, `crumb_invoice`, `crumb_estimate`, `crumb_untitled`, `skip_to_content`, `home_*`, `est_filter_*`, `aria_est_filter`, `est_col_*`, `est_valid_*`, `est_status_*`, `est_action_*`, `aria_est_row_menu`, `est_menu_*`, `est_empty_*`, `toast_undo`, `msg_estimate_*`, `msg_invoice_from_estimate`, `tab_details_estimate`, `sec_estimate`, `sec_est_texts`, `sec_terms`, `f_est_*`, `est_deposit_*`, `aria_est_*`, `f_terms*`, `terms_*`, `f_attach_terms`, `f_acceptance_block`, `est_linked_*`, `f_optional`, `aria_item_optional`, `th_optional`, `total_options`, `total_deposit`, `btn_estimate_pdf`, `invoice_estimate_ref`, `btn_remove_estimate_ref`, `convert_*`, `validate_est_*`, `menu_settings`, `settings_*`, `kbd_*`, `pdf_estimate_label`, `pdf_doc_title_estimate`, `pdf_doc_subject_estimate`, `pdf_valid_until`, `pdf_payment_terms_estimate`, `pdf_options`, `pdf_options_note`, `pdf_deposit`, `pdf_deposit_percent`, `pdf_usage_rights`, `pdf_terms_title`, `pdf_acceptance_*`, `pdf_estimate_ref`, `est_default_*`, `est_preset_*`. A key that turns out to be missing is reported, not added by the agent.
-
-### Ownership
-
-| Agent | Owns |
-| --- | --- |
-| A Data | `estimates.js`, `estimate-to-invoice.js`, `numbering.js` (series), `backup.js`, `history.js` (estimateRef in the snapshot, `sanitizeHistoryEntry`, `cloneFromHistory` through `openInvoiceEditor()`), ADR 6/7/8 |
-| B PDF | `layouts.js`, `layouts/*.js`, `pdf.js` (estimate functions, ctx; not the Factur-X functions), `xml.js` (BT-14 only), `examples/`, ADR 4 (BT-14), ADR 9 |
-| C Home | `views.js`, `home.js`, `home-stats.js`, `shell.js` (views, shortcuts, Esc, modal closers), `toast.js` (undo action), `layers.js` (row menu entry), `index.html` (header, breadcrumb, `#homeView`, overflow item), `styles/03,04,13,16` + new `styles/18-home.css`, `styles/19-views.css`, `styles.css` imports, `help-content.js`, ADR 11/12/14/16/18 |
-| D Editor | `estimate-editor.js`, `settings.js`, `invoice.js`, `items.js`, `details.js`, `texts.js`, `checklist.js`, `inline-validation.js`, `export.js`, `filename.js`, `preview.js`, `index.html` (tabs, panels, action bar, `#convertSheet`, `#settingsModal`), `styles/06,08–12,14` + new `styles/20-estimate-editor.css`, ADR 5/10/13/15/17 |
-| Integration | `main.js`, `strings.js`, `state.js`, `CLAUDE.md`, `CHANGELOG.md`, `package.json` |

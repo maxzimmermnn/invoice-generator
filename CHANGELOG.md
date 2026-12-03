@@ -1,3 +1,41 @@
+## [3.0.0] - 2026-12-03
+
+### Added
+
+- **Estimates (Kostenvoranschläge, devis).** A second document next to
+  the invoice, with its own number series (`KV-{yyyy}-{counter:3}` by
+  default). Estimates save as you type, carry a validity date, payment
+  terms, an optional deposit on acceptance, usage rights, a closing text
+  and an acceptance block with signature lines, and print in all three
+  layouts. Optional items are listed in their own block and stay out of
+  the total. Status: draft, sent (set when you export the PDF), accepted
+  or declined (set by you), invoiced (set when an invoice made from it is
+  exported); expired is shown when the validity date has passed.
+- **Turn an estimate into an invoice** with one click. Pick which items
+  to bill; customer, items, currency, tax mode, project, layout and
+  payment terms are carried over, and everything stays editable. The
+  invoice PDF names the estimate it is based on, and the e-invoice XML
+  carries its number as the sales order reference (BT-14).
+- **Terms and conditions** per invoice language, edited in the estimate
+  or in the new Settings dialog. They start on a page of their own after
+  the estimate. They can also be attached to invoices (off by default).
+- **A start page.** New invoice and new estimate, your estimates with
+  filters (open, accepted, all) and quick actions, your recent invoices
+  with search, and a small overview of this year's and this month's net
+  revenue, open estimates and the acceptance rate. A breadcrumb in the
+  editor leads back. Unsaved invoice work waits for you under "Resume
+  draft".
+- **Shortcuts:** `0` for the start page, `e` for a new estimate.
+- **Deleting an estimate can be undone** from the notification, or with
+  ⌘/Ctrl+Z while it shows.
+
+### Changed
+
+- **Loading an invoice from the History dialog asks first** when the
+  form has unsaved work, like New invoice and Duplicate last.
+- Backups use format 9 and include estimates, their settings and the
+  terms. Older backups import as before.
+
 ## [2.3.0] - 2026-12-02
 
 ### Changed
