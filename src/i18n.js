@@ -3,6 +3,7 @@ import { renderBuyerPicker, updateBuyerActionUI, updateBuyerHistoryHint } from '
 import { updateDueDateUI } from './details.js';
 import { updateFilenamePreview } from './filename.js';
 import { renderHelpTopics } from './help.js';
+import { parseInvoiceDate } from './helpers.js';
 import { renderHistoryPicker, updateHistoryCountLabel } from './history.js';
 import { refreshInlineValidation } from './inline-validation.js';
 import { calcTotals, renderItems } from './items.js';
@@ -45,6 +46,15 @@ function detectInvoiceLang() {
 
 export function effectiveInvoiceLang() {
   return INVOICE_LANG || CURRENT_LANG;
+}
+
+const UI_DATE_LOCALES = { de: 'de-DE', en: 'en-GB', fr: 'fr-FR' };
+
+export function formatUIDate(iso) {
+  if (!iso) return '';
+  const d = parseInvoiceDate(iso);
+  if (Number.isNaN(d.getTime())) return String(iso);
+  return d.toLocaleDateString(UI_DATE_LOCALES[CURRENT_LANG] || CURRENT_LANG, { day: '2-digit', month: '2-digit', year: 'numeric' });
 }
 
 export function t(key, vars) {

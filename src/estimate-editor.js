@@ -6,9 +6,9 @@ import { estimateTotals, getEstimate, newEstimateDraft, onEstimatesChange, saveE
 import { updateEstimateFilenamePreview } from './filename.js';
 import { FONT_OPTIONS } from './font-loader.js';
 import { $, currencySymbol, esc, isPlainObject, nullishToString, parseInvoiceDate, parseMoney, todayLocalISO } from './helpers.js';
-import { CURRENT_LANG, effectiveInvoiceLang, setInvoiceLang, t } from './i18n.js';
+import { CURRENT_LANG, effectiveInvoiceLang, formatUIDate, setInvoiceLang, t } from './i18n.js';
 import { refreshInlineValidation } from './inline-validation.js';
-import { applyInvoiceDraft, requestReplaceInvoice, resetNewInvoiceConfirm, stashInvoiceDraft } from './invoice.js';
+import { applyInvoiceDraft, invoiceDraftDefaults, requestReplaceInvoice, resetNewInvoiceConfirm, stashInvoiceDraft } from './invoice.js';
 import { addItem, calcTotals, itemAmount, renderItems } from './items.js';
 import { LAYOUTS } from './layouts.js';
 import { closeModal, openModal } from './modals.js';
@@ -16,6 +16,7 @@ import { suggestNextNumber } from './numbering.js';
 import { schedulePreviewRender } from './preview.js';
 import { setActiveTab } from './shell.js';
 import { state } from './state.js';
+import { I18N } from './strings.js';
 import { boilerplateFor, estimateDefaultTexts, flushBoilerplateSave, flushEstimateTextsSave, getTerms, setTerms, updateEstimateTextBlocksDirtyUI } from './texts.js';
 import { toast } from './toast.js';
 import { fmt, round2 } from './utils.js';
@@ -31,6 +32,7 @@ let _statusDirty = false;
 let _saveTimer = null;
 let _paymentDays = 14;
 let _convert = null;
+let _deletedNoticeShown = false;
 
 function addDays(iso, days) {
   const d = parseInvoiceDate(iso || todayLocalISO());
@@ -47,8 +49,7 @@ function daysBetween(fromISO, toISO) {
 }
 
 function localDate(iso) {
-  const d = parseInvoiceDate(iso);
-  return Number.isNaN(d.getTime()) ? nullishToString(iso) : d.toLocaleDateString(CURRENT_LANG);
+  return formatUIDate(nullishToString(iso));
 }
 
 function selectValue(id, value) {
@@ -141,7 +142,10 @@ async function saveOpenEstimate({ force = false } = {}) {
   const sig = JSON.stringify(fields);
   if (!force && sig === _baselineSig && !_statusDirty) return null;
   const stored = getEstimate(_est.id);
-  if (_persisted && !stored) return null;
+  if (_persisted && !stored) {
+    noticeDeletedEstimate();
+    return null;
+  }
   const record = {
     ..._est,
     ...fields,
@@ -166,6 +170,23 @@ async function saveOpenEstimate({ force = false } = {}) {
   return saved;
 }
 
+function noticeDeletedEstimate() {
+  if (_deletedNoticeShown) return;
+  _deletedNoticeShown = true;
+  const id = _est.id;
+  toast(t('msg_estimate_deleted_elsewhere'), 'err', {
+    action: {
+      label: t('est_restore_deleted'),
+      run: () => {
+        if (!_est || _est.id !== id || getEstimate(id)) return;
+        _persisted = false;
+        _deletedNoticeShown = false;
+        saveOpenEstimate({ force: true });
+      },
+    },
+  });
+}
+
 function scheduleEstimateSave() {
   if (!_est) return;
   if (_saveTimer) clearTimeout(_saveTimer);
@@ -184,6 +205,7 @@ export function detachEstimate() {
   _est = null;
   _persisted = false;
   _statusDirty = false;
+  _deletedNoticeShown = false;
   _baselineSig = '';
 }
 
@@ -245,6 +267,7 @@ function applyEstimateToForm(est) {
   if (_saveTimer) { clearTimeout(_saveTimer); _saveTimer = null; }
   _est = { ...est, invoices: Array.isArray(est.invoices) ? est.invoices.map(l => ({ ...l })) : [] };
   _statusDirty = false;
+  _deletedNoticeShown = false;
 
   applyBuyer(est.buyer || {});
   $('buyerPicker').value = buyerById(est.buyerId) ? est.buyerId : '';
@@ -314,15 +337,16 @@ function applyEstimateToForm(est) {
 
 export async function newEstimate({ from } = {}) {
   if (_est) await saveOpenEstimate();
-  const lang = effectiveInvoiceLang();
+  const defaults = invoiceDraftDefaults();
+  const lang = I18N[defaults.invoiceLang] ? defaults.invoiceLang : CURRENT_LANG;
   const texts = estimateDefaultTexts(lang);
   const terms = getTerms(lang);
   const draft = await newEstimateDraft({
     invoiceLang: lang,
-    font: state.font,
-    layout: state.layout,
-    currency: $('r_currency').value || 'EUR',
-    mode: $('r_taxmode').value,
+    font: defaults.font,
+    layout: defaults.layout,
+    currency: defaults.currency || 'EUR',
+    mode: defaults.mode,
     paymentDays: storedDueDays(),
     texts: { intro: texts.intro, closing: texts.closing, usageRights: '' },
     terms,

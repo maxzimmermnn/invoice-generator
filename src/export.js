@@ -7,7 +7,7 @@ import { resolveEstimateFilename, resolveFilenamePattern, sanitizeFilename } fro
 import { $ } from './helpers.js';
 import { recordHistoryEntry } from './history.js';
 import { t } from './i18n.js';
-import { collectInvoice } from './invoice.js';
+import { collectInvoice, markInvoiceExported } from './invoice.js';
 import { closeModal, openModal } from './modals.js';
 import { recordInvoiceNumber } from './numbering.js';
 import { embedFacturXIntoPDF, generateEstimatePDF, generateInvoicePDF, pdfaPartOf, setPDFTrailerID } from './pdf.js';
@@ -94,6 +94,7 @@ async function runEmbedXML() {
 }
 
 async function afterInvoiceExported(invoice) {
+  markInvoiceExported();
   const updated = await noteInvoiceExported(invoice);
   if (invoice.estimateRef && updated) toast(t('msg_estimate_invoiced', { number: invoice.estimateRef.number }), 'ok');
 }

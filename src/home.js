@@ -9,9 +9,9 @@ import {
   applyHistorySnapshot, getSnapshotStatus, latestExportedSnapshot, openHistoryModal, snapshotSearchHaystack,
 } from './history.js';
 import { computeHomeStats } from './home-stats.js';
-import { CURRENT_LANG, t } from './i18n.js';
+import { CURRENT_LANG, formatUIDate, t } from './i18n.js';
 import {
-  invoiceDraftSummary, isInvoiceDirty, openInvoiceEditor, requestDuplicateLast, requestNewInvoice,
+  hasUnexportedInvoiceWork, invoiceDraftSummary, openInvoiceEditor, requestDuplicateLast, requestNewInvoice,
   requestReplaceInvoice,
 } from './invoice.js';
 import { layer } from './layers.js';
@@ -34,9 +34,7 @@ let _menuTrigger = null;
 const money = (n, currency) => `${fmt(n)} ${currencySymbol(currency || 'EUR')}`.trim();
 
 function formatDate(iso) {
-  if (!iso) return '';
-  const d = parseInvoiceDate(iso);
-  return Number.isNaN(d.getTime()) ? String(iso) : d.toLocaleDateString(CURRENT_LANG);
+  return formatUIDate(iso);
 }
 
 function daysUntil(iso, today) {
@@ -62,7 +60,7 @@ function renderQuickActions() {
   if (dup) dup.setAttribute('aria-disabled', String(!latestExportedSnapshot()));
   const resume = $('homeResumeDraft');
   if (!resume) return;
-  const dirty = isInvoiceDirty();
+  const dirty = hasUnexportedInvoiceWork();
   resume.hidden = !dirty;
   if (!dirty) return;
   const { number, buyerName } = invoiceDraftSummary() || {};

@@ -1,6 +1,6 @@
 import { downloadBlob } from './desktop.js';
 import { $, currencySymbol, esc, parseInvoiceDate, todayLocalISO } from './helpers.js';
-import { applyTranslations, CURRENT_LANG, t } from './i18n.js';
+import { applyTranslations, formatUIDate, t } from './i18n.js';
 import { closeModal, openModal } from './modals.js';
 import { state } from './state.js';
 import { availableYearsInHistory, computeKPIs, computeQuarterlyBreakdown, computeYoYBaseline, filterByPeriod, groupByCurrency, monthlyTotals, monthYoYValue, periodWindow, referenceMonths, snapshotNetTax, topBuyers, yoyDelta } from './stats.js';
@@ -342,7 +342,7 @@ function renderStatisticsBuyer(buyerName) {
 
   const formatDate = (iso) => {
     if (!iso) return '';
-    try { return parseInvoiceDate(iso).toLocaleDateString(CURRENT_LANG); } catch { return iso; }
+    return formatUIDate(iso);
   };
 
   const blocks = ordered.map(({ cur, list, kpi }) => {

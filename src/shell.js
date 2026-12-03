@@ -7,7 +7,7 @@ import { closeHelpModal, openHelpModal } from './help.js';
 import { $ } from './helpers.js';
 import { closeHistoryModal } from './history.js';
 import { closeEstimateRowMenu, isEstimateRowMenuOpen } from './home.js';
-import { THEME_KEY } from './i18n.js';
+import { t, THEME_KEY } from './i18n.js';
 import { requestDuplicateLast, resetNewInvoiceConfirm } from './invoice.js';
 import { _removeConfirmBtn, resetRemoveConfirm } from './items.js';
 import { _tipOwner, hideTooltip, layer } from './layers.js';
@@ -124,7 +124,14 @@ export function applyTheme(pref, { animate = false } = {}) {
   });
 }
 
+function renderKbdHints() {
+  if (IS_MAC) return;
+  document.querySelectorAll('kbd[data-kbd]').forEach(k => { k.textContent = `${t('kbd_mod')}+${k.dataset.kbd}`; });
+}
+
 export function setupShell() {
+  renderKbdHints();
+  new MutationObserver(renderKbdHints).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
   document.querySelectorAll('#tabs .tab').forEach(btn => {
     btn.addEventListener('click', () => setActiveTab(btn.dataset.tab));
   });

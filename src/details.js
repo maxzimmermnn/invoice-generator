@@ -1,8 +1,8 @@
 import { isEstimateOpen, onEstimateLanguageChange } from './estimate-editor.js';
 import { updateFilenamePreview } from './filename.js';
 import { DEFAULT_FONT_KEY, FONT_KEY, FONT_OPTIONS } from './font-loader.js';
-import { $, esc, parseInvoiceDate, todayLocalISO } from './helpers.js';
-import { CURRENT_LANG, INVOICE_LANG, setInvoiceLang, t } from './i18n.js';
+import { $, esc, todayLocalISO } from './helpers.js';
+import { formatUIDate, INVOICE_LANG, setInvoiceLang, t } from './i18n.js';
 import { dueDateFor } from './invoice.js';
 import { calcTotals } from './items.js';
 import { DEFAULT_LAYOUT, LAYOUTS } from './layouts.js';
@@ -97,7 +97,7 @@ export function updateDueDateUI() {
   const display = document.getElementById('dueDateDisplay');
   if (display) {
     const due = dueDateFor($('r_date').value);
-    display.textContent = '→ ' + parseInvoiceDate(due).toLocaleDateString(CURRENT_LANG);
+    display.textContent = '→ ' + formatUIDate(due);
   }
 }
 

@@ -35,6 +35,9 @@
   form has unsaved work, like New invoice and Duplicate last.
 - Backups use format 9 and include estimates, their settings and the
   terms. Older backups import as before.
+- Dates in the app use the same two-digit format everywhere
+  (06.12.2026), and key hints show Ctrl (Strg) instead of ⌘ outside
+  macOS.
 
 ## [2.3.0] - 2026-12-02
 

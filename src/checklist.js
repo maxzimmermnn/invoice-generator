@@ -1,9 +1,9 @@
 import { normalizeCountry } from './countries.js';
 import { collectEstimate } from './estimate-editor.js';
 import { DEFAULT_FONT_KEY, fontCharacterSet, FONT_OPTIONS, isFontDecodable } from './font-loader.js';
-import { $, esc, isValidIBAN, nullishToString, parseInvoiceDate, pdfText } from './helpers.js';
+import { $, esc, isValidIBAN, nullishToString, pdfText } from './helpers.js';
 import { findNumberConflict } from './history.js';
-import { CURRENT_LANG, t } from './i18n.js';
+import { formatUIDate, t } from './i18n.js';
 import { collectInvoice } from './invoice.js';
 import { layer } from './layers.js';
 import { openSellerMenu, startSellerEdit } from './seller.js';
@@ -89,7 +89,7 @@ export function problemText(p) {
 function formatSnapDate(snap) {
   const iso = snap.date || (Number.isFinite(snap.ts) ? new Date(snap.ts).toISOString().slice(0, 10) : '');
   if (!iso) return '—';
-  try { return parseInvoiceDate(iso).toLocaleDateString(CURRENT_LANG); } catch { return iso; }
+  return formatUIDate(iso);
 }
 
 function printedTexts(doc) {

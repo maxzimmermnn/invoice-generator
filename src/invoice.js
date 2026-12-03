@@ -4,9 +4,9 @@ import { applyDueDays, setDueDays, setInvoiceFont, setInvoiceLayout, storedDueDa
 import { detachEstimate, flushEstimateSave, isEstimateOpen } from './estimate-editor.js';
 import { updateFilenamePreview } from './filename.js';
 import { FONT_OPTIONS } from './font-loader.js';
-import { $, isPlainObject, nullishToString, parseInvoiceDate, todayLocalISO } from './helpers.js';
+import { $, isPlainObject, nullishToString, todayLocalISO } from './helpers.js';
 import { applyHistorySnapshot, latestExportedSnapshot } from './history.js';
-import { CURRENT_LANG, effectiveInvoiceLang, INVOICE_LANG, setInvoiceLang, t } from './i18n.js';
+import { effectiveInvoiceLang, formatUIDate, INVOICE_LANG, setInvoiceLang, t } from './i18n.js';
 import { refreshInlineValidation } from './inline-validation.js';
 import { addItem, calcTotals, itemAmount, renderItems } from './items.js';
 import { LAYOUTS } from './layouts.js';
@@ -26,6 +26,7 @@ const BUYER_FIELD_IDS = {
 
 let _estimateRef = null;
 let _stash = null;
+let _exportedSig = null;
 let _discardAction = null;
 
 const invoiceItems = () => state.items.map(({ optional, ...it }) => ({ ...it }));
@@ -72,8 +73,7 @@ function renderEstimateRefUI() {
   if (banner) {
     banner.hidden = !_estimateRef;
     if (_estimateRef) {
-      const d = parseInvoiceDate(_estimateRef.date);
-      const date = Number.isNaN(d.getTime()) ? _estimateRef.date : d.toLocaleDateString(CURRENT_LANG);
+      const date = formatUIDate(_estimateRef.date);
       $('invoiceEstimateRefText').textContent = t('invoice_estimate_ref', { number: _estimateRef.number, date });
     }
   }
@@ -266,6 +266,25 @@ export async function applyInvoiceDraft(draft) {
 export function isInvoiceDirty() {
   if (isEstimateOpen()) return _stash ? draftIsDirty(_stash) : false;
   return draftIsDirty(captureInvoiceDraft());
+}
+
+function currentInvoiceDraft() {
+  return isEstimateOpen() ? _stash : captureInvoiceDraft();
+}
+
+export function markInvoiceExported() {
+  _exportedSig = JSON.stringify(captureInvoiceDraft());
+}
+
+export function hasUnexportedInvoiceWork() {
+  if (!isInvoiceDirty()) return false;
+  const d = currentInvoiceDraft();
+  return !d || JSON.stringify(d) !== _exportedSig;
+}
+
+export function invoiceDraftDefaults() {
+  const d = currentInvoiceDraft() || captureInvoiceDraft();
+  return { currency: d.currency, mode: d.mode, font: d.font, layout: d.layout, invoiceLang: d.invoiceLang };
 }
 
 export function invoiceDraftSummary() {

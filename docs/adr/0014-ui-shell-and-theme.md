@@ -25,3 +25,7 @@
 ### Type
 
 Tracking and leading change with size, never one value for all. Display sizes (18 px+) tighten, titles (14–16 px) barely do, and body text stays at 0. Uppercase captions go the other way: the smaller, the wider (0.05em at 9–10 px, 0.04em at 11 px, 0.03em at 12.5 px). Values stay modest because Plex Sans isn't bundled, so on macOS headings render in SF, which applies its own optical tracking.
+
+### Dates in the interface
+
+The interface shows dates as `formatUIDate()` (i18n.js): two-digit day and month in the UI language's order (de `06.12.2026`, fr `06/12/2026`, en `06/12/2026`, British order, since the documents are European), so Home, the history, statistics and the editor agree with each other and with the PDF's `dd.mm.yyyy`. Date inputs stay native.

@@ -15,7 +15,7 @@ This record holds the data model, storage keys, status rules, public functions a
 
 History snapshots are immutable records of something that was exported. An estimate is edited after it was sent (a new date, a reworded option), so it lives in its own list and is **autosaved** while it is edited, like the boilerplate texts: debounced (800 ms) on input, flushed before export, before leaving the editor, before the invoice language changes and on `pagehide`.
 
-A new estimate is **not stored until its first edit**. "New estimate" shows a numbered, unsaved draft. Leaving it untouched leaves nothing behind in the list, and its number is not used up.
+A new estimate is **not stored until its first edit**. "New estimate" shows a numbered, unsaved draft. Leaving it untouched leaves nothing behind in the list, and its number is not used up. Its currency, tax mode, font, layout and language come from the invoice draft (the stash while another estimate is open, `invoiceDraftDefaults()`), never from the estimate that happens to be in the form.
 
 ### 2. Data model (`v: 1`)
 
@@ -84,7 +84,7 @@ draft ──PDF export──▶ sent ──manual──▶ accepted | declined
 | `erechnung:terms_on_invoices:v1` | `'true' \| 'false'`, default false |
 
 - Every write to `estimates:v1` is **read-modify-write by id**: `saveEstimate()` re-reads the stored list, replaces or inserts the one estimate and writes it back. Two tabs editing two different estimates can't overwrite each other; the same estimate in two tabs is last-writer-wins.
-- **Cross-tab:** estimates.js listens for `storage` on the estimate keys, reloads `state.estimates` and notifies `onEstimatesChange()` subscribers (Home re-renders). The estimate open in the editor is not reloaded underneath the user; their next autosave wins.
+- **Cross-tab:** estimates.js listens for `storage` on the estimate keys, reloads `state.estimates` and notifies `onEstimatesChange()` subscribers (Home re-renders). The estimate open in the editor is not reloaded underneath the user; their next autosave wins. If the open estimate was deleted elsewhere, the autosave stops instead of bringing it back, and an error toast says so once, with **Restore** to store it again as it is in the editor (with the next free number if its own was taken meanwhile).
 - Existing keys keep their schema. History snapshots only gain **optional** fields (below), so no version bump: older versions ignore them.
 - **Backup format 9** adds the optional sections `estimates`, `estimate_counter`, `estimate_number_pattern`, `estimate_valid_days`, `estimate_texts`, `estimate_text_presets`, `estimate_filename`, `terms`, `terms_on_invoices`. As with every later section (ADR 6), a backup without them leaves the current values untouched, so a format-8 backup imports exactly as before. Estimates go through `sanitizeEstimates()`, which also drops repeated ids; the staged summary lists the number of estimates.
 - **Restoring closes the open estimate first** (ADR 18 Consequences): its autosave is flushed, the invoice draft comes back from the stash (the invoice editor is shown if the editor was up), and only then does the restore write into the form. The restored record wins, and the invoice number is refilled after the stash, not before.

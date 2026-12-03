@@ -114,10 +114,10 @@ Du hast bereits ein gestaltetes PDF, etwa aus InDesign? „XML einbetten…“ r
 
 - 0 — Zur Startseite
 - E — Neuer Kostenvoranschlag
-- ⌘/Strg + Enter — In einer Rechnung: PDF erstellen. In einem Kostenvoranschlag: KV als PDF. Auf der Startseite nichts.
+- ⌘/Strg + Enter — Im Editor: PDF erstellen, für die Rechnung wie für den Kostenvoranschlag. Auf der Startseite nichts.
 - ⌘ + D auf dem Mac, Strg + D sonst — Letzte exportierte Rechnung duplizieren und im Rechnungseditor öffnen. Enthält die Rechnung ungesicherte Eingaben, wird vorher nachgefragt.
 - ⌘/Strg + Z — Solange eine Meldung „Rückgängig“ anbietet (nach dem Löschen eines Kostenvoranschlags): rückgängig machen. In einem Textfeld macht es wie gewohnt das Tippen rückgängig.
-- 1 / 2 / 3 — Im Editor: zu Käufer / Positionen / Rechnungsdaten (im Kostenvoranschlag: KV-Daten) springen
+- 1 / 2 / 3 — Im Editor: zu Käufer / Positionen / Rechnungsdaten (im Kostenvoranschlag: Angaben) springen
 - ? — Diese Hilfe öffnen
 - Esc — Obersten Dialog, Menü oder Panel schließen, oder eine offene Rückfrage abbrechen. Esc verlässt den Editor nie: Dafür gibt es 0 oder „Start“ im Titel.
 - ↑ / ↓ im ⋯-Menü eines Kostenvoranschlags auf der Startseite — Zwischen den Einträgen wechseln; Tab oder Esc schließt es

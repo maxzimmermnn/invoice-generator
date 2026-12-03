@@ -18,7 +18,7 @@
   color: var(--text);
 }
 
-.head-title { min-width: 0; display: flex; align-items: center; min-height: 34px; }
+.head-title { flex: 1 1 12rem; min-width: 0; display: flex; align-items: center; min-height: 34px; }
 .app-head h1.app-title:focus { outline: none; }
 .app-head h1.app-title:focus-visible { outline: 2px solid var(--accent-fg); outline-offset: 4px; border-radius: 4px; }
 

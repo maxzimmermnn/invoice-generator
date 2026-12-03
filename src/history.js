@@ -2,8 +2,8 @@ import { applyBuyer, buyerByName, renderBuyerNamesMemory, renderRecentCustomerCh
 import { applyDueDays, setInvoiceFont, storedDueDays, setInvoiceLayout, updateDeliveryPeriodUI, updateSummaryValues } from './details.js';
 import { updateFilenamePreview } from './filename.js';
 import { FONT_OPTIONS } from './font-loader.js';
-import { $, currencySymbol, esc, isFiniteNum, isPlainObject, nullishToString, parseInvoiceDate, todayLocalISO } from './helpers.js';
-import { CURRENT_LANG, setInvoiceLang, t } from './i18n.js';
+import { $, currencySymbol, esc, isFiniteNum, isPlainObject, nullishToString, todayLocalISO } from './helpers.js';
+import { formatUIDate, setInvoiceLang, t } from './i18n.js';
 import { clearEstimateRef, requestReplaceInvoice, setInvoiceUsageRights } from './invoice.js';
 import { calcTotals, itemAmount, renderItems, updateItemsFreshHint } from './items.js';
 import { LAYOUTS } from './layouts.js';
@@ -274,7 +274,7 @@ export function renderHistoryPicker() {
   const formatTotal = (n, currency) => `${fmt(n)} ${currencySymbol(currency)}`.trim();
   const formatDate = (iso) => {
     if (!iso) return '';
-    try { return parseInvoiceDate(iso).toLocaleDateString(CURRENT_LANG); } catch { return iso; }
+    return formatUIDate(iso);
   };
   for (const { snap: e, idx: i } of filtered) {
     const li = document.createElement('li');
