@@ -37,6 +37,10 @@
   --track-caps-sm: 0.04em;
   --track-caps-md: 0.03em;
 
+  --field-h-underline: 2.375rem;
+  --field-h-box: 2.25rem;
+  --field-h-box-sm: 2.125rem;
+
   --spring-damping: 1;
   --spring-response: 0.35;
   --spring-response-fast: 0.25;

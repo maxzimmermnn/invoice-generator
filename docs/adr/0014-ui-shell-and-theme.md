@@ -29,3 +29,7 @@ Tracking and leading change with size, never one value for all. Display sizes (1
 ### Dates in the interface
 
 The interface shows dates as `formatUIDate()` (i18n.js): two-digit day and month in the UI language's order (de `06.12.2026`, fr `06/12/2026`, en `06/12/2026`, British order, since the documents are European), so Home, the history, statistics and the editor agree with each other and with the PDF's `dd.mm.yyyy`. Date inputs stay native.
+
+### Field heights
+
+Fields that can stand next to each other have a fixed height instead of padding plus line height: `--field-h-underline` (38 px) for the underline fields (`.u-field input/select`, `.u-input`), `--field-h-box` for boxed fields (`.input-box`, `.select-box`, the modal grid) and `--field-h-box-sm` for the seller and onboarding grid. A date input's height otherwise comes from the engine: WebKit pads `::-webkit-datetime-edit` and its fields wrapper, so a date field ended up 2–3 px taller than the text field beside it and its underline sat lower. Those pseudo-elements get `padding: 0`, and `::-webkit-date-and-time-value` loses its margin and inherits the text alignment. Rows of fields (`.field-cols`, the grids' labels) align to the bottom, so the lines stay level when one label wraps to two lines.

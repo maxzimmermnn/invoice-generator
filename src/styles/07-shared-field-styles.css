@@ -16,9 +16,11 @@
   gap: 5px;
   min-width: 0;
 }
-.u-field input, .u-input {
+.u-field input, .u-field select, .u-input {
   font-size: 0.875rem;
-  padding: 9px 0;
+  height: var(--field-h-underline);
+  line-height: 1.25rem;
+  padding: 0;
   border: none;
   border-bottom: 1.5px solid var(--field-border);
   background: transparent;
@@ -28,11 +30,21 @@
 }
 input[type="date"] { color-scheme: light; }
 [data-theme="dark"] input[type="date"] { color-scheme: dark; }
+input[type="date"]::-webkit-datetime-edit,
+input[type="date"]::-webkit-datetime-edit-fields-wrapper {
+  padding: 0;
+  line-height: inherit;
+}
+input[type="date"]::-webkit-date-and-time-value {
+  margin: 0;
+  text-align: inherit;
+}
 
 .s-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
 .select-box, .input-box {
   font-size: 0.8125rem;
-  padding: 9px 10px;
+  height: var(--field-h-box);
+  padding: 0 10px;
   border: 1px solid var(--field-border);
   border-radius: 7px;
   color: var(--text);
@@ -52,7 +64,7 @@ select.select-box { color: var(--text-muted); }
   max-width: 220px;
 }
 
-.field-cols { display: flex; gap: 16px; }
+.field-cols { display: flex; gap: 16px; align-items: flex-end; }
 .field-cols .col-1 { flex: 1; }
 .field-cols .col-2 { flex: 2; }
 

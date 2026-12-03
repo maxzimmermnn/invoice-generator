@@ -101,6 +101,7 @@
 .menu-grid label {
   display: flex;
   flex-direction: column;
+  justify-content: flex-end;
   gap: 5px;
   flex: 1 1 100%;
 }
@@ -117,7 +118,8 @@
 }
 .menu-grid input {
   font-size: 0.8125rem;
-  padding: 7px 9px;
+  height: var(--field-h-box-sm);
+  padding: 0 9px;
   border: 1px solid var(--field-border);
   border-radius: 6px;
   background: var(--card);
