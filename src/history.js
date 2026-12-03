@@ -13,6 +13,7 @@ import { COUNTER_KEY, HISTORY_ENABLED_KEY, HISTORY_KEY, HISTORY_LIMIT, state } f
 import { filterByPeriod } from './stats.js';
 import { store } from './storage.js';
 import { flushBoilerplateSave } from './texts.js';
+import { isExportedSnapshot, sanitizePayment, snapshotKey, trimHistory } from './receivables.js';
 import { toast } from './toast.js';
 import { fmt } from './utils.js';
 
@@ -30,12 +31,48 @@ export function notifyHistoryChange() {
   }
 }
 
+function readStoredHistory() {
+  try {
+    const v = store.get(HISTORY_KEY);
+    return v ? sanitizeHistory(JSON.parse(v)) : null;
+  } catch (e) {
+    console.warn('[erechnung] Failed to read history:', e?.message || e);
+    return null;
+  }
+}
+
 export async function setSnapshotPayment(key, payment) {
-  return { ok: false, previous: null };
+  const [result] = await setSnapshotPayments([{ key, payment }]);
+  return { ok: result.ok, previous: result.previous };
 }
 
 export async function setSnapshotPayments(changes) {
-  return [];
+  const list = readStoredHistory() ?? state.history.slice();
+  const results = [];
+  for (const change of Array.isArray(changes) ? changes : []) {
+    const key = change?.key;
+    const idx = list.findIndex(s => snapshotKey(s) === key);
+    if (idx < 0) { results.push({ key, previous: null, ok: false }); continue; }
+    const snap = list[idx];
+    const previous = snap.payment ? structuredClone(snap.payment) : null;
+    const wanted = change.payment ?? null;
+    const next = wanted === null ? null : sanitizePayment(wanted, snap);
+    if (wanted !== null && !next) { results.push({ key, previous, ok: false }); continue; }
+    const updated = { ...snap };
+    setOptional(updated, 'payment', next);
+    list[idx] = updated;
+    results.push({ key, previous, ok: true });
+  }
+  if (!results.some(r => r.ok)) return results;
+  const before = state.history;
+  state.history = list;
+  if (!(await persistHistory())) {
+    state.history = before;
+    return results.map(r => ({ ...r, ok: false }));
+  }
+  renderHistoryPicker();
+  notifyHistoryChange();
+  return results;
 }
 
 const SNAPSHOT_AMOUNT_FIELDS = ['net', 'tax'];
@@ -78,6 +115,7 @@ export function sanitizeHistoryEntry(h) {
   setOptional(out, 'estimateRef', sanitizeEstimateRef(h.estimateRef));
   setOptional(out.form, 'estimateRef', sanitizeEstimateRef(h.form.estimateRef));
   setOptional(out.form, 'usageRights', typeof h.form.usageRights === 'string' && h.form.usageRights ? h.form.usageRights : null);
+  setOptional(out, 'payment', sanitizePayment(h.payment, out));
   return out;
 }
 
@@ -191,18 +229,24 @@ export async function recordHistoryEntry(invoice, mode = 'exported') {
       && buyerKey(s.buyerName ?? s.form?.buyer?.name) === buyer)
     : -1;
   if (existing >= 0) {
+    const replaced = state.history[existing];
+    const kept = sanitizePayment(replaced.payment, replaced);
+    if (isExportedSnapshot(snap)) {
+      if (kept) snap.payment = kept;
+      else if (!isExportedSnapshot(replaced)) snap.payment = { status: 'open' };
+    }
     state.history[existing] = snap;
   } else {
+    if (isExportedSnapshot(snap)) snap.payment = { status: 'open' };
     state.history.unshift(snap);
-    if (state.history.length > HISTORY_LIMIT) {
-      state.history.length = HISTORY_LIMIT;
-    }
+    state.history = trimHistory(state.history, HISTORY_LIMIT, todayLocalISO());
   }
   await persistHistory();
   renderHistoryPicker();
   renderBuyerNamesMemory();
   updateDuplicateLastVisibility();
   updateItemsFreshHint();
+  notifyHistoryChange();
 }
 
 const historyFilter = { search: '', period: 'all' };
@@ -430,6 +474,7 @@ async function deleteHistoryEntry(idx) {
   renderBuyerNamesMemory();
   updateDuplicateLastVisibility();
   updateItemsFreshHint();
+  notifyHistoryChange();
   toast(t('msg_history_deleted'), 'ok');
 }
 
@@ -441,6 +486,7 @@ async function clearAllHistory() {
   renderBuyerNamesMemory();
   updateDuplicateLastVisibility();
   updateItemsFreshHint();
+  notifyHistoryChange();
   toast(t('msg_history_cleared'), 'ok');
 }
 
@@ -465,6 +511,7 @@ async function syncFromOtherTab(e) {
     updateHistoryCountLabel();
     renderBuyerNamesMemory();
     updateDuplicateLastVisibility();
+    notifyHistoryChange();
   }
   if (all || e.key === NUMBER_PATTERN_KEY) {
     const field = $('r_number_pattern');
@@ -507,5 +554,6 @@ export function setupHistory() {
   $('historyEnable').addEventListener('change', async (e) => {
     state.historyEnabled = e.target.checked;
     await persistHistoryEnabled();
+    notifyHistoryChange();
   });
 }

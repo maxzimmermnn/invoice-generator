@@ -6,7 +6,7 @@ import { ESTIMATE_VALID_DAY_OPTIONS, listEstimates, reloadEstimates, replaceEsti
 import { FILENAME_KEY, loadEstimateFilenamePattern, migrateLegacyFilenameTokens, updateFilenamePreview } from './filename.js';
 import { FONT_KEY, FONT_OPTIONS } from './font-loader.js';
 import { $, esc, isFiniteNum, isPlainObject, normalizeVatId, nullishToString, todayLocalISO } from './helpers.js';
-import { persistHistory, persistHistoryEnabled, sanitizeHistory, updateDuplicateLastVisibility } from './history.js';
+import { notifyHistoryChange, persistHistory, persistHistoryEnabled, sanitizeHistory, updateDuplicateLastVisibility } from './history.js';
 import { effectiveInvoiceLang, INVOICE_LANG_KEY, LANG_KEY, setInvoiceLang, setLang, t, THEME_KEY } from './i18n.js';
 import { openInvoiceEditor, releaseEstimate } from './invoice.js';
 import { updateItemsFreshHint } from './items.js';
@@ -437,6 +437,7 @@ async function applyBackupPayload(payload, issues) {
       const cb = document.getElementById('historyEnable');
       if (cb) cb.checked = state.historyEnabled;
     }
+    if (Array.isArray(payload.history) || typeof payload.history_enabled === 'boolean') notifyHistoryChange();
     if (typeof payload.number_pattern === 'string' && payload.number_pattern) {
       store.set(NUMBER_PATTERN_KEY, payload.number_pattern);
       const inp = $('r_number_pattern');
