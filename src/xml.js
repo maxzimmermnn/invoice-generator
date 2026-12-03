@@ -88,6 +88,12 @@ export function buildXML(invoice = collectInvoice()) {
         <ram:TypeCode>1</ram:TypeCode>
       </ram:SpecifiedTradeSettlementPaymentMeans>`;
 
+  const estimateNumber = invoice.estimateRef?.number;
+  const sellerOrderXML = estimateNumber ? `
+      <ram:SellerOrderReferencedDocument>
+        <ram:IssuerAssignedID>${xmlEsc(estimateNumber)}</ram:IssuerAssignedID>
+      </ram:SellerOrderReferencedDocument>` : '';
+
   const notesXML = (mode !== 'S' || note) ? `
     <ram:IncludedNote>
       <ram:Content>${xmlEsc([note, reverseChargeNote].filter(Boolean).join(' · '))}</ram:Content>
@@ -163,7 +169,7 @@ export function buildXML(invoice = collectInvoice()) {
         <ram:SpecifiedTaxRegistration>
           <ram:ID schemeID="VA">${xmlEsc(normalizeVatId(buyer.vat))}</ram:ID>
         </ram:SpecifiedTaxRegistration>` : ''}
-      </ram:BuyerTradeParty>
+      </ram:BuyerTradeParty>${sellerOrderXML}
     </ram:ApplicableHeaderTradeAgreement>
     <ram:ApplicableHeaderTradeDelivery>
       <ram:ActualDeliverySupplyChainEvent>

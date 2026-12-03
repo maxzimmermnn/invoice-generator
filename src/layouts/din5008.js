@@ -1,6 +1,10 @@
 import { fmt, round2 } from '../utils.js';
 import { makeDrawKit } from '../pdf.js';
-import { shrinkToFit, measureItemLines, paginateItems } from './shared.js';
+import {
+  shrinkToFit, measureItemLines, paginateItems,
+  buildItemFlow, drawEstimateRefLine, drawOptionsHeader, drawDepositLine,
+  drawUsageRights, drawAcceptanceBlock, measureTermsPages, drawTermsPages,
+} from './shared.js';
 
 export async function renderInvoiceDIN5008(pdfDoc, ctx) {
   const kit = makeDrawKit(pdfDoc, ctx.fonts);
@@ -8,7 +12,9 @@ export async function renderInvoiceDIN5008(pdfDoc, ctx) {
           widthAt, wrapText, drawText, drawTextRight, drawTextCenter, drawRule, newPage, measure } = kit;
   const { seller, buyer, items, totals, mode, number, date, delivery, deliveryEnd,
           currencySym, project, category, intro, paymentNote, greeting,
-          signature, footnote, fmtDate, fmtMoney, countryName: cn, tInvoice: tI } = ctx;
+          signature, footnote, fmtDate, fmtMoney, countryName: cn, tInvoice: tI,
+          docType, docLabel, validUntil, optionalItems, closing, acceptanceBlock } = ctx;
+  const isEstimate = docType === 'estimate';
 
   const mm = (n) => n * 2.83464567;
   const M_L = mm(25);
@@ -45,8 +51,11 @@ export async function renderInvoiceDIN5008(pdfDoc, ctx) {
   let y = PAGE_H - mm(52);
   for (const ln of recipientLines) { drawText(ln, M_L, y, mono, SIZE); y -= LINE; }
 
-  const infoLabelX = M_L + mm(110);
   const infoValueX = M_L + mm(125);
+  const infoLabelX = isEstimate
+    ? Math.min(M_L + mm(110), infoValueX - mm(2) - Math.max(...[tI('pdf_no'), tI('pdf_date'), tI('pdf_service'), tI('pdf_valid_until'), tI('pdf_vat_id_label')]
+      .map(lbl => widthAt(lbl, mono, SIZE_SMALL))))
+    : M_L + mm(110);
   let infoY = PAGE_H - mm(52);
   const drawInfo = (label, value) => {
     if (!value) return;
@@ -61,12 +70,14 @@ export async function renderInvoiceDIN5008(pdfDoc, ctx) {
       ? `${fmtDate(delivery)} \u2013 ${fmtDate(deliveryEnd)}` : fmtDate(delivery);
     drawInfo(tI('pdf_service'), svc);
   }
+  if (isEstimate && validUntil) drawInfo(tI('pdf_valid_until'), fmtDate(validUntil));
   if (seller.vat) drawInfo(tI('pdf_vat_id_label'), seller.vat);
 
   y = PAGE_H - mm(98);
+  const numberLabel = isEstimate ? tI('pdf_doc_title_estimate') : tI('pdf_no');
   const subject = project
-    ? (number ? `${tI('pdf_no')} ${number}: ${project}` : project)
-    : (number ? `${tI('pdf_no')} ${number}` : tI('pdf_invoice_label'));
+    ? (number ? `${numberLabel} ${number}: ${project}` : project)
+    : (number ? `${numberLabel} ${number}` : docLabel);
   for (const ln of wrapText(subject, monoBold, SIZE_TITLE, contentW)) {
     drawText(ln, M_L, y, monoBold, SIZE_TITLE); y -= LINE * 1.4;
   }
@@ -74,6 +85,10 @@ export async function renderInvoiceDIN5008(pdfDoc, ctx) {
     for (const ln of wrapText(`${tI('pdf_buyer_vat_id_label')}: ${buyer.vat}`, mono, 9, contentW)) {
       drawText(ln, M_L, y, mono, 9); y -= LINE * 0.85;
     }
+    y -= LINE * 0.55;
+  }
+  if (ctx.estimateRef) {
+    y = drawEstimateRefLine(ctx, kit, { x: M_L, y, maxWidth: contentW, font: mono, size: 9, lineHeight: LINE * 0.85 });
     y -= LINE * 0.55;
   }
   y -= LINE * 0.5;
@@ -85,7 +100,14 @@ export async function renderInvoiceDIN5008(pdfDoc, ctx) {
   if (category) { drawText(category, M_L, y, monoBold, SIZE); y -= LINE * 1.4; }
 
   const descWidthFor = (it) => cPriceRight - widthAt(fmtMoney(Number(it.price) || 0), mono, SIZE) - descX - mm(6);
-  const itemUnits = items.map(it => measureItemLines(it, mono, SIZE, descWidthFor(it), wrapText) * LINE);
+  const optionsHeaderAt = (yy) => drawOptionsHeader(ctx, kit, {
+    x: M_L, right: colRight, y: yy, label: tI('pdf_options'),
+    labelFont: monoBold, labelSize: SIZE, noteFont: mono, noteSize: SIZE_SMALL, color: SOFT,
+    lineHeight: LINE * 0.8, gapBefore: LINE * 0.6, gapAfter: LINE * 1.2, rule: { offset: LINE * 0.4, thickness: 0.3 },
+  });
+  const optionsHeaderH = optionalItems.length ? -measure(() => optionsHeaderAt(0)) : 0;
+  const { flow, heights: itemUnits } = buildItemFlow(items, optionalItems,
+    it => measureItemLines(it, mono, SIZE, descWidthFor(it), wrapText) * LINE, optionsHeaderH);
 
   const FOOTER_TOP = mm(20) + LINE * 1.5;
   const PAGE_NUM_RESERVE = LINE * 0.7;
@@ -98,8 +120,16 @@ export async function renderInvoiceDIN5008(pdfDoc, ctx) {
   const midPageBudget = midTop + tableSpace(midTop) - BOTTOM_LIMIT;
   const closingHeight = -measure(() => drawClosingBlock(0));
 
-  const pages = paginateItems(items, itemUnits, firstPageBudget, midPageBudget, closingHeight);
-  const totalPages = pages.length;
+  const pages = paginateItems(flow, itemUnits, firstPageBudget, midPageBudget, closingHeight);
+  let termsPageNo = pages.length;
+  const termsOpts = {
+    x: M_L, width: contentW, top: midTop, bottom: BOTTOM_LIMIT,
+    title: tI('pdf_terms_title'), titleFont: monoBold, titleSize: SIZE_TITLE,
+    titleLineHeight: LINE * 1.4, titleGap: LINE * 0.5,
+    font: mono, size: 8, lineHeight: 10,
+    beginPage: () => { newPage(); drawMiniHeader(); drawPageFooter(++termsPageNo); },
+  };
+  const totalPages = pages.length + measureTermsPages(ctx, kit, termsOpts);
 
   function drawTableHeader(yStart) {
     drawText('Pos.', M_L, yStart, mono, SIZE, SOFT);
@@ -113,15 +143,16 @@ export async function renderInvoiceDIN5008(pdfDoc, ctx) {
     return yy;
   }
 
-  function drawItems(pageItems, yStart, indexFrom) {
+  function drawItems(entries, yStart) {
     let yy = yStart;
-    for (let i = 0; i < pageItems.length; i++) {
-      const it = pageItems[i];
+    for (const entry of entries) {
+      if (entry.head) yy = optionsHeaderAt(yy);
+      const it = entry.item;
       const qty = Number(it.qty) || 0;
       const price = Number(it.price) || 0;
       const lineTotal = round2(qty * price);
       const descLines = wrapText(it.desc || '', mono, SIZE, descWidthFor(it));
-      drawTextRight(String(indexFrom + i + 1), cPosRight, yy, mono, SIZE, SOFT);
+      drawTextRight(String(entry.pos), cPosRight, yy, mono, SIZE, SOFT);
       drawText(descLines[0] || '', descX, yy, mono, SIZE);
       drawTextRight(String(qty % 1 === 0 ? qty : fmt(qty)), cAmountRight, yy, mono, SIZE);
       drawTextRight(fmtMoney(price), cPriceRight, yy, mono, SIZE);
@@ -166,7 +197,7 @@ export async function renderInvoiceDIN5008(pdfDoc, ctx) {
 
   function drawMiniHeader() {
     let yy = MINI_HEADER_TOP;
-    const left = number ? `${tI('pdf_invoice_label')} ${number}` : tI('pdf_invoice_label');
+    const left = number ? `${docLabel} ${number}` : docLabel;
     drawText(left, M_L, yy, monoBold, SIZE);
     const cont = tI('pdf_continued');
     if (buyer.name) {
@@ -199,10 +230,24 @@ export async function renderInvoiceDIN5008(pdfDoc, ctx) {
     yy -= LINE;
     drawTextRight(tI('pdf_grand_total') + ':', totalLabelX, yy, monoBold, SIZE);
     drawTextRight(fmtMoney(totals.grand), cTotalRight, yy, monoBold, SIZE);
+    yy = drawDepositLine(ctx, { y: yy, drawRow: (label, value, rowY) => {
+      const yRow = rowY - LINE;
+      drawTextRight(label + ':', totalLabelX, yRow, mono, SIZE);
+      drawTextRight(value, cTotalRight, yRow, mono, SIZE);
+      return yRow;
+    } });
     yy -= LINE * 2;
 
     if (mode !== 'S') {
       drawText(tI('pdf_vat_' + mode), M_L, yy, monoBold, SIZE); yy -= LINE * 1.4;
+    }
+    if (ctx.usageRights) {
+      yy = drawUsageRights(ctx, kit, {
+        x: M_L, y: yy, width: contentW, title: tI('pdf_usage_rights'),
+        titleFont: monoBold, titleSize: SIZE - 1, titleGap: LINE,
+        font: mono, size: SIZE - 1, lineHeight: LINE_TIGHT,
+      });
+      yy -= LINE * 0.6;
     }
     if (footnote) {
       for (const ln of wrapText(footnote, mono, SIZE - 1, contentW)) { drawText(ln, M_L, yy, mono, SIZE - 1, SOFT); yy -= LINE_TIGHT; }
@@ -212,15 +257,26 @@ export async function renderInvoiceDIN5008(pdfDoc, ctx) {
       for (const ln of wrapText(paymentNote, mono, SIZE, contentW)) { drawText(ln, M_L, yy, mono, SIZE); yy -= LINE; }
       yy -= LINE * 0.8;
     }
+    if (closing) {
+      for (const ln of wrapText(closing, mono, SIZE, contentW)) { drawText(ln, M_L, yy, mono, SIZE); yy -= LINE; }
+      yy -= LINE * 0.8;
+    }
     if (greeting)  { drawText(greeting,  M_L, yy, mono, SIZE); yy -= LINE * 1.4; }
     if (signature) { drawText(signature, M_L, yy, mono, SIZE); yy -= LINE; }
+    if (acceptanceBlock) {
+      yy = drawAcceptanceBlock(ctx, kit, {
+        x: M_L, y: yy - LINE * 1.6, width: contentW, title: tI('pdf_acceptance_title'),
+        titleFont: monoBold, titleSize: SIZE,
+        font: mono, size: SIZE - 1, color: SOFT, captionSize: SIZE_SMALL, lineHeight: LINE, signSpace: LINE * 2,
+      });
+    }
     return yy;
   }
 
   let pageY = y;
   pageY = drawTableHeader(pageY);
   if (pages[0].items.length > 0) {
-    pageY = drawItems(pages[0].items, pageY, pages[0].indexFrom);
+    pageY = drawItems(pages[0].items, pageY);
   }
   if (pages.length === 1) drawClosingBlock(drawTableEnd(pageY));
   drawPageFooter(1);
@@ -230,9 +286,10 @@ export async function renderInvoiceDIN5008(pdfDoc, ctx) {
     let yy = drawMiniHeader();
     yy = drawTableHeader(yy);
     if (pages[pi].items.length > 0) {
-      yy = drawItems(pages[pi].items, yy, pages[pi].indexFrom);
+      yy = drawItems(pages[pi].items, yy);
     }
     if (pi === pages.length - 1) drawClosingBlock(drawTableEnd(yy));
     drawPageFooter(pi + 1);
   }
+  drawTermsPages(ctx, kit, termsOpts);
 }
