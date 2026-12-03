@@ -42,6 +42,7 @@ const MODAL_CLOSERS = {
 const IS_MAC = /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent || '');
 
 let _activeTabKey = null;
+let _overflowOpenedAt = -Infinity;
 let _tabIndicator = null;
 const _panelMotion = {};
 
@@ -105,6 +106,7 @@ function isOverflowMenuOpen() {
 export function openOverflowMenu() {
   const toggle = document.getElementById('overflowToggle');
   if (!layer('overflowMenu').open) layer('overflowMenu').show();
+  _overflowOpenedAt = performance.now();
   toggle?.setAttribute('aria-expanded', 'true');
   closeSellerMenu();
 }
@@ -199,7 +201,8 @@ export function setupShell() {
     else openOverflowMenu();
   });
   document.addEventListener('click', (e) => {
-    if (isOverflowMenuOpen() && !e.target.closest('#overflowMenu') && !e.target.closest('#overflowToggle')) {
+    if (isOverflowMenuOpen() && _overflowOpenedAt < e.timeStamp
+        && !e.target.closest('#overflowMenu') && !e.target.closest('#overflowToggle')) {
       closeOverflowMenu();
     }
     if (isSellerMenuOpen() && !e.target.closest('#sellerMenu') && !e.target.closest('#sellerChip')) {

@@ -44,9 +44,10 @@
   --radius-full: 999px;
 
   --field-h-underline: 2.375rem;
-  --home-max: 1840px;
   --field-h-box: 2.25rem;
   --field-h-box-sm: 2.125rem;
+
+  --home-max: 1840px;
 
   --spring-damping: 1;
   --spring-response: 0.35;

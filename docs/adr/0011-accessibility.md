@@ -44,7 +44,7 @@ The tab row is a `div role="tablist"`, not `<nav>`: a navigation landmark that i
 - **Totals are announced on a debounce** (`#totalsAnnounce`, 900 ms), once and only if the total actually changed. The visible totals change on every keystroke, which is far too noisy for a live region. The first value after load is recorded silently so nobody hears "Total 0.00" on page load.
 - The PDF drop zone is `role="button"` with hand-wired Enter/Space, because a real `<button>` can't contain its `<div>`s.
 - The Validate run moves focus into the checklist so it is read out. The export path doesn't: there, focus goes to the offending field.
-- The "duplicate last invoice" entry (the ⋯ menu in the invoice editor, the tile on Home) dims when there is nothing to duplicate but stays clickable, so a click can explain why.
+- The "Duplicate last invoice" entry in the invoice editor's ⋯ menu dims when there is nothing to duplicate but stays clickable, so a click can explain why. On Home the tile footer "Duplicate last" is hidden instead: it names the invoice it would copy, and with none there is nothing to name.
 
 ### Contrast and target size
 
