@@ -4,6 +4,7 @@ import { t } from './i18n.js';
 import { COUNTER_KEY, ESTIMATE_COUNTER_KEY, ESTIMATE_NUMBER_PATTERN_KEY } from './state.js';
 import { store } from './storage.js';
 import { toast } from './toast.js';
+import { updateBreadcrumb } from './views.js';
 
 export const NUMBER_PATTERN_KEY = 'erechnung:number_pattern:v1';
 export const DEFAULT_NUMBER_PATTERN = '{yyyy}-{counter:5}';
@@ -97,6 +98,12 @@ export function highestCounterIn(numbers, pattern) {
 }
 
 export async function applyNextInvoiceNumber() {
+  await fillNextInvoiceNumber();
+  updateFilenamePreview();
+  updateBreadcrumb();
+}
+
+async function fillNextInvoiceNumber() {
   const current = $('r_number').value.trim();
   if (current) {
     const pattern = await getNumberPattern();
@@ -104,7 +111,6 @@ export async function applyNextInvoiceNumber() {
     if (matched && matched[1]) {
       const next = Math.max(parseInt(matched[1], 10), await getCounterValue()) + 1;
       $('r_number').value = resolveNumberPattern(pattern, next);
-      updateFilenamePreview();
       return;
     }
     const m = current.match(/^(.*?)(\d+)([^\d]*)$/);
@@ -112,12 +118,10 @@ export async function applyNextInvoiceNumber() {
       const [, prefix, num, suffix] = m;
       const next = String(parseInt(num, 10) + 1).padStart(num.length, '0');
       $('r_number').value = `${prefix}${next}${suffix}`;
-      updateFilenamePreview();
       return;
     }
   }
   $('r_number').value = await suggestNextNumber('invoice');
-  updateFilenamePreview();
 }
 
 export async function recordNumber(num, series = 'invoice') {

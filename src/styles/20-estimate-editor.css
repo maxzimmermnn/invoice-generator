@@ -1,6 +1,3 @@
-#appCard:not([data-doctype="estimate"]) .estimate-only,
-#appCard[data-doctype="estimate"] .invoice-only { display: none !important; }
-
 .invoice-numbering,
 .est-section { display: flex; flex-direction: column; gap: 12px; }
 

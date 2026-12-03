@@ -1,6 +1,6 @@
 import { ensureBuyerIds, renderBuyerNamesMemory, renderBuyerPicker } from './buyers.js';
 import { downloadBlob, IS_DESKTOP } from './desktop.js';
-import { applyDueDays, LAYOUT_KEY, setInvoiceFont, setInvoiceLayout } from './details.js';
+import { applyDueDays, LAYOUT_KEY, setInvoiceFont, setInvoiceLayout, storedDueDays } from './details.js';
 import { flushEstimateSave } from './estimate-editor.js';
 import { ESTIMATE_VALID_DAY_OPTIONS, listEstimates, reloadEstimates, replaceEstimates, sanitizeEstimates, setEstimateValidDays } from './estimates.js';
 import { FILENAME_KEY, loadEstimateFilenamePattern, migrateLegacyFilenameTokens, updateFilenamePreview } from './filename.js';
@@ -88,7 +88,7 @@ async function exportData() {
     preview_enabled: previewEnabled,
     text_presets: state.textPresets,
     selected_presets: state.selectedPreset,
-    due_days: state.dueDays,
+    due_days: storedDueDays(),
     preview_width: previewWidth > 0 ? previewWidth : null,
     ...estimateSections(),
   };

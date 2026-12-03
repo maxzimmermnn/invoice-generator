@@ -37,7 +37,7 @@ A new estimate is **not stored until its first edit**. "New estimate" shows a nu
   invoiceLang, font, layout,
   texts: { intro, closing, usageRights },
   terms,                    // snapshot of the T&C text in invoiceLang
-  attachTerms,              // default: true when that T&C text is not empty
+  attachTerms,              // default: true when that T&C text is not empty; switched on when the field is first filled
   acceptanceBlock,          // default true
   note,                     // internal, never printed
   invoices: [{ number, date, ts }],

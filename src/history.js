@@ -1,10 +1,10 @@
 import { applyBuyer, buyerByName, renderBuyerNamesMemory, renderRecentCustomerChips, updateBuyerActionUI, updateBuyerHistoryHint } from './buyers.js';
-import { applyDueDays, setInvoiceFont, setInvoiceLayout, updateDeliveryPeriodUI, updateSummaryValues } from './details.js';
+import { applyDueDays, setInvoiceFont, storedDueDays, setInvoiceLayout, updateDeliveryPeriodUI, updateSummaryValues } from './details.js';
 import { updateFilenamePreview } from './filename.js';
 import { FONT_OPTIONS } from './font-loader.js';
 import { $, currencySymbol, esc, isFiniteNum, isPlainObject, nullishToString, parseInvoiceDate, todayLocalISO } from './helpers.js';
 import { CURRENT_LANG, setInvoiceLang, t } from './i18n.js';
-import { clearEstimateRef, openInvoiceEditor } from './invoice.js';
+import { clearEstimateRef, requestReplaceInvoice, setInvoiceUsageRights } from './invoice.js';
 import { calcTotals, itemAmount, renderItems, updateItemsFreshHint } from './items.js';
 import { LAYOUTS } from './layouts.js';
 import { closeModal, openModal } from './modals.js';
@@ -15,7 +15,6 @@ import { store } from './storage.js';
 import { flushBoilerplateSave } from './texts.js';
 import { toast } from './toast.js';
 import { fmt } from './utils.js';
-import { currentDocType, currentView } from './views.js';
 
 const SNAPSHOT_TEXT_FIELDS = ['number', 'date', 'currency', 'buyerName'];
 const SNAPSHOT_AMOUNT_FIELDS = ['net', 'tax'];
@@ -358,6 +357,8 @@ export async function applyHistorySnapshot(snap) {
   if (f.layout && LAYOUTS[f.layout]) setInvoiceLayout(f.layout);
 
   clearEstimateRef();
+  setInvoiceUsageRights(f.usageRights ?? '');
+  state.dueDays = storedDueDays();
 
   $('r_number').value = '';
   $('r_date').value = todayLocalISO();
@@ -381,10 +382,11 @@ export async function cloneFromHistory(idx) {
     toast(t('msg_history_no_select'), 'err'); return;
   }
   const snap = state.history[idx];
-  if (currentView() !== 'editor' || currentDocType() !== 'invoice') await openInvoiceEditor();
-  await applyHistorySnapshot(snap);
   closeHistoryModal();
-  toast(snap.imported ? t('msg_history_clone_partial') : t('msg_history_cloned'), 'ok');
+  await requestReplaceInvoice(async () => {
+    await applyHistorySnapshot(snap);
+    toast(snap.imported ? t('msg_history_clone_partial') : t('msg_history_cloned'), 'ok');
+  });
 }
 
 export function latestExportedSnapshot() {

@@ -483,14 +483,24 @@ export function setupEstimateEditor() {
   $('est_deposit_value').addEventListener('input', calcTotals);
   $('r_currency').addEventListener('change', () => { if (_est) renderDepositField(); });
 
+  let termsBefore = '';
+  const attachWhenFirstFilled = () => {
+    const now = $('est_terms').value;
+    if (!termsBefore.trim() && now.trim()) $('est_attach_terms').checked = true;
+    termsBefore = now;
+  };
+  $('est_terms').addEventListener('focus', () => { termsBefore = $('est_terms').value; });
   $('est_terms').addEventListener('input', () => {
     if (!_est) return;
+    attachWhenFirstFilled();
     setTerms(effectiveInvoiceLang(), $('est_terms').value);
     refreshEstimateTermsState();
   });
   $('estTermsRefresh').addEventListener('click', () => {
     if (!_est) return;
+    termsBefore = $('est_terms').value;
     $('est_terms').value = getTerms(effectiveInvoiceLang());
+    attachWhenFirstFilled();
     refreshEstimateTermsState();
     $('est_terms').focus();
     schedulePreviewRender();
