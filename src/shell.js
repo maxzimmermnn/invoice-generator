@@ -15,6 +15,7 @@ import { closeModal, isModalOpen, topModal } from './modals.js';
 import { ElementMotion } from './motion.js';
 import { closeOnboarding } from './onboarding.js';
 import { closePastInvoiceModal } from './past-invoices.js';
+import { closeLegacyModal, closeReceivablesLayers, isReceivablesLayerOpen } from './receivables-view.js';
 import { closeSellerMenu, isSellerMenuOpen } from './seller.js';
 import { closeSettingsModal } from './settings.js';
 import { closeStatsModal, setStatsBuyerDrillDown, statsBuyerDrillDown } from './stats-view.js';
@@ -36,6 +37,7 @@ const MODAL_CLOSERS = {
   historyModal: () => closeHistoryModal(),
   settingsModal: () => closeSettingsModal(),
   convertSheet: () => closeConvertSheet(),
+  recvLegacyModal: () => closeLegacyModal(),
 };
 const IS_MAC = /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent || '');
 
@@ -218,6 +220,7 @@ export function setupShell() {
       }
       if (isValidatePopoverOpen()) { closeValidatePopover(); return; }
       if (isEstimateRowMenuOpen()) { closeEstimateRowMenu({ restoreFocus: true }); return; }
+      if (closeReceivablesLayers({ restoreFocus: true })) return;
       if (isOverflowMenuOpen()) { closeOverflowMenu(); return; }
       if (isSellerMenuOpen()) { closeSellerMenu(); return; }
       if (resetNewInvoiceConfirm()) { $('newInvoice').focus(); return; }
@@ -240,7 +243,7 @@ export function setupShell() {
       if (runLatestToastAction()) e.preventDefault();
       return;
     }
-    if (isTyping || mod || e.altKey || isModalOpen() || isEstimateRowMenuOpen()) return;
+    if (isTyping || mod || e.altKey || isModalOpen() || isEstimateRowMenuOpen() || isReceivablesLayerOpen()) return;
     if (e.key === '?') {
       e.preventDefault();
       openHelpModal();

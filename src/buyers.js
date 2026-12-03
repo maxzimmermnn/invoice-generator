@@ -1,8 +1,12 @@
+import { onDayChange } from './day.js';
+import { storedDueDays } from './details.js';
 import { updateFilenamePreview } from './filename.js';
-import { $, currencySymbol, esc, normalizeVatId, nullishToString, parseInvoiceDate } from './helpers.js';
+import { $, currencySymbol, esc, normalizeVatId, nullishToString, parseInvoiceDate, todayLocalISO } from './helpers.js';
+import { onHistoryChange } from './history.js';
 import { t } from './i18n.js';
 import { refreshInlineValidation } from './inline-validation.js';
 import { schedulePreviewRender } from './preview.js';
+import { buyerReceivables } from './receivables.js';
 import { BUYERS_KEY, state } from './state.js';
 import { store } from './storage.js';
 import { toast } from './toast.js';
@@ -235,13 +239,25 @@ export function updateBuyerHistoryHint() {
   } else {
     tpl = t('buyer_history_hint_n_days');
   }
-  hint.textContent = tpl
+  const base = tpl
     .replace('{number}', num)
     .replace('{days}', String(daysAgo))
     .replace('{total}', totalStr);
+  const recv = buyerReceivablesText(name);
+  hint.textContent = recv ? `${base} · ${recv}` : base;
+}
+
+function buyerReceivablesText(name) {
+  const { open, overdue } = buyerReceivables(state.history || [], name, todayLocalISO(), { dueDays: storedDueDays() }) || {};
+  if (!(open > 0)) return '';
+  const parts = [open === 1 ? t('buyer_recv_open_one') : t('buyer_recv_open', { n: String(open) })];
+  if (overdue > 0) parts.push(t('buyer_recv_overdue', { n: String(overdue) }));
+  return parts.join(', ');
 }
 
 export function setupBuyers() {
+  onHistoryChange(updateBuyerHistoryHint);
+  onDayChange(updateBuyerHistoryHint);
   $('buyerPicker').addEventListener('change', (e) => {
     const buyer = buyerById(e.target.value);
     if (buyer) applyBuyer(buyer);

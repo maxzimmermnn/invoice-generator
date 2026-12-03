@@ -218,6 +218,10 @@
             <dd id="homeStatCount"></dd>
           </div>
           <div class="home-stat">
+            <dt data-i18n="home_stat_overdue"></dt>
+            <dd id="homeStatOverdue"></dd>
+          </div>
+          <div class="home-stat">
             <dt data-i18n="home_stat_open_estimates"></dt>
             <dd id="homeStatOpenEstimates"></dd>
           </div>
@@ -227,6 +231,53 @@
           </div>
         </dl>
         <p id="homeStatsCurrencyNote" class="home-stat-note" hidden></p>
+      </section>
+
+      <section id="homeReceivables" class="home-section home-receivables" aria-labelledby="homeReceivablesTitle">
+        <div class="home-section-head">
+          <h2 id="homeReceivablesTitle" class="home-h2" tabindex="-1" data-i18n="recv_title"></h2>
+        </div>
+        <p id="recvHistoryOff" class="recv-note" data-i18n="recv_history_off" hidden></p>
+        <div id="recvSummary" class="recv-summary" hidden></div>
+        <div id="recvLegacy" class="recv-legacy" role="group" aria-labelledby="recvLegacyTitle" hidden>
+          <div class="recv-legacy-text">
+            <h3 id="recvLegacyTitle" class="recv-legacy-title"></h3>
+            <p class="recv-legacy-body" data-i18n="recv_legacy_body"></p>
+          </div>
+          <div class="recv-legacy-controls">
+            <label class="recv-legacy-cutoff" for="recvLegacyCutoff" data-i18n="recv_legacy_cutoff_label"></label>
+            <div class="recv-legacy-actions">
+              <input type="date" id="recvLegacyCutoff" class="input-box">
+              <button id="recvLegacyApply" class="btn-accent" type="button" data-i18n="recv_legacy_apply"></button>
+              <button id="recvLegacyReview" class="btn-outline" type="button" data-i18n="recv_legacy_review"></button>
+              <button id="recvLegacyLater" class="link-muted" type="button" data-i18n="recv_legacy_later"></button>
+            </div>
+          </div>
+        </div>
+        <div class="recv-list-head">
+          <div id="recvFilter" class="home-filter" role="group" data-i18n-aria-label="aria_recv_filter">
+            <button type="button" data-filter="open" aria-pressed="true"><span data-i18n="recv_filter_open"></span> <span class="home-filter-count"></span></button>
+            <button type="button" data-filter="overdue" aria-pressed="false"><span data-i18n="recv_filter_overdue"></span> <span class="home-filter-count"></span></button>
+            <button type="button" data-filter="paid" aria-pressed="false"><span data-i18n="recv_filter_paid"></span> <span class="home-filter-count"></span></button>
+          </div>
+        </div>
+        <div class="home-table" id="recvTable">
+          <div class="home-table-head recv-grid" aria-hidden="true">
+            <div data-i18n="th_number"></div>
+            <div data-i18n="th_buyer"></div>
+            <div class="num" data-i18n="th_total_col"></div>
+            <div data-i18n="recv_col_due"></div>
+            <div></div>
+          </div>
+          <ul id="recvList" class="home-list" role="list"></ul>
+        </div>
+        <div id="recvEmpty" class="empty-state home-empty" hidden>
+          <h3 id="recvEmptyTitle" tabindex="-1"></h3>
+          <p id="recvEmptyBody"></p>
+        </div>
+        <div class="home-more">
+          <button id="recvAll" class="link-accent" type="button" hidden></button>
+        </div>
       </section>
 
       <section class="home-section home-estimates" aria-labelledby="homeEstimatesTitle">
@@ -295,6 +346,23 @@
     <button type="button" class="row-menu-item" role="menuitem" tabindex="-1" data-menu="duplicate" data-i18n="est_menu_duplicate"></button>
     <button type="button" class="row-menu-item" role="menuitem" tabindex="-1" data-menu="pdf" data-i18n="est_menu_pdf"></button>
     <button type="button" class="row-menu-item row-menu-danger" role="menuitem" tabindex="-1" data-menu="delete" data-i18n="est_menu_delete"></button>
+  </div>
+
+  <div id="recvRowMenu" class="row-menu home-only" role="menu" hidden>
+    <button type="button" class="row-menu-item" role="menuitem" tabindex="-1" data-menu="void" data-i18n="recv_menu_void"></button>
+    <button type="button" class="row-menu-item" role="menuitem" tabindex="-1" data-menu="reopen" data-i18n="recv_menu_reopen"></button>
+  </div>
+
+  <div id="recvPaidPopover" class="recv-popover home-only" role="dialog" aria-labelledby="recvPaidTitle" aria-describedby="recvPaidSub" hidden>
+    <h3 id="recvPaidTitle" class="recv-popover-title" data-i18n="recv_paid_title"></h3>
+    <p id="recvPaidSub" class="recv-popover-sub"></p>
+    <label class="mini-label" for="recvPaidDate" data-i18n="recv_paid_date"></label>
+    <input type="date" id="recvPaidDate" class="input-box" aria-describedby="recvPaidError">
+    <p id="recvPaidError" class="field-error recv-popover-error" role="alert" hidden></p>
+    <div class="recv-popover-actions">
+      <button id="recvPaidCancel" class="link-muted" type="button" data-i18n="btn_cancel"></button>
+      <button id="recvPaidConfirm" class="btn-accent" type="button" data-i18n="recv_paid_confirm"></button>
+    </div>
   </div>
 
   <div class="tabs" id="tabs" role="tablist">
@@ -937,6 +1005,14 @@
         <option value="last_month" data-i18n="stats_period_last_month"></option>
         <option value="last_year" data-i18n="stats_period_last_year"></option>
       </select>
+      <select id="historyPayFilter" class="select-sm" data-i18n-aria-label="aria_history_pay_filter">
+        <option value="all" selected data-i18n="history_pay_all"></option>
+        <option value="open" data-i18n="pay_status_open"></option>
+        <option value="overdue" data-i18n="pay_status_overdue"></option>
+        <option value="paid" data-i18n="pay_status_paid"></option>
+        <option value="void" data-i18n="pay_status_void"></option>
+        <option value="unknown" data-i18n="pay_status_unknown"></option>
+      </select>
     </div>
 
     <div class="history-table">
@@ -1277,6 +1353,24 @@
       <div class="filename-preview" id="setEstPatternPreview" aria-live="polite"></div>
       <p class="note-small" data-i18n="settings_est_pattern_hint"></p>
     </section>
+  </div>
+</div>
+
+<div class="modal" id="recvLegacyModal" hidden>
+  <div class="modal-content recv-legacy-modal-content">
+    <div class="modal-head">
+      <h2 id="recvLegacyModalTitle" data-i18n="recv_legacy_modal_title"></h2>
+      <button id="recvLegacyClose" class="modal-x" type="button" data-i18n-aria-label="aria_close">✕</button>
+    </div>
+    <p class="modal-intro" data-i18n="recv_legacy_modal_hint"></p>
+    <div class="recv-legacy-tools">
+      <button id="recvLegacyAll" class="link-accent" type="button"></button>
+    </div>
+    <ul class="convert-item-list recv-legacy-list" id="recvLegacyList" role="list"></ul>
+    <div class="modal-actions">
+      <button id="recvLegacyCancel" class="btn-outline" type="button" data-i18n="btn_cancel"></button>
+      <button id="recvLegacySave" class="btn-accent" type="button" data-i18n="recv_legacy_save"></button>
+    </div>
   </div>
 </div>
 

@@ -1,3 +1,5 @@
+import { onDayChange } from './day.js';
+import { storedDueDays } from './details.js';
 import { newEstimate, openEstimate, startInvoiceFromEstimate } from './estimate-editor.js';
 import {
   deleteEstimate, duplicateEstimate, effectiveStatus, estimateTotals, filterEstimates, getEstimate,
@@ -6,7 +8,8 @@ import {
 import { exportEstimatePDF } from './export.js';
 import { $, currencySymbol, esc, parseInvoiceDate, todayLocalISO } from './helpers.js';
 import {
-  applyHistorySnapshot, getSnapshotStatus, latestExportedSnapshot, openHistoryModal, snapshotSearchHaystack,
+  applyHistorySnapshot, getSnapshotStatus, latestExportedSnapshot, onHistoryChange, openHistoryModal, presetHistoryFilter,
+  snapshotSearchHaystack,
 } from './history.js';
 import { computeHomeStats } from './home-stats.js';
 import { CURRENT_LANG, formatUIDate, t } from './i18n.js';
@@ -15,6 +18,8 @@ import {
   requestReplaceInvoice,
 } from './invoice.js';
 import { layer } from './layers.js';
+import { computeReceivables } from './receivables.js';
+import { closeReceivablesLayers, renderReceivables } from './receivables-view.js';
 import { HISTORY_KEY, state } from './state.js';
 import { openStatsModal } from './stats-view.js';
 import { toast } from './toast.js';
@@ -208,6 +213,9 @@ export function renderHomeStats() {
   $('homeStatCount').textContent = String(s.count);
   $('homeStatOpenEstimates').textContent = money(s.openEstimatesNet, s.currency);
   $('homeStatAcceptRate').textContent = s.acceptRate === null ? '—' : percent(s.acceptRate);
+  const recv = computeReceivables(state.history || [], todayLocalISO(), { dueDays: storedDueDays() });
+  const overdue = (recv.currencies || []).find(c => c.currency === s.currency);
+  $('homeStatOverdue').textContent = money(overdue ? overdue.overdueSum : 0, s.currency);
   $('homeStatAcceptHint').textContent = s.decided
     ? t('home_stat_accept_hint', { accepted: String(s.accepted), decided: String(s.decided) })
     : '';
@@ -218,6 +226,7 @@ export function renderHomeStats() {
 
 export function renderHome() {
   renderQuickActions();
+  renderReceivables();
   renderEstimateList();
   renderHomeHistory();
   renderHomeStats();
@@ -405,12 +414,7 @@ function loadSnapshot(snap, from) {
 }
 
 function openAllHistory() {
-  const search = $('historySearch');
-  const query = $('homeHistorySearch').value;
-  if (search && search.value !== query) {
-    search.value = query;
-    search.dispatchEvent(new Event('input', { bubbles: true }));
-  }
+  presetHistoryFilter({ search: $('homeHistorySearch').value, payment: 'all' });
   openHistoryModal();
 }
 
@@ -454,7 +458,14 @@ export function setupHome() {
 
   onViewChange((view) => {
     closeEstimateRowMenu();
+    closeReceivablesLayers();
     if (view === 'home') renderHome();
+  });
+  onHistoryChange(() => {
+    if (currentView() === 'home') renderHome();
+  });
+  onDayChange(() => {
+    if (currentView() === 'home') renderHome();
   });
   onEstimatesChange(() => {
     if (currentView() === 'home') refreshEstimates();

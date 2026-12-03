@@ -1,6 +1,7 @@
 import { setupBackup } from './backup.js';
 import { loadBuyers, renderBuyerPicker, setupBuyers, updateBuyerHistoryHint } from './buyers.js';
 import { setupChecklist } from './checklist.js';
+import { setupDay } from './day.js';
 import { IS_DESKTOP, setupDesktopShell } from './desktop.js';
 import { applyDueDays, loadDueDays, loadInvoiceSettings, renderLayoutSegment, setupDetails, updateDeliveryPeriodUI, updateSummaryValues } from './details.js';
 import { setupEstimateEditor } from './estimate-editor.js';
@@ -21,6 +22,7 @@ import { setupModals } from './modals.js';
 import { applyNextInvoiceNumber, setupNumbering, updateSuggestNumberChipPreview } from './numbering.js';
 import { openOnboarding, setupOnboarding } from './onboarding.js';
 import { setupPastInvoices } from './past-invoices.js';
+import { setupReceivables } from './receivables-view.js';
 import { loadPreviewEnabled, schedulePreviewRender, setupPreviewListeners } from './preview.js';
 import { isSellerConfigured, loadSeller, setupSeller, updateSellerChip } from './seller.js';
 import { setupSettings } from './settings.js';
@@ -91,6 +93,7 @@ async function init() {
 }
 
 setupI18n();
+setupDay();
 setupSeller();
 setupExport();
 setupLayers();
@@ -115,6 +118,7 @@ setupStatsView();
 setupYoy();
 setupNumbering();
 setupFilename();
+setupReceivables();
 setupHome();
 init().catch(err => {
   console.error('Init failed:', err);
