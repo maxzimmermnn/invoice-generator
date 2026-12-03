@@ -37,7 +37,14 @@
   --track-caps-sm: 0.04em;
   --track-caps-md: 0.03em;
 
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-full: 999px;
+
   --field-h-underline: 2.375rem;
+  --home-max: 1840px;
   --field-h-box: 2.25rem;
   --field-h-box-sm: 2.125rem;
 

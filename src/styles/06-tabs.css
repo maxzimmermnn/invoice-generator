@@ -36,7 +36,7 @@
   pointer-events: none;
 }
 
-.tab-panels { grid-row: 4 / 6; min-height: 0; overflow-y: auto; }
+.tab-panels { grid-row: 3 / 5; min-height: 0; overflow-y: auto; }
 .tab-panel { padding: 24px 30px calc(24px + var(--action-bar-h, 74px)); }
 .tab-panels:focus, .tab-panel:focus { outline: none; }
 .panel-inner { display: flex; flex-direction: column; gap: 16px; }

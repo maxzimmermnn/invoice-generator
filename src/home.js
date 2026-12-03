@@ -1,6 +1,6 @@
 import { onDayChange } from './day.js';
 import { storedDueDays } from './details.js';
-import { newEstimate, openEstimate, startInvoiceFromEstimate } from './estimate-editor.js';
+import { newEstimate, openEstimate, openEstimateId, startInvoiceFromEstimate } from './estimate-editor.js';
 import {
   deleteEstimate, duplicateEstimate, effectiveStatus, estimateTotals, filterEstimates, getEstimate,
   isExpiringSoon, listEstimates, onEstimatesChange, restoreEstimate, setEstimateStatus,
@@ -60,19 +60,29 @@ function homeButton(key) {
   return $('homeView')?.querySelector(`[data-return-key="${CSS.escape(key)}"]`) || null;
 }
 
+function tileMeta(number, buyer) {
+  return [number || t('crumb_untitled'), buyer].filter(Boolean).join(' · ');
+}
+
+function heldEstimateDraft() {
+  const id = openEstimateId();
+  const est = id ? getEstimate(id) : null;
+  return est && effectiveStatus(est) === 'draft' ? est : null;
+}
+
 function renderQuickActions() {
-  const dup = $('homeDuplicateLast');
-  if (dup) dup.setAttribute('aria-disabled', String(!latestExportedSnapshot()));
-  const resume = $('homeResumeDraft');
-  if (!resume) return;
+  const snap = latestExportedSnapshot();
+  $('homeDuplicateLast').hidden = !snap;
+  if (snap) $('homeDuplicateHint').textContent = tileMeta(snap.number, snap.buyerName);
   const dirty = hasUnexportedInvoiceWork();
-  resume.hidden = !dirty;
-  if (!dirty) return;
-  const { number, buyerName } = invoiceDraftSummary() || {};
-  $('homeResumeHint').textContent = t('home_resume_hint', {
-    number: number || t('crumb_untitled'),
-    buyer: buyerName || '—',
-  });
+  $('homeResumeDraft').hidden = !dirty;
+  if (dirty) {
+    const { number, buyerName } = invoiceDraftSummary() || {};
+    $('homeResumeHint').textContent = tileMeta(number, buyerName);
+  }
+  const est = heldEstimateDraft();
+  $('homeResumeEstimate').hidden = !est;
+  if (est) $('homeResumeEstimateHint').textContent = tileMeta(est.number, est.buyer?.name);
 }
 
 function validityCell(estimate, status, today) {
@@ -424,6 +434,10 @@ export function setupHome() {
   $('estimateEmptyCta').addEventListener('click', (e) => newEstimate({ from: e.currentTarget }));
   $('homeDuplicateLast').addEventListener('click', (e) => requestDuplicateLast({ from: e.currentTarget }));
   $('homeResumeDraft').addEventListener('click', (e) => openInvoiceEditor({ from: e.currentTarget }));
+  $('homeResumeEstimate').addEventListener('click', (e) => {
+    const id = openEstimateId();
+    if (id) openEstimate(id, { from: e.currentTarget });
+  });
   $('homeStatsDetails').addEventListener('click', openStatsModal);
   $('homeHistoryAll').addEventListener('click', openAllHistory);
   $('homeHistorySearch').addEventListener('input', renderHomeHistory);

@@ -24,7 +24,7 @@
 
 .preview-card {
   background: var(--card);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   box-shadow: 0 1px 2px rgba(0,0,0,0.06);
   flex: 1;
   min-height: 0;

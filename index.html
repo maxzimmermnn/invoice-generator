@@ -45,7 +45,90 @@
     <div class="head-actions">
       <button id="previewToggle" class="btn-icon preview-toggle editor-only" type="button"
               aria-pressed="true" data-i18n-title="aria_preview_toggle" data-i18n-aria-label="aria_preview_toggle">◎</button>
+      <button id="sellerChip" class="seller-chip" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="sellerMenu">
+        <span class="avatar" id="sellerAvatar" aria-hidden="true">–</span>
+        <span class="seller-chip-label" id="sellerChipLabel" aria-hidden="true"><span class="seller-chip-name" id="sellerChipName"></span><span class="seller-chip-vat" id="sellerChipVat"></span></span>
+        <span class="caret" aria-hidden="true">⌄</span>
+      </button>
       <button id="overflowToggle" class="btn-icon" type="button" aria-haspopup="true" aria-expanded="false" data-i18n-aria-label="aria_more_menu">⋯</button>
+
+      <div class="seller-menu" id="sellerMenu" hidden>
+        <div id="sellerRead">
+          <div class="seller-menu-head">
+            <span class="avatar avatar-lg" id="sellerAvatarLg" aria-hidden="true">–</span>
+            <div>
+              <div class="seller-menu-name" id="sellerReadName"></div>
+              <div class="seller-menu-name2" id="sellerReadName2" hidden></div>
+              <div class="seller-menu-caption" data-i18n="seller_profile_caption"></div>
+            </div>
+          </div>
+          <div class="seller-kv">
+            <div><span data-i18n="f_vat_short"></span><b id="sellerReadVat"></b></div>
+            <div><span data-i18n="f_country"></span><b id="sellerReadCountry"></b></div>
+            <div><span data-i18n="f_email"></span><b id="sellerReadEmail"></b></div>
+            <div><span data-i18n="f_phone"></span><b id="sellerReadPhone"></b></div>
+            <div><span data-i18n="f_iban"></span><b id="sellerReadIban"></b></div>
+            <div><span data-i18n="f_bic"></span><b id="sellerReadBic"></b></div>
+          </div>
+          <div class="seller-menu-actions">
+            <button id="sellerEditBtn" class="btn-accent-soft" type="button" data-i18n="btn_edit"></button>
+            <button id="sellerRerunBtn" class="btn-panel" type="button" data-i18n="btn_rerun_setup"></button>
+          </div>
+        </div>
+
+        <div id="sellerEdit" hidden>
+          <div class="seller-menu-name" data-i18n="seller_edit_title"></div>
+          <div class="menu-grid">
+            <label class="full"><span data-i18n="f_company"></span>
+              <input type="text" id="s_name" autocomplete="off">
+            </label>
+            <label class="full"><span data-i18n="f_company2"></span>
+              <input type="text" id="s_name2" autocomplete="off">
+            </label>
+            <label class="half"><span data-i18n="f_vat_short"></span>
+              <input type="text" id="s_vat" autocomplete="off">
+            </label>
+            <label class="half"><span data-i18n="f_country"></span>
+              <input type="text" id="s_country" value="DE" maxlength="3" autocomplete="off">
+            </label>
+            <label class="full"><span data-i18n="f_address"></span>
+              <input type="text" id="s_line1" autocomplete="off">
+            </label>
+            <label class="half"><span data-i18n="f_zip"></span>
+              <input type="text" id="s_zip" autocomplete="off">
+            </label>
+            <label class="half"><span data-i18n="f_city"></span>
+              <input type="text" id="s_city" autocomplete="off">
+            </label>
+            <label class="half"><span data-i18n="f_email"></span>
+              <input type="email" id="s_email" autocomplete="off">
+            </label>
+            <label class="half"><span data-i18n="f_phone"></span>
+              <input type="text" id="s_phone" autocomplete="off">
+            </label>
+            <label class="half wide">
+              <span class="label-with-tip">
+                <span data-i18n="f_iban"></span>
+                <button type="button" class="tooltip-btn" data-tip-key="tip_iban" data-i18n-aria-label="aria_tooltip_open">?</button>
+              </span>
+              <input type="text" id="s_iban" autocomplete="off">
+            </label>
+            <label class="half narrow"><span data-i18n="f_bic"></span>
+              <input type="text" id="s_bic" autocomplete="off">
+            </label>
+            <label class="half"><span data-i18n="f_bank"></span>
+              <input type="text" id="s_bank" autocomplete="off">
+            </label>
+            <label class="half"><span data-i18n="f_siret"></span>
+              <input type="text" id="s_siret" autocomplete="off" data-i18n-placeholder="f_siret_placeholder">
+            </label>
+          </div>
+          <div class="seller-menu-actions right">
+            <button id="sellerCancelBtn" class="btn-outline" type="button" data-i18n="btn_cancel"></button>
+            <button id="saveSeller" class="btn-accent" type="button" data-i18n="btn_save"></button>
+          </div>
+        </div>
+      </div>
 
       <div class="overflow-menu" id="overflowMenu" hidden>
         <div class="menu-doc editor-only invoice-only">
@@ -82,120 +165,46 @@
     </div>
   </header>
 
-  <div class="seller-row">
-    <button id="sellerChip" class="seller-chip" type="button" aria-haspopup="true" aria-expanded="false">
-      <span class="avatar" id="sellerAvatar" aria-hidden="true">–</span>
-      <span class="seller-chip-label" id="sellerChipLabel"></span>
-      <span class="caret" aria-hidden="true">⌄</span>
-    </button>
-
-    <div class="seller-menu" id="sellerMenu" hidden>
-      <div id="sellerRead">
-        <div class="seller-menu-head">
-          <span class="avatar avatar-lg" id="sellerAvatarLg" aria-hidden="true">–</span>
-          <div>
-            <div class="seller-menu-name" id="sellerReadName"></div>
-            <div class="seller-menu-name2" id="sellerReadName2" hidden></div>
-            <div class="seller-menu-caption" data-i18n="seller_profile_caption"></div>
-          </div>
-        </div>
-        <div class="seller-kv">
-          <div><span data-i18n="f_vat_short"></span><b id="sellerReadVat"></b></div>
-          <div><span data-i18n="f_country"></span><b id="sellerReadCountry"></b></div>
-          <div><span data-i18n="f_email"></span><b id="sellerReadEmail"></b></div>
-          <div><span data-i18n="f_phone"></span><b id="sellerReadPhone"></b></div>
-          <div><span data-i18n="f_iban"></span><b id="sellerReadIban"></b></div>
-          <div><span data-i18n="f_bic"></span><b id="sellerReadBic"></b></div>
-        </div>
-        <div class="seller-menu-actions">
-          <button id="sellerEditBtn" class="btn-accent-soft" type="button" data-i18n="btn_edit"></button>
-          <button id="sellerRerunBtn" class="btn-panel" type="button" data-i18n="btn_rerun_setup"></button>
-        </div>
-      </div>
-
-      <div id="sellerEdit" hidden>
-        <div class="seller-menu-name" data-i18n="seller_edit_title"></div>
-        <div class="menu-grid">
-          <label class="full"><span data-i18n="f_company"></span>
-            <input type="text" id="s_name" autocomplete="off">
-          </label>
-          <label class="full"><span data-i18n="f_company2"></span>
-            <input type="text" id="s_name2" autocomplete="off">
-          </label>
-          <label class="half"><span data-i18n="f_vat_short"></span>
-            <input type="text" id="s_vat" autocomplete="off">
-          </label>
-          <label class="half"><span data-i18n="f_country"></span>
-            <input type="text" id="s_country" value="DE" maxlength="3" autocomplete="off">
-          </label>
-          <label class="full"><span data-i18n="f_address"></span>
-            <input type="text" id="s_line1" autocomplete="off">
-          </label>
-          <label class="half"><span data-i18n="f_zip"></span>
-            <input type="text" id="s_zip" autocomplete="off">
-          </label>
-          <label class="half"><span data-i18n="f_city"></span>
-            <input type="text" id="s_city" autocomplete="off">
-          </label>
-          <label class="half"><span data-i18n="f_email"></span>
-            <input type="email" id="s_email" autocomplete="off">
-          </label>
-          <label class="half"><span data-i18n="f_phone"></span>
-            <input type="text" id="s_phone" autocomplete="off">
-          </label>
-          <label class="half wide">
-            <span class="label-with-tip">
-              <span data-i18n="f_iban"></span>
-              <button type="button" class="tooltip-btn" data-tip-key="tip_iban" data-i18n-aria-label="aria_tooltip_open">?</button>
-            </span>
-            <input type="text" id="s_iban" autocomplete="off">
-          </label>
-          <label class="half narrow"><span data-i18n="f_bic"></span>
-            <input type="text" id="s_bic" autocomplete="off">
-          </label>
-          <label class="half"><span data-i18n="f_bank"></span>
-            <input type="text" id="s_bank" autocomplete="off">
-          </label>
-          <label class="half"><span data-i18n="f_siret"></span>
-            <input type="text" id="s_siret" autocomplete="off" data-i18n-placeholder="f_siret_placeholder">
-          </label>
-        </div>
-        <div class="seller-menu-actions right">
-          <button id="sellerCancelBtn" class="btn-outline" type="button" data-i18n="btn_cancel"></button>
-          <button id="saveSeller" class="btn-accent" type="button" data-i18n="btn_save"></button>
-        </div>
-      </div>
-    </div>
-  </div>
-
   <section id="homeView" class="home-view home-only" tabindex="-1" data-i18n-aria-label="view_home">
     <div class="home-inner">
 
       <div class="home-start">
         <div class="home-tiles">
-          <button id="tileNewInvoice" class="home-tile" type="button" data-return-key="tile:invoice">
-            <span class="home-tile-mark" aria-hidden="true">+</span>
-            <span class="home-tile-text">
-              <span class="home-tile-title" data-i18n="home_tile_invoice_title"></span>
-              <span class="home-tile-body" data-i18n="home_tile_invoice_body"></span>
-            </span>
-          </button>
-          <button id="tileNewEstimate" class="home-tile" type="button" aria-keyshortcuts="e" data-return-key="tile:estimate">
-            <span class="home-tile-mark" aria-hidden="true">+</span>
-            <span class="home-tile-text">
-              <span class="home-tile-title"><span data-i18n="home_tile_estimate_title"></span> <kbd class="kbd-hint" data-i18n="kbd_new_estimate"></kbd></span>
-              <span class="home-tile-body" data-i18n="home_tile_estimate_body"></span>
-            </span>
-          </button>
-        </div>
-        <div class="home-quick">
-          <button id="homeDuplicateLast" class="btn-sm" type="button" data-return-key="quick:duplicate">
-            <span data-i18n="home_duplicate_last"></span> <kbd class="kbd-hint" data-kbd="D">⌘D</kbd>
-          </button>
-          <button id="homeResumeDraft" class="btn-sm home-resume" type="button" data-return-key="quick:resume" hidden>
-            <span data-i18n="home_resume_draft"></span>
-            <span id="homeResumeHint" class="home-resume-hint"></span>
-          </button>
+          <div class="home-tile" id="tileInvoice">
+            <button id="tileNewInvoice" class="home-tile-main" type="button" data-return-key="tile:invoice">
+              <span class="home-tile-mark" aria-hidden="true">+</span>
+              <span class="home-tile-text">
+                <span class="home-tile-title" data-i18n="home_tile_invoice_title"></span>
+                <span class="home-tile-body" data-i18n="home_tile_invoice_body"></span>
+              </span>
+            </button>
+            <div class="home-tile-foot">
+              <button id="homeDuplicateLast" class="home-tile-sub" type="button" data-return-key="quick:duplicate" hidden>
+                <span class="home-tile-sub-label" data-i18n="home_tile_duplicate"></span>
+                <span class="home-tile-sub-meta" id="homeDuplicateHint"></span>
+                <kbd class="kbd-hint" data-kbd="D">⌘D</kbd>
+              </button>
+              <button id="homeResumeDraft" class="home-tile-sub" type="button" data-return-key="quick:resume" hidden>
+                <span class="home-tile-sub-label" data-i18n="home_resume_draft"></span>
+                <span class="home-tile-sub-meta" id="homeResumeHint"></span>
+              </button>
+            </div>
+          </div>
+          <div class="home-tile" id="tileEstimate">
+            <button id="tileNewEstimate" class="home-tile-main" type="button" aria-keyshortcuts="e" data-return-key="tile:estimate">
+              <span class="home-tile-mark" aria-hidden="true">+</span>
+              <span class="home-tile-text">
+                <span class="home-tile-title"><span data-i18n="home_tile_estimate_title"></span> <kbd class="kbd-hint" data-i18n="kbd_new_estimate"></kbd></span>
+                <span class="home-tile-body" data-i18n="home_tile_estimate_body"></span>
+              </span>
+            </button>
+            <div class="home-tile-foot">
+              <button id="homeResumeEstimate" class="home-tile-sub" type="button" data-return-key="quick:resume-estimate" hidden>
+                <span class="home-tile-sub-label" data-i18n="home_resume_draft"></span>
+                <span class="home-tile-sub-meta" id="homeResumeEstimateHint"></span>
+              </button>
+            </div>
+          </div>
         </div>
       </div>
 

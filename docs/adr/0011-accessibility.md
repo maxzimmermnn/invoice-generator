@@ -32,6 +32,8 @@ The tab row is a `div role="tablist"`, not `<nav>`: a navigation landmark that i
 - The outgoing view is `inert` while it animates out, so Tab can't land in something that is fading away.
 - Row actions are real buttons. "Open" and "Create invoice" repeat on every row, so they carry `aria-describedby` pointing at the row's number; the ⋯ button has its own label with the number (`aria_est_row_menu`).
 - The row menu follows the menu pattern: `role="menu"`, the status entries are `menuitemradio` with `aria-checked`, the trigger has `aria-haspopup="menu"` / `aria-expanded` / `aria-controls`. Opening focuses the checked status (or the first entry), ↑/↓/Home/End move, Esc and Tab close it and return focus to the trigger.
+- The Home tiles have no nested buttons: one primary button per tile, stretched over the tile, and the footer actions (duplicate, resume) as separate buttons after it in the tab order ([ADR 18](0018-home-and-navigation.md)).
+- The seller chip's accessible name is always the full "name · VAT ID", also while the visible label is shortened to the avatar. Esc and the chip itself close the seller menu, and focus returns to the chip when it was inside the menu.
 - An Undo toast is a `role="status"` region with a real button. It stays 8 s instead of 2, and the timer pauses while the pointer is over it or focus is inside (WCAG 2.2.1).
 
 ### Labels and announcements

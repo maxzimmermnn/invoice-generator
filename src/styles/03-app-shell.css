@@ -16,7 +16,7 @@
   max-width: 2000px;
   min-height: 0;
   background: var(--card);
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   overflow: visible;
   box-shadow: var(--shadow-card);
   position: relative;
@@ -28,14 +28,14 @@
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
   border-right: 1px solid var(--border);
 }
 .form-col > * { grid-column: 1; }
 
-.form-col { border-radius: 14px 0 0 14px; }
-.preview-col { border-radius: 0 14px 14px 0; }
-.app-card.preview-off .form-col { border-right: none; border-radius: 14px; }
+.form-col { border-radius: var(--radius-lg) 0 0 var(--radius-lg); }
+.preview-col { border-radius: 0 var(--radius-lg) var(--radius-lg) 0; }
+.app-card.preview-off .form-col { border-right: none; border-radius: var(--radius-lg); }
 
 html.desktop { scrollbar-gutter: auto; background: var(--card); }
 html.desktop body { background: var(--card); }

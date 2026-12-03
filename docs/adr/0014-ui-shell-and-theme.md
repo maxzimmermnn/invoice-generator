@@ -33,3 +33,24 @@ The interface shows dates as `formatUIDate()` (i18n.js): two-digit day and month
 ### Field heights
 
 Fields that can stand next to each other have a fixed height instead of padding plus line height: `--field-h-underline` (38 px) for the underline fields (`.u-field input/select`, `.u-input`), `--field-h-box` for boxed fields (`.input-box`, `.select-box`, the modal grid) and `--field-h-box-sm` for the seller and onboarding grid. A date input's height otherwise comes from the engine: WebKit pads `::-webkit-datetime-edit` and its fields wrapper, so a date field ended up 2–3 px taller than the text field beside it and its underline sat lower. Those pseudo-elements get `padding: 0`, and `::-webkit-date-and-time-value` loses its margin and inherits the text alignment. Rows of fields (`.field-cols`, the grids' labels) align to the bottom, so the lines stay level when one label wraps to two lines.
+
+### Header row
+
+- One row, `align-items: center`, no wrapping: the title or breadcrumb on the left (`flex: 1 0 auto`, it never shrinks) and the actions on the right (`flex: 0 1 auto; min-width: 0`), so the actions absorb a lack of space.
+- The **seller chip** gives way in a fixed order: first the VAT ID goes (`chip-no-vat`), then the name ellipsizes, and once fewer than five characters' width would remain only the avatar is left (`chip-avatar-only`, 34 × 34 like the icon buttons). Pure CSS can't express "drop this part first when the row overflows" in both engines, so `fitSellerChip()` (seller.js) measures on a `ResizeObserver` of the header, the title and the breadcrumb's `<h1>`, and on every chip update. The chip's accessible name is always the full "name · VAT ID" (`aria-label`, the visible label is `aria-hidden`); while the chip is shortened the same text is its `title`.
+- The **seller menu** hangs from the chip, right-aligned to it. `placeSellerMenu()` sets its `right` from the chip's measured edge and clamps it to the window with an 8 px margin, and sets the `transform-origin` to the chip's centre (ADR 12). The `s_*` inputs stay in the menu (ADR 15).
+- On Home the header row takes the same width as Home's content (`--home-max`, centred), so the title and the actions line up with the tiles ([ADR 18](0018-home-and-navigation.md)).
+
+### Radii
+
+Five tokens in `01-theme-tokens.css`, by role, never by look:
+
+| Token | Value | For |
+| --- | --- | --- |
+| `--radius-xs` | 4 px | badges, status pills in tables, tags, inline code, focus outlines on headings |
+| `--radius-sm` | 6 px | buttons (also `btn-sm`, `btn-icon`), boxed inputs and textareas, chips (+14d, buyer chips, filters), menu entries, the seller chip |
+| `--radius-md` | 10 px | tiles, cards, tables, popovers, menus, banners, toasts, tooltips |
+| `--radius-lg` | 14 px | the app card and its columns, modals |
+| `--radius-full` | 999 px | only round things: avatar, switch, dots, the "?" button |
+
+A surface nested in another with padding gets the outer radius minus the padding, so the corners stay concentric: the filter segment is `calc(var(--radius-sm) + 2px)` around 2 px of padding, its buttons `--radius-sm`. Tiny marks derive from a token (`calc(var(--radius-xs) / 2)` for the aging swatches). `src/styles/` has no other `border-radius` value than a token, `0` or a calculation from tokens.

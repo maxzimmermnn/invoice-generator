@@ -77,7 +77,7 @@
   text-transform: uppercase;
   color: var(--text-muted);
   background: var(--panel);
-  border-radius: 5px;
+  border-radius: var(--radius-xs);
   padding: 2px 6px;
 }
 .convert-amount { flex: 0 0 auto; color: var(--text-muted); font-variant-numeric: tabular-nums; }

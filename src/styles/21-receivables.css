@@ -7,7 +7,7 @@
   color: var(--text-muted);
   background: var(--panel);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   padding: 9px 12px;
 }
 
@@ -25,7 +25,7 @@
   padding: 14px 16px;
   background: var(--panel);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
 }
 .recv-kpis {
   margin: 0;
@@ -56,7 +56,7 @@
   display: flex;
   gap: 2px;
   height: 8px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   overflow: hidden;
   background: var(--border);
 }
@@ -76,7 +76,7 @@
 }
 .recv-aging-legend li { display: contents; }
 .recv-bucket-value { text-align: right; white-space: nowrap; }
-.recv-swatch { width: 8px; height: 8px; border-radius: 2px; flex: 0 0 8px; }
+.recv-swatch { width: 8px; height: 8px; border-radius: calc(var(--radius-xs) / 2); flex: 0 0 8px; }
 .recv-bucket-label { color: var(--text-muted); }
 .recv-bucket-value { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
 
@@ -88,7 +88,7 @@
   padding: 14px 16px;
   background: var(--card);
   border: 1px solid var(--border-strong);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
 }
 .recv-legacy-text { display: flex; flex-direction: column; gap: 4px; }
 .recv-legacy-title {
@@ -144,7 +144,7 @@
   -webkit-backdrop-filter: var(--material-filter-menu);
   backdrop-filter: var(--material-filter-menu);
   border: 1px solid var(--border-strong);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   box-shadow: var(--shadow-menu);
   transform-origin: top right;
 }
@@ -169,7 +169,7 @@
 .recv-popover-error {
   margin: 0;
   padding: 4px 6px;
-  border-radius: 5px;
+  border-radius: var(--radius-xs);
   background: var(--card);
 }
 .recv-popover-actions {

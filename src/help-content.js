@@ -1,11 +1,11 @@
 export const HELP_TOPICS = {
   en: [
-    { id: 'start', title: 'Getting started', md: `Set up your seller profile once — it appears on every invoice you create. It lives behind the identity chip at the top of the form.
+    { id: 'start', title: 'Getting started', md: `Set up your seller profile once — it appears on every invoice you create. It lives behind the identity chip in the top right corner, next to the ⋯ menu.
 
 Pick a buyer (or add a new one), add line items, and hit Create PDF. The XML is embedded automatically for ZUGFeRD 2.3 / Factur-X (EN 16931 Comfort) compliance.
 
 Everything runs offline in your browser. All data stays in \`localStorage\`; nothing is uploaded anywhere.` },
-    { id: 'profiles', title: 'Seller & buyer profiles', md: `Your seller profile is a single business identity — edit it any time from the chip at the top of the form. Master data (address, VAT ID, IBAN, BIC, bank, optional SIRET) is stored locally.
+    { id: 'profiles', title: 'Seller & buyer profiles', md: `Your seller profile is a single business identity — edit it any time from the chip in the top right corner. Master data (address, VAT ID, IBAN, BIC, bank, optional SIRET) is stored locally.
 
 Buyers are saved as reusable profiles. Save, update, or delete them from the Buyer tab; recent customers appear as one-click chips. An optional second name line prints below the buyer name (BT-45), and the buyer reference / Leitweg-ID (BT-10) is required for German government clients. Optional buyer email and phone are saved with the customer, print in the buyer address block of the Modern and Typewriter layouts, and travel in the XML as the buyer contact group (BT-58 / BT-57). DIN 5008 leaves them off the page, because its recipient block is the envelope address field.
 
@@ -73,12 +73,12 @@ These keys work *inside* a line item, where the ones above stay out of the way:
 - Enter in the description, unit price or VAT field — insert a row below and jump to its description` },
   ],
   de: [
-    { id: 'start', title: 'Erste Schritte', md: `Lege dein Verkäuferprofil einmal an — es erscheint auf jeder Rechnung, die du erstellst. Du findest es hinter dem Identitäts-Chip oben im Formular.
+    { id: 'start', title: 'Erste Schritte', md: `Lege dein Verkäuferprofil einmal an — es erscheint auf jeder Rechnung, die du erstellst. Du findest es hinter dem Identitäts-Chip oben rechts, neben dem ⋯-Menü.
 
 Wähle einen Kunden (oder lege einen neuen an), erfasse die Positionen und klicke auf „PDF erstellen“. Das XML wird automatisch eingebettet, konform zu ZUGFeRD 2.3 / Factur-X (EN 16931 Comfort).
 
 Alles läuft offline in deinem Browser. Sämtliche Daten bleiben im \`localStorage\`; nichts wird irgendwohin hochgeladen.` },
-    { id: 'profiles', title: 'Verkäufer- & Kundenprofile', md: `Dein Verkäuferprofil ist eine einzelne Geschäftsidentität — bearbeite es jederzeit über den Chip oben im Formular. Die Stammdaten (Anschrift, USt-IdNr., IBAN, BIC, Bank, optionale SIRET) liegen lokal.
+    { id: 'profiles', title: 'Verkäufer- & Kundenprofile', md: `Dein Verkäuferprofil ist eine einzelne Geschäftsidentität — bearbeite es jederzeit über den Chip oben rechts. Die Stammdaten (Anschrift, USt-IdNr., IBAN, BIC, Bank, optionale SIRET) liegen lokal.
 
 Kunden werden als wiederverwendbare Profile gespeichert. Anlegen, aktualisieren und löschen kannst du sie im Tab „Käufer“; zuletzt genutzte Kunden erscheinen als Chips für einen Klick. Eine optionale zweite Namenszeile wird unter dem Käufernamen gedruckt (BT-45), und die Käuferreferenz bzw. Leitweg-ID (BT-10) ist für deutsche öffentliche Auftraggeber Pflicht. Optionale E-Mail und Telefonnummer des Käufers werden mit dem Kunden gespeichert, im Adressblock der Layouts „Modern“ und „Typewriter“ gedruckt und als Käufer-Kontaktgruppe ins XML übernommen (BT-58 / BT-57). DIN 5008 lässt sie auf dem Papier weg, weil dessen Empfängerblock das Anschriftenfeld für das Fensterkuvert ist.
 
@@ -146,12 +146,12 @@ Diese Tasten wirken *innerhalb* einer Position, wo die obigen sich zurückhalten
 - Enter in Beschreibung, Einzelpreis oder MwSt-Feld — fügt darunter eine Zeile ein und springt in deren Beschreibung` },
   ],
   fr: [
-    { id: 'start', title: 'Premiers pas', md: `Renseigne ton profil vendeur une seule fois — il apparaît sur chaque facture que tu crées. Il se trouve derrière la puce d'identité en haut du formulaire.
+    { id: 'start', title: 'Premiers pas', md: `Renseigne ton profil vendeur une seule fois — il apparaît sur chaque facture que tu crées. Il se trouve derrière la puce d'identité en haut à droite, à côté du menu ⋯.
 
 Choisis un client (ou ajoutes-en un), saisis les lignes, puis clique sur « Créer le PDF ». Le XML est intégré automatiquement, conformément à ZUGFeRD 2.3 / Factur-X (EN 16931 Comfort).
 
 Tout fonctionne hors ligne dans ton navigateur. Toutes les données restent dans le \`localStorage\` ; rien n'est envoyé nulle part.` },
-    { id: 'profiles', title: 'Profils vendeur & client', md: `Ton profil vendeur est une identité d'entreprise unique — modifie-le à tout moment depuis la puce en haut du formulaire. Les données de base (adresse, numéro de TVA, IBAN, BIC, banque, SIRET facultatif) sont stockées localement.
+    { id: 'profiles', title: 'Profils vendeur & client', md: `Ton profil vendeur est une identité d'entreprise unique — modifie-le à tout moment depuis la puce en haut à droite. Les données de base (adresse, numéro de TVA, IBAN, BIC, banque, SIRET facultatif) sont stockées localement.
 
 Les clients sont enregistrés comme profils réutilisables. Enregistre-les, mets-les à jour ou supprime-les depuis l'onglet « Client » ; les clients récents apparaissent sous forme de puces accessibles en un clic. Une deuxième ligne de nom facultative s'imprime sous le nom du client (BT-45), et la référence client / Leitweg-ID (BT-10) est obligatoire pour les administrations allemandes. L'e-mail et le téléphone facultatifs du client sont enregistrés avec lui, imprimés dans le bloc d'adresse des mises en page « Modern » et « Typewriter », et transmis dans le XML comme groupe de contact acheteur (BT-58 / BT-57). DIN 5008 les omet volontairement, son bloc destinataire servant de zone d'adresse pour l'enveloppe à fenêtre.
 

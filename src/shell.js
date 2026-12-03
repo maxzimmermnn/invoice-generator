@@ -232,7 +232,7 @@ export function setupShell() {
       if (isEstimateRowMenuOpen()) { closeEstimateRowMenu({ restoreFocus: true }); return; }
       if (closeReceivablesLayers({ restoreFocus: true })) return;
       if (isOverflowMenuOpen()) { closeOverflowMenu({ restoreFocus: true }); return; }
-      if (isSellerMenuOpen()) { closeSellerMenu(); return; }
+      if (isSellerMenuOpen()) { closeSellerMenu({ restoreFocus: true }); return; }
       if (_removeConfirmBtn) resetRemoveConfirm();
       return;
     }

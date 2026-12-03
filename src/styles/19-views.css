@@ -7,6 +7,12 @@
 
 .app-card[data-view="home"] .form-col {
   border-right: none;
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
 }
 html.desktop .app-card[data-view="home"] .form-col { border-radius: 0; }
+
+.app-card[data-view="home"] .app-head {
+  width: 100%;
+  max-width: var(--home-max);
+  justify-self: center;
+}

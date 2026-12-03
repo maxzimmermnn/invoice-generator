@@ -12,6 +12,9 @@ import { store } from './storage.js';
 import { collectBoilerplate, loadBoilerplateForLang } from './texts.js';
 import { toast } from './toast.js';
 
+const MENU_MARGIN = 8;
+const CHIP_MIN_NAME_EM = 5;
+
 function normalizeSeller(s = {}) {
   const text = (v) => nullishToString(v).trim();
   return {
@@ -76,12 +79,26 @@ export function collectSeller() {
   return { ...state.seller, ...collectBoilerplate() };
 }
 
+function placeSellerMenu() {
+  const menu = document.getElementById('sellerMenu');
+  const chip = document.getElementById('sellerChip');
+  const host = menu?.offsetParent;
+  if (!menu || !chip || !host) return;
+  const c = chip.getBoundingClientRect();
+  const h = host.getBoundingClientRect();
+  const width = menu.offsetWidth;
+  const left = Math.max(MENU_MARGIN, Math.min(c.right - width, window.innerWidth - MENU_MARGIN - width));
+  menu.style.right = `${h.right - (left + width)}px`;
+  menu.style.transformOrigin = `${c.left + c.width / 2 - left}px 0`;
+}
+
 export function openSellerMenu() {
   if (layer('sellerMenu').open) return;
   updateSellerChip();
   document.getElementById('sellerRead').hidden = false;
   document.getElementById('sellerEdit').hidden = true;
   layer('sellerMenu').show();
+  placeSellerMenu();
   document.getElementById('sellerChip').setAttribute('aria-expanded', 'true');
   closeOverflowMenu();
 }
@@ -99,6 +116,25 @@ function sellerInitials(name) {
   return (first + last).toUpperCase();
 }
 
+export function fitSellerChip() {
+  const chip = document.getElementById('sellerChip');
+  const label = document.getElementById('sellerChipLabel');
+  if (!chip || !label || !chip.getClientRects().length) return;
+  const name = document.getElementById('sellerChipName');
+  chip.classList.remove('chip-no-vat', 'chip-avatar-only');
+  const clipped = (el) => el.scrollWidth > el.clientWidth + 1;
+  const overflowing = () => clipped(label) || clipped(name);
+  const truncated = overflowing();
+  if (truncated) {
+    chip.classList.add('chip-no-vat');
+    const minName = parseFloat(getComputedStyle(label).fontSize) * CHIP_MIN_NAME_EM;
+    if (overflowing() && label.clientWidth < minName) chip.classList.add('chip-avatar-only');
+  }
+  const full = chip.getAttribute('aria-label') || '';
+  if (truncated) chip.title = full;
+  else chip.removeAttribute('title');
+}
+
 export function updateSellerChip() {
   const s = state.seller;
   const initials = sellerInitials(s.name);
@@ -108,7 +144,10 @@ export function updateSellerChip() {
   const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
   set('sellerAvatar', initials);
   set('sellerAvatarLg', initials);
-  set('sellerChipLabel', label);
+  set('sellerChipName', s.name || t('seller_chip_empty'));
+  set('sellerChipVat', s.name && s.vat ? `· ${s.vat}` : '');
+  document.getElementById('sellerChip')?.setAttribute('aria-label', label);
+  fitSellerChip();
   set('sellerReadName', s.name || '—');
   const name2El = document.getElementById('sellerReadName2');
   if (name2El) {
@@ -126,11 +165,15 @@ export function updateSellerChip() {
 export function isSellerMenuOpen() {
   return layer('sellerMenu').open;
 }
-export function closeSellerMenu() {
+export function closeSellerMenu({ restoreFocus = false } = {}) {
   if (!layer('sellerMenu').open) return;
+  const menu = document.getElementById('sellerMenu');
+  const chip = document.getElementById('sellerChip');
+  const hadFocus = menu.contains(document.activeElement);
   if (!document.getElementById('sellerEdit').hidden) cancelSellerEdit();
   layer('sellerMenu').hide();
-  document.getElementById('sellerChip')?.setAttribute('aria-expanded', 'false');
+  chip?.setAttribute('aria-expanded', 'false');
+  if ((restoreFocus || hadFocus) && chip) chip.focus();
 }
 
 export function startSellerEdit() {
@@ -163,4 +206,10 @@ export function setupSeller() {
     closeSellerMenu();
     openOnboarding();
   });
+  const fit = new ResizeObserver(() => fitSellerChip());
+  for (const el of document.querySelectorAll('.app-head, .head-title, #crumbDoc')) fit.observe(el);
+  window.addEventListener('resize', () => {
+    if (layer('sellerMenu').open) placeSellerMenu();
+  });
+  new MutationObserver(updateSellerChip).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
 }

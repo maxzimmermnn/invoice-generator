@@ -1,5 +1,5 @@
 .action-bar {
-  grid-row: 5;
+  grid-row: 4;
   align-self: end;
   z-index: 2;
   display: flex;
@@ -11,9 +11,9 @@
   background: var(--material-bar);
   -webkit-backdrop-filter: var(--material-filter);
   backdrop-filter: var(--material-filter);
-  border-radius: 0 0 0 14px;
+  border-radius: 0 0 0 var(--radius-lg);
 }
-.app-card.preview-off .action-bar { border-radius: 0 0 14px 14px; }
+.app-card.preview-off .action-bar { border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
 html.desktop .action-bar { border-radius: 0; }
 .action-bar .btn-outline { background: var(--card); }
 
@@ -42,7 +42,7 @@ html.desktop .action-bar { border-radius: 0; }
   -webkit-backdrop-filter: var(--material-filter-menu);
   backdrop-filter: var(--material-filter-menu);
   border: 1px solid var(--border-strong);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   box-shadow: var(--shadow-menu);
   padding: 14px 16px;
   width: 340px;

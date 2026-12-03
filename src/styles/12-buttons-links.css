@@ -5,7 +5,7 @@
   background: var(--btn-primary-bg);
   border: none;
   padding: 10px 16px;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -21,7 +21,7 @@
   background: var(--accent);
   border: none;
   padding: 9px 16px;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
 }
 .btn-accent:hover, .primary:hover { background: var(--accent-hover); }
@@ -34,7 +34,7 @@
   background: var(--accent-soft);
   border: none;
   padding: 9px 14px;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
 }
 .btn-accent-soft:hover { filter: brightness(0.97); }
@@ -45,7 +45,7 @@
   background: var(--panel);
   border: none;
   padding: 9px 14px;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
 }
 .btn-panel:hover { color: var(--text); }
@@ -56,7 +56,7 @@
   background: transparent;
   border: 1px solid var(--border-strong);
   padding: 9px 14px;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   white-space: nowrap;
 }

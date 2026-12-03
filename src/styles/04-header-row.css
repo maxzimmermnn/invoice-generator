@@ -1,9 +1,8 @@
 .app-head {
   padding: 20px 30px 0;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
   gap: 16px;
 }
 
@@ -18,9 +17,9 @@
   color: var(--text);
 }
 
-.head-title { flex: 1 1 12rem; min-width: 0; display: flex; align-items: center; min-height: 34px; }
+.head-title { flex: 1 0 auto; display: flex; align-items: center; min-height: 34px; }
 .app-head h1.app-title:focus { outline: none; }
-.app-head h1.app-title:focus-visible { outline: 2px solid var(--accent-fg); outline-offset: 4px; border-radius: 4px; }
+.app-head h1.app-title:focus-visible { outline: 2px solid var(--accent-fg); outline-offset: 4px; border-radius: var(--radius-xs); }
 
 .crumbs { min-width: 0; }
 .crumb-list {
@@ -51,7 +50,7 @@
   color: var(--text-muted);
   background: transparent;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   padding: 0 2px;
   margin: 0 -2px;
   cursor: pointer;
@@ -68,7 +67,8 @@
 .head-actions {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
+  flex: 0 1 auto;
+  min-width: 0;
   gap: 8px;
   position: relative;
 }
@@ -79,7 +79,7 @@
   color: var(--text-muted);
   background: var(--panel);
   border: 1px solid var(--border-strong);
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   padding: 8px 10px;
   cursor: pointer;
   white-space: nowrap;
@@ -103,7 +103,7 @@
   color: var(--text-muted);
   background: var(--panel);
   border: 1px solid var(--border-strong);
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   width: 34px;
   height: 34px;
   cursor: pointer;
@@ -125,7 +125,7 @@
   -webkit-backdrop-filter: var(--material-filter-menu);
   backdrop-filter: var(--material-filter-menu);
   border: 1px solid var(--border-strong);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   box-shadow: var(--shadow-menu);
   padding: 10px;
   display: flex;
@@ -154,7 +154,7 @@
   font-size: 0.6875rem;
   font-weight: 600;
   padding: 6px 10px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   border: 1px solid var(--border-strong);
   background: var(--card);

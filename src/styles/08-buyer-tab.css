@@ -2,7 +2,7 @@
   font-size: 0.75rem;
   font-weight: 600;
   padding: 7px 12px;
-  border-radius: 20px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   border: 1px solid var(--border-strong);
   color: var(--text-muted);

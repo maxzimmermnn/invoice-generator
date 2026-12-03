@@ -43,7 +43,7 @@ details > summary::-webkit-details-marker { display: none; }
   top: 8px;
   z-index: 100;
   padding: 10px 16px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--card);
   color: var(--accent-fg);
   font-weight: 600;

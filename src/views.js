@@ -16,7 +16,7 @@ let _docType = 'invoice';
 let _origin = null;
 let _returnTo = null;
 let _homeScroll = 0;
-let _headMotion = null;
+const _headMotion = new Map();
 const _subscribers = new Set();
 const _motion = new WeakMap();
 
@@ -112,11 +112,14 @@ function applyAttributes() {
 }
 
 function fadeHead() {
-  const head = document.querySelector('#appCard .app-head');
-  if (!head) return;
-  _headMotion ||= new ElementMotion(head, 'fast');
-  _headMotion.set({ opacity: 0 });
-  _headMotion.to({ opacity: 1 });
+  const parts = document.querySelectorAll('#appCard .head-title, #appCard .head-actions > :is(.editor-only, .home-only)');
+  for (const el of parts) {
+    if (!isShown(el)) continue;
+    let m = _headMotion.get(el);
+    if (!m) { m = new ElementMotion(el, 'fast'); _headMotion.set(el, m); }
+    m.set({ opacity: 0 });
+    m.to({ opacity: 1 });
+  }
 }
 
 function switchViews(toView, origin) {
