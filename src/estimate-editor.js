@@ -6,7 +6,7 @@ import { estimateTotals, getEstimate, newEstimateDraft, onEstimatesChange, saveE
 import { updateEstimateFilenamePreview } from './filename.js';
 import { FONT_OPTIONS } from './font-loader.js';
 import { $, currencySymbol, esc, isPlainObject, nullishToString, parseInvoiceDate, parseMoney, todayLocalISO } from './helpers.js';
-import { CURRENT_LANG, effectiveInvoiceLang, INVOICE_LANG, setInvoiceLang, t } from './i18n.js';
+import { CURRENT_LANG, effectiveInvoiceLang, setInvoiceLang, t } from './i18n.js';
 import { refreshInlineValidation } from './inline-validation.js';
 import { applyInvoiceDraft, requestReplaceInvoice, resetNewInvoiceConfirm, stashInvoiceDraft } from './invoice.js';
 import { addItem, calcTotals, itemAmount, renderItems } from './items.js';
@@ -90,7 +90,7 @@ function formFields() {
     category: $('r_category').value.trim(),
     delivery: $('r_delivery').value,
     deliveryEnd: $('r_delivery_end').value,
-    invoiceLang: INVOICE_LANG || '',
+    invoiceLang: effectiveInvoiceLang(),
     font: state.font,
     layout: state.layout,
     texts: { intro: $('est_intro').value, closing: $('est_closing').value, usageRights: $('est_usage_rights').value },
@@ -154,7 +154,13 @@ async function saveOpenEstimate({ force = false } = {}) {
   _persisted = true;
   const saved = await saveEstimate(record);
   if (isPlainObject(saved) && _est && _est.id === saved.id) {
-    _est = { ..._est, status: saved.status, invoices: saved.invoices, createdTs: saved.createdTs, updatedTs: saved.updatedTs };
+    _est = { ..._est, number: saved.number, status: saved.status, invoices: saved.invoices, createdTs: saved.createdTs, updatedTs: saved.updatedTs };
+    if ($('est_number').value.trim() !== saved.number) {
+      $('est_number').value = saved.number;
+      _baselineSig = JSON.stringify(formFields());
+      updateBreadcrumb();
+      updateEstimateFilenamePreview();
+    }
     renderEstimateMeta();
   }
   return saved;
@@ -263,7 +269,7 @@ function applyEstimateToForm(est) {
   $('r_delivery').value = nullishToString(est.delivery);
   $('r_delivery_end').value = nullishToString(est.deliveryEnd);
 
-  setInvoiceLang(est.invoiceLang || '', { reloadBoilerplate: false });
+  setInvoiceLang(est.invoiceLang || CURRENT_LANG, { reloadBoilerplate: false, persist: false });
   if (FONT_OPTIONS[est.font]) setInvoiceFont(est.font);
   if (LAYOUTS[est.layout]) setInvoiceLayout(est.layout);
 
@@ -312,7 +318,7 @@ export async function newEstimate({ from } = {}) {
   const texts = estimateDefaultTexts(lang);
   const terms = getTerms(lang);
   const draft = await newEstimateDraft({
-    invoiceLang: INVOICE_LANG || '',
+    invoiceLang: lang,
     font: state.font,
     layout: state.layout,
     currency: $('r_currency').value || 'EUR',
@@ -363,7 +369,7 @@ export async function renumberUnsavedEstimate() {
 export async function onEstimateLanguageChange(lang) {
   flushEstimateTextsSave();
   const pending = saveOpenEstimate();
-  setInvoiceLang(lang, { reloadBoilerplate: false });
+  setInvoiceLang(lang, { reloadBoilerplate: false, persist: false });
   const eff = effectiveInvoiceLang();
   const defaults = estimateDefaultTexts(eff);
   $('est_intro').value = defaults.intro;

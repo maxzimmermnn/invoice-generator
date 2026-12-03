@@ -33,6 +33,7 @@
   min-width: 0;
 }
 .crumb-item { display: flex; align-items: baseline; min-width: 0; }
+.crumb-item:first-child { flex-shrink: 0; }
 .crumb-item + .crumb-item::before {
   content: '/';
   margin-right: 8px;

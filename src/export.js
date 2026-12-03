@@ -94,8 +94,8 @@ async function runEmbedXML() {
 }
 
 async function afterInvoiceExported(invoice) {
-  await noteInvoiceExported(invoice);
-  if (invoice.estimateRef) toast(t('msg_estimate_invoiced', { number: invoice.estimateRef.number }), 'ok');
+  const updated = await noteInvoiceExported(invoice);
+  if (invoice.estimateRef && updated) toast(t('msg_estimate_invoiced', { number: invoice.estimateRef.number }), 'ok');
 }
 
 async function resolveEstimateForExport(estimate) {

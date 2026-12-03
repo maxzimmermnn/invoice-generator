@@ -1,13 +1,13 @@
 # 17. Estimates (Kostenvoranschläge)
 
-- Status: proposed (contract for the 3.0.0 estimates work)
+- Status: accepted (3.0.0)
 - Date: 2026-12-03
 
 ## Context
 
 Freelancers quote before they invoice. An estimate (de *Kostenvoranschlag*, fr *devis*) is a second document type next to the invoice: it is kept and edited over days, it is sent, the customer accepts or declines it, and an accepted one becomes an invoice. It is not an e-invoice, so none of the Factur-X machinery applies, but it shares the buyer, the line items, the totals, the three layouts and the export flow.
 
-This record is the contract the parallel implementation works against: data model, storage keys, status rules, public functions, PDF context, DOM ids and string keys. [ADR 18](0018-home-and-navigation.md) covers the new start page and switching between views.
+This record holds the data model, storage keys, status rules, public functions and PDF context. [ADR 18](0018-home-and-navigation.md) covers the new start page and switching between views.
 
 ## Decision
 
@@ -34,7 +34,8 @@ A new estimate is **not stored until its first edit**. "New estimate" shows a nu
   items: [{ id, desc, qty, unit, price, vat, optional }],
   deposit: { type: 'none' | 'percent' | 'amount', value },
   currency, mode, project, category, delivery, deliveryEnd,
-  invoiceLang, font, layout,
+  invoiceLang,              // always a concrete language: a UI language switch never changes an estimate
+  font, layout,
   texts: { intro, closing, usageRights },
   terms,                    // snapshot of the T&C text in invoiceLang
   attachTerms,              // default: true when that T&C text is not empty; switched on when the field is first filled
@@ -65,6 +66,7 @@ draft ──PDF export──▶ sent ──manual──▶ accepted | declined
 - Own counter and pattern, default **`KV-{yyyy}-{counter:3}`**, same tokens and the same rules as ADR 7 (the counter holds the last used value, recording only advances it, `{counter:N}` pads but never truncates).
 - `numbering.js` gains a `series` parameter (`'invoice'` default, `'estimate'`) on the existing functions instead of a copy of them: `getCounterValue(series)`, `setCounterValue(n, series)`, `getNumberPattern(series)`, `saveNumberPattern(pattern, series)`, `suggestNextNumber(series)`, `recordNumber(num, series)`. `recordInvoiceNumber(num)` stays as the invoice wrapper. `resolveNumberPattern()`, `patternToCounterRegex()` and `highestCounterIn()` are already series-free.
 - An estimate number is **used up when the estimate is first stored** (its first edit), not at export, because the estimate exists from then on whether it is ever sent or not. Gaps from deleted estimates are acceptable: unlike invoice numbers, estimate numbers have no legal continuity requirement.
+- **Numbers stay unique.** A draft keeps the number it was shown with, but if another estimate took that number in the meantime (another tab, a restored backup), the first save gives it the next free number and the editor shows it. Every save records the number, so a number typed higher than the counter advances it.
 - Restoring a backup never lowers the estimate counter either (max of current, backup, highest `{counter}` among the restored estimates).
 
 ### 5. Storage keys
@@ -84,7 +86,9 @@ draft ──PDF export──▶ sent ──manual──▶ accepted | declined
 - Every write to `estimates:v1` is **read-modify-write by id**: `saveEstimate()` re-reads the stored list, replaces or inserts the one estimate and writes it back. Two tabs editing two different estimates can't overwrite each other; the same estimate in two tabs is last-writer-wins.
 - **Cross-tab:** estimates.js listens for `storage` on the estimate keys, reloads `state.estimates` and notifies `onEstimatesChange()` subscribers (Home re-renders). The estimate open in the editor is not reloaded underneath the user; their next autosave wins.
 - Existing keys keep their schema. History snapshots only gain **optional** fields (below), so no version bump: older versions ignore them.
-- **Backup format 9** adds the optional sections `estimates`, `estimate_counter`, `estimate_number_pattern`, `estimate_valid_days`, `estimate_texts`, `estimate_text_presets`, `estimate_filename`, `terms`, `terms_on_invoices`. As with every later section (ADR 6), a backup without them leaves the current values untouched, so a format-8 backup imports exactly as before. Estimates go through `sanitizeEstimates()`; the staged summary lists the number of estimates.
+- **Backup format 9** adds the optional sections `estimates`, `estimate_counter`, `estimate_number_pattern`, `estimate_valid_days`, `estimate_texts`, `estimate_text_presets`, `estimate_filename`, `terms`, `terms_on_invoices`. As with every later section (ADR 6), a backup without them leaves the current values untouched, so a format-8 backup imports exactly as before. Estimates go through `sanitizeEstimates()`, which also drops repeated ids; the staged summary lists the number of estimates.
+- **Restoring closes the open estimate first** (ADR 18 Consequences): its autosave is flushed, the invoice draft comes back from the stash (the invoice editor is shown if the editor was up), and only then does the restore write into the form. The restored record wins, and the invoice number is refilled after the stash, not before.
+- **The invoice settings are not the estimate's.** While an estimate is open, the font, layout and invoice language it shows are not written to `font:v1`, `layout:v1` and `invoice_lang:v1`; the estimate stores its own. A reload or backup with an estimate open therefore keeps the invoice defaults.
 
 ### 6. Texts, presets and terms
 
@@ -181,7 +185,7 @@ The invoice object (ADR 15) gains `docType: 'invoice'`, `estimateRef` (`{ id, nu
 
 The XML group of the manual run is skipped for estimates.
 
-### 11. Public API (contract)
+### 11. Public API
 
 Module ownership follows ADR 16: evaluation only declares, side effects in `setup…()`.
 

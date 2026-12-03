@@ -19,6 +19,7 @@ import { closeSellerMenu, isSellerMenuOpen } from './seller.js';
 import { closeSettingsModal } from './settings.js';
 import { closeStatsModal, setStatsBuyerDrillDown, statsBuyerDrillDown } from './stats-view.js';
 import { store } from './storage.js';
+import { runLatestToastAction } from './toast.js';
 import { currentDocType, currentView, onViewChange, showHome } from './views.js';
 import { closeYoYBackfillModal } from './yoy.js';
 
@@ -225,6 +226,11 @@ export function setupShell() {
     if ((IS_MAC ? e.metaKey : e.ctrlKey) && (e.key === 'd' || e.key === 'D')) {
       e.preventDefault();
       if (!isModalOpen()) requestDuplicateLast({});
+      return;
+    }
+    if (mod && !e.shiftKey && !e.altKey && (e.key === 'z' || e.key === 'Z')) {
+      if (isTyping || e.target?.isContentEditable || isModalOpen()) return;
+      if (runLatestToastAction()) e.preventDefault();
       return;
     }
     if (isTyping || mod || e.altKey || isModalOpen() || isEstimateRowMenuOpen()) return;

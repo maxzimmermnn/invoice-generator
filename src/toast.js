@@ -65,6 +65,14 @@ function scheduleDismiss(el, ms) {
   el.addEventListener('focusout', release);
 }
 
+export function runLatestToastAction() {
+  const host = document.getElementById('toastHost');
+  const el = host && [...host.children].find(n => !n.dataset.leaving && n.classList.contains('has-action'));
+  if (!el) return false;
+  el.querySelector('.toast-action').click();
+  return true;
+}
+
 export function toast(msg, kind = '', { action } = {}) {
   const host = document.getElementById('toastHost');
   if (!host) return;

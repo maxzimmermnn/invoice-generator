@@ -179,7 +179,7 @@ function notify() {
 function syncSkipLink() {
   const link = $('skipLink');
   if (!link) return;
-  const key = _view === 'home' ? 'skip_to_content' : 'skip_to_form';
+  const key = _view === 'home' ? 'skip_to_content' : (_docType === 'estimate' ? 'skip_to_estimate_form' : 'skip_to_form');
   link.setAttribute('href', _view === 'home' ? '#homeView' : '#tabPanels');
   link.setAttribute('data-i18n', key);
   link.textContent = t(key);

@@ -110,14 +110,10 @@ export function setLang(lang) {
   }
 }
 
-export function setInvoiceLang(lang, { reloadBoilerplate = true } = {}) {
-  if (lang && I18N[lang]) {
-    INVOICE_LANG = lang;
-    store.set(INVOICE_LANG_KEY, lang);
-  } else {
-    INVOICE_LANG = null;
-    store.del(INVOICE_LANG_KEY);
-  }
+export function setInvoiceLang(lang, { reloadBoilerplate = true, persist = true } = {}) {
+  INVOICE_LANG = lang && I18N[lang] ? lang : null;
+  if (persist && INVOICE_LANG) store.set(INVOICE_LANG_KEY, INVOICE_LANG);
+  else if (persist) store.del(INVOICE_LANG_KEY);
   const select = document.getElementById('invoiceLangSelect');
   if (select) select.value = INVOICE_LANG || '';
   if (reloadBoilerplate) {

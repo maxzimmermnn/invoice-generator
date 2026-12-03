@@ -124,7 +124,9 @@ export function sanitizeEstimate(raw) {
 }
 
 export function sanitizeEstimates(list) {
-  return Array.isArray(list) ? list.map(sanitizeEstimate).filter(Boolean) : [];
+  if (!Array.isArray(list)) return [];
+  const seen = new Set();
+  return list.map(sanitizeEstimate).filter(e => e && !seen.has(e.id) && seen.add(e.id));
 }
 
 const byCreatedDesc = (a, b) => b.createdTs - a.createdTs;
@@ -225,7 +227,7 @@ export async function saveEstimate(estimate) {
   const { list } = readStoredEstimates();
   const idx = list.findIndex(e => e.id === clean.id);
   if (idx < 0) {
-    if (!clean.number) clean.number = await suggestNextNumber('estimate');
+    if (!clean.number || list.some(e => e.number === clean.number)) clean.number = await suggestNextNumber('estimate');
     clean.createdTs = now;
     clean.updatedTs = now;
     list.push(clean);
@@ -238,6 +240,7 @@ export async function saveEstimate(estimate) {
     clean.invoices = stored.invoices;
     list[idx] = clean;
     if (!writeEstimates(list)) return null;
+    await recordNumber(clean.number, 'estimate');
   }
   notify();
   return clean;

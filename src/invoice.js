@@ -10,7 +10,7 @@ import { CURRENT_LANG, effectiveInvoiceLang, INVOICE_LANG, setInvoiceLang, t } f
 import { refreshInlineValidation } from './inline-validation.js';
 import { addItem, calcTotals, itemAmount, renderItems } from './items.js';
 import { LAYOUTS } from './layouts.js';
-import { applyNextInvoiceNumber } from './numbering.js';
+import { applyNextInvoiceNumber, keepUnusedInvoiceNumber } from './numbering.js';
 import { schedulePreviewRender } from './preview.js';
 import { setActiveTab } from './shell.js';
 import { state } from './state.js';
@@ -98,7 +98,7 @@ export function setInvoiceUsageRights(text) {
   schedulePreviewRender();
 }
 
-async function resetInvoiceForm() {
+async function resetInvoiceForm({ keepUnusedNumber = false } = {}) {
   clearBuyer();
   $('buyerPicker').value = '';
 
@@ -115,7 +115,8 @@ async function resetInvoiceForm() {
   _estimateRef = null;
   state.dueDays = storedDueDays();
 
-  await applyNextInvoiceNumber();
+  if (keepUnusedNumber) await keepUnusedInvoiceNumber();
+  else await applyNextInvoiceNumber();
 
   calcTotals();
   updateFilenamePreview();
@@ -132,9 +133,10 @@ async function resetInvoiceForm() {
   schedulePreviewRender();
 }
 
-async function newInvoice() {
-  await resetInvoiceForm();
-  toast(t('msg_new_invoice'), 'ok');
+async function newInvoice(opts) {
+  const before = $('r_number').value;
+  await resetInvoiceForm(opts);
+  toast(t($('r_number').value === before ? 'msg_new_invoice_kept' : 'msg_new_invoice'), 'ok');
 }
 
 async function duplicateLastInvoice() {
@@ -287,15 +289,18 @@ export function resetNewInvoiceConfirm() {
   return true;
 }
 
+export async function releaseEstimate() {
+  if (!isEstimateOpen()) return;
+  await flushEstimateSave();
+  detachEstimate();
+  const stash = _stash;
+  _stash = null;
+  if (stash) await applyInvoiceDraft(stash);
+  else await resetInvoiceForm({ keepUnusedNumber: true });
+}
+
 export async function openInvoiceEditor({ from, tab, fresh } = {}) {
-  if (isEstimateOpen()) {
-    await flushEstimateSave();
-    detachEstimate();
-    const stash = _stash;
-    _stash = null;
-    if (stash) await applyInvoiceDraft(stash);
-    else await resetInvoiceForm();
-  }
+  await releaseEstimate();
   await showEditor('invoice', { from, tab, fresh });
 }
 
@@ -305,8 +310,8 @@ export async function requestReplaceInvoice(action, { from, tab, fresh } = {}) {
   await action();
 }
 
-export async function requestNewInvoice({ from } = {}) {
-  await requestReplaceInvoice(newInvoice, { from, fresh: true });
+export async function requestNewInvoice({ from, keepUnusedNumber = false } = {}) {
+  await requestReplaceInvoice(() => newInvoice({ keepUnusedNumber }), { from, fresh: true });
 }
 
 export async function requestDuplicateLast({ from } = {}) {

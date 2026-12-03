@@ -103,6 +103,20 @@ export async function applyNextInvoiceNumber() {
   updateBreadcrumb();
 }
 
+export async function keepUnusedInvoiceNumber() {
+  const current = $('r_number').value.trim();
+  const pattern = await getNumberPattern();
+  const matched = current && patternToCounterRegex(pattern)?.exec(current);
+  const value = matched && matched[1] ? parseInt(matched[1], 10) : NaN;
+  if (!(value > await getCounterValue())) {
+    await applyNextInvoiceNumber();
+    return;
+  }
+  $('r_number').value = resolveNumberPattern(pattern, value);
+  updateFilenamePreview();
+  updateBreadcrumb();
+}
+
 async function fillNextInvoiceNumber() {
   const current = $('r_number').value.trim();
   if (current) {

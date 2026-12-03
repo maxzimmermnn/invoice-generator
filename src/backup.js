@@ -8,6 +8,7 @@ import { FONT_KEY, FONT_OPTIONS } from './font-loader.js';
 import { $, esc, isFiniteNum, isPlainObject, normalizeVatId, nullishToString, todayLocalISO } from './helpers.js';
 import { persistHistory, persistHistoryEnabled, sanitizeHistory, updateDuplicateLastVisibility } from './history.js';
 import { effectiveInvoiceLang, INVOICE_LANG_KEY, LANG_KEY, setInvoiceLang, setLang, t, THEME_KEY } from './i18n.js';
+import { openInvoiceEditor, releaseEstimate } from './invoice.js';
 import { updateItemsFreshHint } from './items.js';
 import { LAYOUTS } from './layouts.js';
 import { closeModal, openModal } from './modals.js';
@@ -21,6 +22,7 @@ import { store } from './storage.js';
 import { I18N } from './strings.js';
 import { applyBoilerplate, flushEstimateTextsSave, loadBoilerplateForLang, loadEstimateTextPresets, persistTextPresets, renderTextPresetSelects, sanitizeEstimateTextPresets, sanitizeTextPresets, setTermsOnInvoices, TEXT_BLOCKS } from './texts.js';
 import { toast } from './toast.js';
+import { currentView } from './views.js';
 import { persistYoYData, persistYoYEnabled } from './yoy.js';
 
 function storedJSON(key) {
@@ -351,6 +353,8 @@ async function confirmBackupImport() {
 }
 
 async function applyBackupPayload(payload, issues) {
+  if (currentView() === 'editor') await openInvoiceEditor();
+  else await releaseEstimate();
   const before = store.snapshot('erechnung:');
   try {
     const sellerCount = payload.seller ? 1 : 0;

@@ -1,9 +1,11 @@
 .invoice-numbering,
 .est-section { display: flex; flex-direction: column; gap: 12px; }
 
-#appCard[data-doctype="estimate"] .items-head,
-#appCard[data-doctype="estimate"] .item-row {
-  grid-template-columns: minmax(0, 2fr) 90px 72px 80px minmax(90px, 1fr) 40px 28px;
+@media (min-width: 721px) {
+  #appCard[data-doctype="estimate"] .items-head,
+  #appCard[data-doctype="estimate"] .item-row {
+    grid-template-columns: minmax(0, 2fr) 90px 72px 80px minmax(90px, 1fr) 40px 28px;
+  }
 }
 .items-head .estimate-only { text-align: center; }
 .item-row .cell-optional { display: flex; justify-content: center; }

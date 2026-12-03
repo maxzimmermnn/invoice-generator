@@ -51,7 +51,8 @@ Already have a designed PDF (e.g. from InDesign)? Embed XML… retrofits it with
 - E — New estimate
 - ⌘/Ctrl + Enter — In an invoice: Create PDF. In an estimate: Estimate as PDF. Nothing on Home.
 - ⌘ + D on a Mac, Ctrl + D elsewhere — Duplicate the last exported invoice and open it in the invoice editor. If the invoice holds unsaved work, you're asked first.
-- 1 / 2 / 3 — In the editor: jump to Buyer / Items / Invoice info
+- ⌘/Ctrl + Z — While a notification offers Undo (after deleting an estimate): undo. Inside a text field it undoes your typing as usual.
+- 1 / 2 / 3 — In the editor: jump to Buyer / Items / Invoice info (Estimate info in an estimate)
 - ? — Open this Help panel
 - Esc — Close the topmost dialog, menu or panel, or cancel a pending confirmation. Esc never leaves the editor: use 0 or "Home" in the title for that.
 - ↑ / ↓ in an estimate's ⋯ menu on Home — Move between its entries; Tab or Esc closes it
@@ -98,12 +99,12 @@ Du hast bereits ein gestaltetes PDF, etwa aus InDesign? „XML einbetten…“ r
 - **Frühere Rechnung erfassen** trägt Vorgänge nach, die älter sind als dieses Tool, damit die Statistik ganze Zeiträume abdeckt.
 - Die Statistik fasst Umsatz, Rechnungsanzahl, Durchschnitte, ein Monatsdiagramm und die wichtigsten Kunden zusammen (anklicken für Details), getrennt nach Währung. Der Tab „Quartale“ zeigt Q1–Q4 mit Jahresauswahl, und der Jahresvergleich lässt sich manuell nachtragen.
 - „CSV exportieren“ gibt die aktuelle Ansicht als UTF-8 mit Semikolon als Trennzeichen und Dezimalkomma aus, sodass deutsches und französisches Excel die Beträge als Zahlen liest. Die Spaltenköpfe folgen der Oberflächensprache.` },
-    { id: 'estimates', title: 'Kostenvoranschläge', md: `Ein Kostenvoranschlag (Angebot) ist neben der Rechnung die zweite Dokumentart. Du beginnst einen über die Kachel „Neuer Kostenvoranschlag“ auf der Startseite oder mit der Taste E.
+    { id: 'estimates', title: 'Kostenvoranschläge', md: `Ein Kostenvoranschlag ist neben der Rechnung die zweite Dokumentart. Du beginnst einen über die Kachel „Neuer Kostenvoranschlag“ auf der Startseite oder mit der Taste E.
 
 - **Automatisch gespeichert.** Ein Kostenvoranschlag speichert sich, während du tippst. Ein neuer erscheint erst nach der ersten Eingabe in der Liste, und erst dann ist seine Nummer vergeben; lässt du ihn unberührt, bleibt nichts zurück.
 - **Nummern.** Kostenvoranschläge haben einen eigenen Nummernkreis, standardmäßig \`KV-{yyyy}-{counter:3}\`, unabhängig von den Rechnungsnummern. Das Muster änderst du in den Einstellungen (⋯-Menü).
 - **Positionen und Optionen.** Käufer, Positionen, Währung, Steuerfall und Layout funktionieren wie bei Rechnungen. Markiere eine Zeile als „Optional“, um sie als Option anzubieten: Optionen stehen in einem eigenen Block und zählen nie zur Summe.
-- **Gültigkeit, Zahlungsziel, Anzahlung.** Lege fest, wie lange der Kostenvoranschlag gilt und welches Zahlungsziel die spätere Rechnung bekommt. Eine Anzahlung bei Auftragserteilung ist ein Prozentsatz der Summe oder ein fester Betrag und steht unter der Summe.
+- **Gültigkeit, Zahlungsziel, Anzahlung.** Lege fest, wie lange der Kostenvoranschlag gilt und welches Zahlungsziel die spätere Rechnung bekommt. Eine Anzahlung bei Annahme ist ein Prozentsatz der Summe oder ein fester Betrag und steht unter der Summe.
 - **Texte.** Einleitung und Schlusstext haben eigene Standardtexte und Vorlagen je Sprache. Nutzungsrechte sind freier Text je Kostenvoranschlag und wandern mit in die Rechnung.
 - **AGB.** Deine AGB pflegst du je Sprache in den Einstellungen oder direkt im Kostenvoranschlag. Jeder Kostenvoranschlag behält seine eigene Fassung; ändern sich deine AGB später, bietet der Editor „Aktuelle übernehmen“ an. Sie werden auf eigenen Seiten gedruckt. Ein Annahmeblock mit Ort, Datum und Unterschriftslinien lässt sich dazunehmen.
 - **Status.** Entwurf → Versendet (automatisch, sobald das PDF gespeichert ist) → Angenommen oder Abgelehnt (von Hand im Editor oder im ⋯-Menü auf der Startseite). Ein Entwurf oder versendeter Kostenvoranschlag nach Ablauf der Gültigkeit erscheint als Abgelaufen. Wird eine daraus erstellte Rechnung exportiert, ist er Abgerechnet.
@@ -115,7 +116,8 @@ Du hast bereits ein gestaltetes PDF, etwa aus InDesign? „XML einbetten…“ r
 - E — Neuer Kostenvoranschlag
 - ⌘/Strg + Enter — In einer Rechnung: PDF erstellen. In einem Kostenvoranschlag: KV als PDF. Auf der Startseite nichts.
 - ⌘ + D auf dem Mac, Strg + D sonst — Letzte exportierte Rechnung duplizieren und im Rechnungseditor öffnen. Enthält die Rechnung ungesicherte Eingaben, wird vorher nachgefragt.
-- 1 / 2 / 3 — Im Editor: zu Käufer / Positionen / Rechnungsdaten springen
+- ⌘/Strg + Z — Solange eine Meldung „Rückgängig“ anbietet (nach dem Löschen eines Kostenvoranschlags): rückgängig machen. In einem Textfeld macht es wie gewohnt das Tippen rückgängig.
+- 1 / 2 / 3 — Im Editor: zu Käufer / Positionen / Rechnungsdaten (im Kostenvoranschlag: KV-Daten) springen
 - ? — Diese Hilfe öffnen
 - Esc — Obersten Dialog, Menü oder Panel schließen, oder eine offene Rückfrage abbrechen. Esc verlässt den Editor nie: Dafür gibt es 0 oder „Start“ im Titel.
 - ↑ / ↓ im ⋯-Menü eines Kostenvoranschlags auf der Startseite — Zwischen den Einträgen wechseln; Tab oder Esc schließt es
@@ -167,7 +169,7 @@ Tu as déjà un PDF mis en page, par exemple depuis InDesign ? « Intégrer le X
 - **Enregistrement automatique.** Un devis s'enregistre pendant la saisie. Un nouveau devis n'apparaît dans la liste qu'après ta première saisie, et c'est alors que son numéro est attribué ; si tu n'y touches pas, il ne laisse aucune trace.
 - **Numérotation.** Les devis ont leur propre série, par défaut \`KV-{yyyy}-{counter:3}\`, indépendante des numéros de facture. Modifie le motif dans les Réglages (menu ⋯).
 - **Lignes et options.** Client, lignes, devise, régime de TVA et mise en page fonctionnent comme pour les factures. Coche « En option » sur une ligne pour la proposer en option : les options sont imprimées dans un bloc à part et ne comptent jamais dans le total.
-- **Validité, conditions de paiement, acompte.** Indique la durée de validité du devis et les conditions de paiement de la future facture. Un acompte à la commande est un pourcentage du total ou un montant fixe, imprimé sous le total.
+- **Validité, conditions de paiement, acompte.** Indique la durée de validité du devis et les conditions de paiement de la future facture. Un acompte à l'acceptation est un pourcentage du total ou un montant fixe, imprimé sous le total.
 - **Textes.** L'introduction et le texte de conclusion ont leurs propres textes par défaut et modèles par langue. Les droits d'utilisation sont un texte libre par devis et sont repris dans la facture.
 - **CGV.** Tes CGV se gèrent par langue dans les Réglages ou directement dans le devis. Chaque devis garde sa propre version ; si tes CGV changent ensuite, l'éditeur propose « Reprendre les actuelles ». Elles sont imprimées sur des pages à part. Un bloc d'acceptation avec lieu, date et lignes de signature (« Bon pour accord ») peut être ajouté.
 - **Statut.** Brouillon → Envoyé (automatiquement une fois le PDF enregistré) → Accepté ou Refusé (à la main dans l'éditeur ou dans le menu ⋯ de l'accueil). Un brouillon ou un devis envoyé dont la date de validité est dépassée apparaît comme Expiré. Dès qu'une facture issue de ce devis est exportée, il devient Facturé.
@@ -179,7 +181,8 @@ Tu as déjà un PDF mis en page, par exemple depuis InDesign ? « Intégrer le X
 - E — Nouveau devis
 - ⌘/Ctrl + Entrée — Dans une facture : Créer le PDF. Dans un devis : Devis en PDF. Rien sur l'accueil.
 - ⌘ + D sur Mac, Ctrl + D ailleurs — Dupliquer la dernière facture exportée et l'ouvrir dans l'éditeur de facture. Si la facture contient une saisie non enregistrée, une confirmation est demandée.
-- 1 / 2 / 3 — Dans l'éditeur : aller à Client / Lignes / Détails de la facture
+- ⌘/Ctrl + Z — Tant qu'une notification propose Annuler (après la suppression d'un devis) : annuler. Dans un champ de texte, annule la saisie comme d'habitude.
+- 1 / 2 / 3 — Dans l'éditeur : aller à Client / Lignes / Détails de la facture (Infos devis dans un devis)
 - ? — Ouvrir cette aide
 - Échap — Fermer la fenêtre modale du dessus, le menu ou le panneau, ou annuler une confirmation en attente. Échap ne quitte jamais l'éditeur : utilise 0 ou « Accueil » dans le titre.
 - ↑ / ↓ dans le menu ⋯ d'un devis sur l'accueil — Passer d'une entrée à l'autre ; Tab ou Échap le ferme

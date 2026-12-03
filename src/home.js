@@ -79,7 +79,7 @@ function validityCell(estimate, status, today) {
     hint = t('est_valid_expired');
   } else if (estimate.validUntil && isExpiringSoon(estimate, today)) {
     const n = daysUntil(estimate.validUntil, today);
-    hint = n <= 0 ? t('est_valid_today') : t('est_valid_days_left', { n: String(n) });
+    hint = n <= 0 ? t('est_valid_today') : (n === 1 ? t('est_valid_day_left') : t('est_valid_days_left', { n: String(n) }));
   }
   return `<span class="c-date">${esc(date || '—')}</span>`
     + (hint ? `<span class="c-hint c-hint-warn">${esc(hint)}</span>` : '');
@@ -93,7 +93,7 @@ function estimateRow(estimate, i, today) {
   const project = estimate.project ? `<span class="c-sub">${esc(estimate.project)}</span>` : '';
   return `<li class="home-row est-grid" data-id="${id}">
     <div class="c-id">
-      <span class="c-num" id="estRowNum${i}">${esc(number)}</span>
+      <span class="c-num" id="estRowNum${i}" title="${esc(number)}">${esc(number)}</span>
       <span class="status-pill est-${esc(status)}">${esc(t('est_status_' + status))}</span>
     </div>
     <div class="c-party"><span class="c-buyer">${esc(estimate.buyer?.name || '—')}</span>${project}</div>
@@ -156,7 +156,7 @@ function historyRow(snap, i) {
     : '';
   const key = `hist:${snap.ts}:${snap.number || ''}`;
   return `<li class="home-row inv-grid">
-    <div class="c-num" id="histRowNum${i}">${esc(snap.number || '—')}</div>
+    <div class="c-num" id="histRowNum${i}" title="${esc(snap.number || '')}">${esc(snap.number || '—')}</div>
     <div class="c-party">
       <span class="c-buyer-line"><span class="c-buyer">${esc(snap.buyerName || '—')}</span><span class="status-pill ${esc(status)}">${esc(t('history_status_' + status))}</span></span>
       ${ref}
@@ -340,9 +340,11 @@ async function runMenuItem(item) {
   const status = item.dataset.status;
   if (status) {
     if (isShown(trigger)) trigger.focus();
+    const before = [...$('estimateList').querySelectorAll('[data-action="open"]')].map(b => b.dataset.id);
     await setEstimateStatus(id, status);
     refreshEstimates();
-    focusEstimateRow(id);
+    if (homeButton(`est:${id}:menu`)) focusEstimateRow(id);
+    else focusAfterRemoval(Math.max(0, before.indexOf(id)));
     toast(t('msg_estimate_status', { number: estimate.number || '—', status: t('est_status_' + status) }), 'ok');
     return;
   }
@@ -415,7 +417,7 @@ function openAllHistory() {
 }
 
 export function setupHome() {
-  $('tileNewInvoice').addEventListener('click', (e) => requestNewInvoice({ from: e.currentTarget }));
+  $('tileNewInvoice').addEventListener('click', (e) => requestNewInvoice({ from: e.currentTarget, keepUnusedNumber: true }));
   $('tileNewEstimate').addEventListener('click', (e) => newEstimate({ from: e.currentTarget }));
   $('estimateEmptyCta').addEventListener('click', (e) => newEstimate({ from: e.currentTarget }));
   $('homeDuplicateLast').addEventListener('click', (e) => requestDuplicateLast({ from: e.currentTarget }));

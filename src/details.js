@@ -14,7 +14,7 @@ export const DAY_CHIP_VALUES = [14, 30, 60, 90];
 
 export function setInvoiceFont(key) {
   state.font = FONT_OPTIONS[key] ? key : DEFAULT_FONT_KEY;
-  store.set(FONT_KEY, state.font);
+  if (!isEstimateOpen()) store.set(FONT_KEY, state.font);
   $('invoiceFontSelect').value = state.font;
   schedulePreviewRender();
 }
@@ -23,7 +23,7 @@ export const LAYOUT_KEY = 'erechnung:layout:v1';
 
 export function setInvoiceLayout(key) {
   state.layout = LAYOUTS[key] ? key : DEFAULT_LAYOUT;
-  store.set(LAYOUT_KEY, state.layout);
+  if (!isEstimateOpen()) store.set(LAYOUT_KEY, state.layout);
   renderLayoutSegment();
   updateSummaryValues();
   updateFilenamePreview();
