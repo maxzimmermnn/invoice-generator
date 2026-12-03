@@ -1,6 +1,6 @@
 # 19. Open and overdue invoices (receivables)
 
-- Status: proposed (contract for the 3.1.0 receivables work)
+- Status: accepted (3.1.0)
 - Date: 2026-12-03
 
 ## Context
@@ -46,7 +46,7 @@ The history ([ADR 8](0008-history-and-statistics.md)) knows every exported invoi
 - Home shows a hint "N older invoices without payment status" while any exist, with three choices:
   - **Mark all before [date] as paid** (date field, default today − 30 days). Entries whose invoice date is before the cutoff become `paid` with `paidAt` = due date, or the invoice date without one, never later than today. Entries on or after the cutoff become `open`.
   - **Go through them** opens a dialog listing every unknown entry with a checkbox (checked = paid, pre-checked when it is before the cutoff). Saving marks checked ones paid (same `paidAt` rule) and the rest open.
-  - **Later** hides the hint until the next start of the app. It is not stored: unknown entries keep coming back until they are decided.
+  - **Later** hides the hint until the next start of the app, for the entries it was shown for: it remembers their keys in memory, so entries that arrive later (an old backup restored, another tab) bring the hint back. It is not stored: unknown entries keep coming back until they are decided.
 - Precisely (`legacyPayments()`): the invoice date is `date`, else `form.date`, else the local date of `ts`. With `paidKeys` the cutoff is ignored. `paidAt` is the actual `form.due` (never an estimated one) or the invoice date, raised to the invoice date if the due date lies before it, then lowered to `today` if it lies in the future; for an invoice dated in the future "not after today" wins. Without a valid cutoff and without `paidKeys`, everything becomes open. Drafts in `entries` are skipped. `unknownEntries()` returns the snapshots themselves, newest first, ready to pass on.
 - After a decision every affected entry has a `payment`, so the hint disappears. Each decision offers **Undo** in its toast (restores the previous state of exactly those entries).
 - An old backup restored later brings unknown entries back, and the hint with them. That is the intended path for backups without `payment`.
@@ -57,14 +57,15 @@ The history ([ADR 8](0008-history-and-statistics.md)) knows every exported invoi
 
 ### 5. Changing the status
 
-- **Mark as paid** opens a small popover from the row's button (`transform-origin` at the button, ADR 12) with the payment date: default today, not before the invoice date, not in the future. Confirm writes `{ status: 'paid', paidAt }`.
+- **Mark as paid** opens a small popover from the row's button (`transform-origin` at the button, ADR 12) with the payment date: default today, not before the invoice date, not in the future. For an invoice dated in the future (a prepayment) the lower bound is dropped, so it can still be marked paid today. Confirm writes `{ status: 'paid', paidAt }`.
 - **Void** writes `{ status: 'void', voidedAt: today }`. **Reopen** (from paid or void) writes `{ status: 'open' }`.
-- No confirmation dialogs: every change offers **Undo** in its toast (ADR 18's toast action, ⌘/Ctrl+Z included), which writes back the exact previous `payment`.
+- No confirmation dialogs: every change offers **Undo** in its toast (ADR 18's toast action, ⌘/Ctrl+Z included), which writes back the exact previous `payment` through `revertSnapshotPayment(s)`. Undo only reverts an entry whose payment is still the one the change wrote, so it never overwrites a later change (another tab, a restored backup); and it finds the entry again by number and buyer when its key changed, because a correction re-export gives the snapshot a new `ts`.
+- **Reopen from the History modal:** paid and void rows there have **Reopen** (with Undo), because void invoices are not listed on Home and the paid list on Home is limited.
 - Deleting a snapshot in the History modal stays as it is (with its confirmation); a deleted invoice is gone from the receivables too.
 
 ### 6. Where it shows
 
-- **Home, card "Open invoices"** (above the estimates): per currency one row with "Open: sum · n invoices" and "Of which overdue: sum · n · oldest X days", and an aging bar with the three buckets (count and sum as text, the bar is decoration). List with filter chips Open | Overdue | Paid, the newest 8 matches and "Show all (n)" (opens the History modal with the matching payment filter). Row: number, buyer, amount, due text ("due in 5 days", "due today", "9 days overdue"), actions **Paid**, **Open**, menu (**Void**, **Reopen**). Empty states: "All paid" for Open, "Nothing overdue", "Nothing marked as paid yet". With history recording switched off, the card says that new invoices won't appear.
+- **Home, card "Open invoices"** (above the estimates): per currency one row with "Open: sum · n invoices" and "Of which overdue: sum · n · oldest X days", and an aging bar with the three buckets (count and sum as text, the bar is decoration). List with filter chips Open | Overdue | Paid, the first 8 rows in the list's order (§2) and "Show all (n)" (opens the History modal with the matching payment filter). Row: number, buyer, amount, due text ("due in 5 days", "due today", "9 days overdue"), actions **Paid**, **Open**, menu (**Void**, **Reopen**). Empty states: "All paid" for Open, "Nothing overdue", "Nothing marked as paid yet". With history recording switched off, the card says that new invoices won't appear.
   - The **Open** chip lists open and overdue invoices together, by due date; the History filter "Open" matches the same set, so the "Show all (n)" counts agree. The chips are hidden while all three lists are empty.
   - The row menu offers **Void** on open and overdue rows and **Reopen** on paid and void ones. Void invoices appear only in the History modal, not on Home.
 - **Open** loads the snapshot into the invoice editor **unchanged** (number, date and due date kept), through `requestReplaceInvoice()`. Exporting it again is then a correction (ADR 10), which keeps the payment (§1). `openSnapshotUnchanged(snap, from)` maps the snapshot to the editor's `InvoiceDraft` shape and loads it with `applyInvoiceDraft()`; the due date is kept by setting the due days to the gap between invoice date and due date. The estimate reference and the texts are kept too. It then calls `markInvoiceExported()`, so an untouched exported invoice doesn't show up as "Resume draft". The existing Load (a clone with a new number) is unchanged.

@@ -698,6 +698,9 @@ export const I18N = {
     buyer_recv_open: '{n} offene Rechnungen',
     buyer_recv_open_one: '1 offene Rechnung',
     buyer_recv_overdue: '{n} überfällig',
+    history_reopen: 'Wieder offen',
+    aria_history_reopen: 'Rechnung {number} wieder als offen markieren',
+    msg_past_invoice_trimmed: 'Der Verlauf ist voll mit offenen Rechnungen. Die vergangene Rechnung wurde deshalb nicht gespeichert.',
     home_stat_overdue: 'Überfällig',
   },
   en: {
@@ -1399,6 +1402,9 @@ export const I18N = {
     buyer_recv_open: '{n} open invoices',
     buyer_recv_open_one: '1 open invoice',
     buyer_recv_overdue: '{n} overdue',
+    history_reopen: 'Reopen',
+    aria_history_reopen: 'Mark invoice {number} as open again',
+    msg_past_invoice_trimmed: 'The history is full of open invoices, so the past invoice was not kept.',
     home_stat_overdue: 'Overdue',
   },
   fr: {
@@ -2076,7 +2082,7 @@ export const I18N = {
     msg_recv_void: 'Facture {number} marquée comme annulée',
     msg_recv_reopened: 'La facture {number} est à nouveau en attente',
     msg_recv_missing: 'Cette facture n\'est plus dans l\'historique.',
-    msg_recv_legacy_done: '{paid} marquées comme payées, {open} comme en attente',
+    msg_recv_legacy_done: 'Payées : {paid} · en attente : {open}',
     recv_legacy_title: '{n} factures anciennes sans statut de paiement',
     recv_legacy_title_one: '1 facture ancienne sans statut de paiement',
     recv_legacy_body: 'Elles ne comptent qu\'une fois indiqué lesquelles sont déjà payées.',
@@ -2100,6 +2106,9 @@ export const I18N = {
     buyer_recv_open: '{n} factures en attente',
     buyer_recv_open_one: '1 facture en attente',
     buyer_recv_overdue: '{n} en retard',
+    history_reopen: 'Rouvrir',
+    aria_history_reopen: 'Marquer à nouveau la facture {number} comme en attente',
+    msg_past_invoice_trimmed: 'L\'historique est plein de factures en attente, la facture passée n\'a donc pas été conservée.',
     home_stat_overdue: 'En retard',
   },
 };

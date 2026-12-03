@@ -42,6 +42,40 @@ function readStoredHistory() {
   }
 }
 
+function stableJson(v) {
+  if (!isPlainObject(v)) return JSON.stringify(v ?? null);
+  return '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + stableJson(v[k])).join(',') + '}';
+}
+
+function samePayment(a, b) {
+  return stableJson(a ?? null) === stableJson(b ?? null);
+}
+
+export async function revertSnapshotPayments(items) {
+  const list = readStoredHistory() ?? state.history.slice();
+  const changes = [];
+  const skipped = [];
+  for (const item of Array.isArray(items) ? items : []) {
+    let snap = list.find(s => snapshotKey(s) === item.key);
+    if (!snap && item.number) {
+      const number = nullishToString(item.number).trim();
+      const buyer = buyerKey(item.buyerName);
+      snap = list.find(s => nullishToString(s.number).trim() === number
+        && buyerKey(s.buyerName ?? s.form?.buyer?.name) === buyer
+        && samePayment(s.payment, item.applied));
+    }
+    if (!snap || !samePayment(snap.payment, item.applied)) { skipped.push({ key: item.key, previous: null, ok: false }); continue; }
+    changes.push({ key: snapshotKey(snap), payment: item.previous ?? null });
+  }
+  const results = changes.length ? await setSnapshotPayments(changes) : [];
+  return [...results, ...skipped];
+}
+
+export async function revertSnapshotPayment(item) {
+  const [result] = await revertSnapshotPayments([item]);
+  return { ok: !!result?.ok };
+}
+
 export async function setSnapshotPayment(key, payment) {
   const [result] = await setSnapshotPayments([{ key, payment }]);
   return { ok: result.ok, previous: result.previous };
@@ -59,17 +93,18 @@ export async function setSnapshotPayments(changes) {
     const wanted = change.payment ?? null;
     const next = wanted === null ? null : sanitizePayment(wanted, snap);
     if (wanted !== null && !next) { results.push({ key, previous, ok: false }); continue; }
+    if (samePayment(previous, next)) { results.push({ key, previous, ok: true, changed: false }); continue; }
     const updated = { ...snap };
     setOptional(updated, 'payment', next);
     list[idx] = updated;
-    results.push({ key, previous, ok: true });
+    results.push({ key, previous, ok: true, changed: true });
   }
-  if (!results.some(r => r.ok)) return results;
+  if (!results.some(r => r.changed)) return results;
   const before = state.history;
   state.history = list;
   if (!(await persistHistory())) {
     state.history = before;
-    return results.map(r => ({ ...r, ok: false }));
+    return results.map(r => ({ ...r, ok: false, changed: false }));
   }
   renderHistoryPicker();
   notifyHistoryChange();
@@ -381,7 +416,8 @@ export function renderHistoryPicker() {
       ? `<span class="note-small">${esc(t('confirm_delete_short'))}</span>
          <button class="link-accent history-delete-yes" type="button" data-idx="${i}">${esc(t('confirm_yes'))}</button>
          <button class="link-muted history-delete-no" type="button" data-idx="${i}">${esc(t('confirm_no'))}</button>`
-      : `<button class="link-accent history-reload-btn" type="button" data-idx="${i}">${esc(t('btn_history_reload'))}</button>
+      : `${payKind === 'paid' || payKind === 'void' ? `<button class="link-muted history-reopen-btn" type="button" data-idx="${i}" aria-label="${esc(t('aria_history_reopen', { number: e.number || '—' }))}">${esc(t('history_reopen'))}</button>` : ''}
+         <button class="link-accent history-reload-btn" type="button" data-idx="${i}">${esc(t('btn_history_reload'))}</button>
          <button class="link-faint history-delete-btn" type="button" data-idx="${i}">${esc(t('btn_delete'))}</button>`;
     li.innerHTML = `
       <div class="h-num">${esc(e.number || '—')}</div>
@@ -394,6 +430,9 @@ export function renderHistoryPicker() {
   }
   list.querySelectorAll('.history-reload-btn').forEach(btn => {
     btn.addEventListener('click', () => cloneFromHistory(Number(btn.dataset.idx)));
+  });
+  list.querySelectorAll('.history-reopen-btn').forEach(btn => {
+    btn.addEventListener('click', () => reopenFromHistory(Number(btn.dataset.idx)));
   });
   list.querySelectorAll('.history-delete-btn').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -413,6 +452,30 @@ export function renderHistoryPicker() {
       _historyConfirmIdx = null;
       await deleteHistoryEntry(idx);
     });
+  });
+}
+
+function focusHistoryRow(idx) {
+  const row = $('historyList')?.querySelector(`.history-reload-btn[data-idx="${idx}"]`);
+  if (row) row.focus();
+}
+
+async function reopenFromHistory(idx) {
+  const snap = state.history[idx];
+  if (!snap) return;
+  const key = snapshotKey(snap);
+  const applied = { status: 'open' };
+  const { ok, previous } = await setSnapshotPayment(key, applied);
+  if (!ok) { toast(t('msg_recv_missing'), 'err'); return; }
+  focusHistoryRow(idx);
+  toast(t('msg_recv_reopened', { number: snap.number || '—' }), 'ok', {
+    action: {
+      label: t('toast_undo'),
+      run: async () => {
+        const undo = await revertSnapshotPayment({ key, applied, previous, number: snap.number, buyerName: snap.buyerName });
+        if (!undo.ok) toast(t('msg_recv_missing'), 'err');
+      },
+    },
   });
 }
 

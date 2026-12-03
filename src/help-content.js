@@ -49,7 +49,7 @@ Already have a designed PDF (e.g. from InDesign)? Embed XML… retrofits it with
 
 - **Status.** Every exported invoice starts as open. It is overdue from the day after its due date ("due today" still counts as open). Mark it **Paid** with the date the money arrived (not before the invoice date, not in the future), or **void** it from the ⋯ menu; the same menu reopens a paid or voided invoice. Every change shows **Undo** in the message, also with ⌘/Ctrl+Z.
 - **Summary.** Per currency, without conversion: the open sum and count, how much of it is overdue and the oldest overdue invoice, split into 1–30, 31–60 and over 60 days overdue.
-- **List.** Open, Overdue and Paid, oldest due date first (paid: latest payment first), eight at a time. "Show all" opens the History with the same payment filter. **Open** loads the invoice into the editor unchanged, with its number, date and due date; exporting it again is a correction and keeps its payment status.
+- **List.** Open, Overdue and Paid, oldest due date first (paid: latest payment first); the start page shows the first eight, and "Show all" opens the History with the same payment filter, where paid and voided invoices can also be reopened. **Open** loads the invoice into the editor unchanged, with its number, date and due date; exporting it again is a correction and keeps its payment status.
 - **Older invoices.** Invoices exported before this feature have no payment status and don't count yet. Home offers to mark everything before a date as paid (the rest becomes open), to go through them one by one, or to decide later.
 - **Due date.** Invoices without a stored due date use the invoice date plus your default payment term and say "due date estimated".
 - **Elsewhere.** The History shows a payment badge on every exported invoice and filters by it, the buyer tab tells you how many invoices of that buyer are open or overdue, and "At a glance" shows the overdue sum. The history limit never drops an open invoice. Hand-entered past invoices never count. With the history switched off, new invoices don't appear here.` },
@@ -59,11 +59,11 @@ Already have a designed PDF (e.g. from InDesign)? Embed XML… retrofits it with
 - E — New estimate
 - ⌘/Ctrl + Enter — In an invoice: Create PDF. In an estimate: Estimate as PDF. Nothing on Home.
 - ⌘ + D on a Mac, Ctrl + D elsewhere — Duplicate the last exported invoice and open it in the invoice editor. If the invoice holds unsaved work, you're asked first.
-- ⌘/Ctrl + Z — While a notification offers Undo (after deleting an estimate): undo. Inside a text field it undoes your typing as usual.
+- ⌘/Ctrl + Z — While a notification offers Undo (after deleting an estimate, or changing an invoice's payment status): undo. Inside a text field it undoes your typing as usual.
 - 1 / 2 / 3 — In the editor: jump to Buyer / Items / Invoice info (Estimate info in an estimate)
 - ? — Open this Help panel
 - Esc — Close the topmost dialog, menu or panel, or cancel a pending confirmation. Esc never leaves the editor: use 0 or "Home" in the title for that.
-- ↑ / ↓ in an estimate's ⋯ menu on Home — Move between its entries; Tab or Esc closes it
+- ↑ / ↓ in the ⋯ menu of an estimate or an open invoice on Home — Move between its entries; Tab or Esc closes it
 - Tab — Inside a modal, cycles within it; the form behind stays out of reach until it closes
 - ← / → or ↑ / ↓ on the tabs — Move between Buyer, Items and Invoice info; Home / End jump to the first / last tab
 
@@ -122,7 +122,7 @@ Du hast bereits ein gestaltetes PDF, etwa aus InDesign? „XML einbetten…“ r
 
 - **Status.** Jede exportierte Rechnung ist zunächst offen. Ab dem Tag nach ihrer Fälligkeit ist sie überfällig („heute fällig“ zählt noch als offen). Mit **Bezahlt** trägst du das Datum des Zahlungseingangs ein (nicht vor dem Rechnungsdatum, nicht in der Zukunft), über das ⋯-Menü markierst du sie als **storniert**; dasselbe Menü macht eine bezahlte oder stornierte Rechnung wieder offen. Jede Änderung bietet in der Meldung **Rückgängig** an, auch mit ⌘/Strg+Z.
 - **Übersicht.** Je Währung, ohne Umrechnung: offene Summe und Anzahl, wie viel davon überfällig ist und seit wann die älteste, aufgeteilt in 1–30, 31–60 und über 60 Tage überfällig.
-- **Liste.** Offen, Überfällig und Bezahlt, älteste Fälligkeit zuerst (bezahlt: jüngster Zahlungseingang zuerst), jeweils acht. „Alle anzeigen“ öffnet den Verlauf mit demselben Zahlstatus-Filter. **Öffnen** lädt die Rechnung unverändert in den Editor, mit Nummer, Datum und Fälligkeit; ein erneuter Export ist eine Korrektur und behält den Zahlstatus.
+- **Liste.** Offen, Überfällig und Bezahlt, älteste Fälligkeit zuerst (bezahlt: jüngster Zahlungseingang zuerst). Die Startseite zeigt die ersten acht; „Alle anzeigen“ öffnet den Verlauf mit demselben Zahlstatus-Filter, wo sich bezahlte und stornierte Rechnungen auch wieder öffnen lassen. **Öffnen** lädt die Rechnung unverändert in den Editor, mit Nummer, Datum und Fälligkeit; ein erneuter Export ist eine Korrektur und behält den Zahlstatus.
 - **Ältere Rechnungen.** Rechnungen, die vor dieser Funktion exportiert wurden, haben keinen Zahlstatus und zählen noch nicht mit. Die Startseite bietet an, alle vor einem Datum als bezahlt zu markieren (die übrigen werden offen), sie einzeln durchzugehen oder später zu entscheiden.
 - **Fälligkeit.** Rechnungen ohne gespeicherte Fälligkeit nehmen das Rechnungsdatum plus dein Standard-Zahlungsziel und zeigen „Fälligkeit geschätzt“.
 - **Außerdem.** Der Verlauf zeigt bei jeder exportierten Rechnung den Zahlstatus und filtert danach, der Käufer-Tab sagt dir, wie viele Rechnungen dieses Kunden offen oder überfällig sind, und „Auf einen Blick“ zeigt die überfällige Summe. Das Verlaufslimit löscht nie eine offene Rechnung. Von Hand nachgetragene Rechnungen zählen nie mit. Ist der Verlauf ausgeschaltet, erscheinen neue Rechnungen hier nicht.` },
@@ -132,11 +132,11 @@ Du hast bereits ein gestaltetes PDF, etwa aus InDesign? „XML einbetten…“ r
 - E — Neuer Kostenvoranschlag
 - ⌘/Strg + Enter — Im Editor: PDF erstellen, für die Rechnung wie für den Kostenvoranschlag. Auf der Startseite nichts.
 - ⌘ + D auf dem Mac, Strg + D sonst — Letzte exportierte Rechnung duplizieren und im Rechnungseditor öffnen. Enthält die Rechnung ungesicherte Eingaben, wird vorher nachgefragt.
-- ⌘/Strg + Z — Solange eine Meldung „Rückgängig“ anbietet (nach dem Löschen eines Kostenvoranschlags): rückgängig machen. In einem Textfeld macht es wie gewohnt das Tippen rückgängig.
+- ⌘/Strg + Z — Solange eine Meldung „Rückgängig“ anbietet (nach dem Löschen eines Kostenvoranschlags oder einer Änderung am Zahlstatus): rückgängig machen. In einem Textfeld macht es wie gewohnt das Tippen rückgängig.
 - 1 / 2 / 3 — Im Editor: zu Käufer / Positionen / Rechnungsdaten (im Kostenvoranschlag: Angaben) springen
 - ? — Diese Hilfe öffnen
 - Esc — Obersten Dialog, Menü oder Panel schließen, oder eine offene Rückfrage abbrechen. Esc verlässt den Editor nie: Dafür gibt es 0 oder „Start“ im Titel.
-- ↑ / ↓ im ⋯-Menü eines Kostenvoranschlags auf der Startseite — Zwischen den Einträgen wechseln; Tab oder Esc schließt es
+- ↑ / ↓ im ⋯-Menü eines Kostenvoranschlags oder einer offenen Rechnung auf der Startseite — Zwischen den Einträgen wechseln; Tab oder Esc schließt es
 - Tab — In einem Dialog bleibt der Fokus darin; das Formular dahinter ist bis zum Schließen nicht erreichbar
 - ← / → oder ↑ / ↓ auf den Tabs — Zwischen Käufer, Positionen und Rechnungsdaten wechseln; Pos1 / Ende springen zum ersten / letzten Tab
 
@@ -195,7 +195,7 @@ Tu as déjà un PDF mis en page, par exemple depuis InDesign ? « Intégrer le X
 
 - **Statut.** Chaque facture exportée est d'abord en attente. Elle est en retard à partir du lendemain de son échéance (« échéance aujourd'hui » compte encore comme en attente). Marque-la **Payée** avec la date de réception du paiement (pas avant la date de facture, pas dans le futur), ou **annulée** depuis le menu ⋯ ; ce même menu remet en attente une facture payée ou annulée. Chaque changement propose **Annuler** dans le message, aussi avec ⌘/Ctrl+Z.
 - **Synthèse.** Par devise, sans conversion : la somme et le nombre en attente, la part en retard et l'ancienneté du plus ancien retard, répartie en 1–30, 31–60 et plus de 60 jours de retard.
-- **Liste.** En attente, En retard et Payées, échéance la plus ancienne d'abord (payées : paiement le plus récent d'abord), huit à la fois. « Tout afficher » ouvre l'historique avec le même filtre de paiement. **Ouvrir** charge la facture telle quelle dans l'éditeur, avec son numéro, sa date et son échéance ; l'exporter de nouveau est une correction et conserve son statut de paiement.
+- **Liste.** En attente, En retard et Payées, échéance la plus ancienne d'abord (payées : paiement le plus récent d'abord) ; l'accueil affiche les huit premières, et « Tout afficher » ouvre l'historique avec le même filtre de paiement, où les factures payées et annulées peuvent aussi être rouvertes. **Ouvrir** charge la facture telle quelle dans l'éditeur, avec son numéro, sa date et son échéance ; l'exporter de nouveau est une correction et conserve son statut de paiement.
 - **Factures anciennes.** Les factures exportées avant cette fonction n'ont pas de statut de paiement et ne comptent pas encore. L'accueil propose de marquer comme payées toutes celles d'avant une date (les autres restent en attente), de les passer en revue une à une, ou de décider plus tard.
 - **Échéance.** Les factures sans échéance enregistrée prennent la date de facture plus ton délai de paiement par défaut et affichent « échéance estimée ».
 - **Ailleurs.** L'historique affiche un badge de paiement sur chaque facture exportée et filtre selon ce statut, l'onglet client indique combien de factures de ce client sont en attente ou en retard, et « En un coup d'œil » affiche la somme en retard. La limite de l'historique ne supprime jamais une facture en attente. Les factures saisies à la main ne comptent jamais. Avec l'historique désactivé, les nouvelles factures n'apparaissent pas ici.` },
@@ -205,11 +205,11 @@ Tu as déjà un PDF mis en page, par exemple depuis InDesign ? « Intégrer le X
 - E — Nouveau devis
 - ⌘/Ctrl + Entrée — Dans une facture : Créer le PDF. Dans un devis : Devis en PDF. Rien sur l'accueil.
 - ⌘ + D sur Mac, Ctrl + D ailleurs — Dupliquer la dernière facture exportée et l'ouvrir dans l'éditeur de facture. Si la facture contient une saisie non enregistrée, une confirmation est demandée.
-- ⌘/Ctrl + Z — Tant qu'une notification propose Annuler (après la suppression d'un devis) : annuler. Dans un champ de texte, annule la saisie comme d'habitude.
+- ⌘/Ctrl + Z — Tant qu'une notification propose Annuler (après la suppression d'un devis ou un changement de statut de paiement) : annuler. Dans un champ de texte, annule la saisie comme d'habitude.
 - 1 / 2 / 3 — Dans l'éditeur : aller à Client / Lignes / Détails de la facture (Infos devis dans un devis)
 - ? — Ouvrir cette aide
 - Échap — Fermer la fenêtre modale du dessus, le menu ou le panneau, ou annuler une confirmation en attente. Échap ne quitte jamais l'éditeur : utilise 0 ou « Accueil » dans le titre.
-- ↑ / ↓ dans le menu ⋯ d'un devis sur l'accueil — Passer d'une entrée à l'autre ; Tab ou Échap le ferme
+- ↑ / ↓ dans le menu ⋯ d'un devis ou d'une facture en attente sur l'accueil — Passer d'une entrée à l'autre ; Tab ou Échap le ferme
 - Tab — Dans une fenêtre modale, le focus y reste ; le formulaire derrière est hors d'atteinte jusqu'à sa fermeture
 - ← / → ou ↑ / ↓ sur les onglets — Passer de Client à Lignes puis Détails de la facture ; Début / Fin vont au premier / dernier onglet
 

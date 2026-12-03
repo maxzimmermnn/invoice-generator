@@ -112,6 +112,7 @@ async function savePastInvoice() {
   };
 
   state.history = trimHistory([snap, ...state.history], HISTORY_LIMIT, todayLocalISO());
+  const kept = state.history.includes(snap);
   await persistHistory();
   renderHistoryPicker();
   renderBuyerNamesMemory();
@@ -119,7 +120,7 @@ async function savePastInvoice() {
   updateItemsFreshHint();
   notifyHistoryChange();
   closePastInvoiceModal();
-  toast(t('msg_history_added'), 'ok');
+  toast(kept ? t('msg_history_added') : t('msg_past_invoice_trimmed'), kept ? 'ok' : 'err');
 }
 
 export function setupPastInvoices() {

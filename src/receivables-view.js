@@ -1,12 +1,12 @@
 import { buyerByName } from './buyers.js';
 import { storedDueDays } from './details.js';
 import { $, currencySymbol, esc, todayLocalISO } from './helpers.js';
-import { openHistoryModal, presetHistoryFilter, setSnapshotPayment, setSnapshotPayments } from './history.js';
+import { openHistoryModal, presetHistoryFilter, revertSnapshotPayment, revertSnapshotPayments, setSnapshotPayment, setSnapshotPayments } from './history.js';
 import { formatUIDate, t } from './i18n.js';
 import { applyInvoiceDraft, markInvoiceExported, requestReplaceInvoice } from './invoice.js';
 import { layer } from './layers.js';
 import { closeModal, openModal } from './modals.js';
-import { computeReceivables, legacyPayments, snapshotKey, unknownEntries } from './receivables.js';
+import { computeReceivables, legacyPayments, snapshotInvoiceDate, snapshotKey, unknownEntries } from './receivables.js';
 import { state } from './state.js';
 import { toast } from './toast.js';
 import { fmt } from './utils.js';
@@ -22,7 +22,7 @@ const BUCKET_LABELS = { '1-30': 'recv_bucket_1_30', '31-60': 'recv_bucket_31_60'
 
 let _filter = 'open';
 let _rows = new Map();
-let _legacyLater = false;
+let _legacyLaterKeys = null;
 let _menuKey = null;
 let _menuTrigger = null;
 let _popKey = null;
@@ -53,25 +53,10 @@ function daysBetween(from, to) {
   return Math.round((Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / DAY_MS);
 }
 
-function compareNumbers(a, b) {
-  return String(a.snap.number || '').localeCompare(String(b.snap.number || ''), undefined, { numeric: true });
-}
-
-function byDue(a, b) {
-  return String(a.state.due || '').localeCompare(String(b.state.due || '')) || compareNumbers(a, b);
-}
-
-function byPaidAt(a, b) {
-  return String(paymentOf(b)?.paidAt || '').localeCompare(String(paymentOf(a)?.paidAt || '')) || compareNumbers(a, b);
-}
-
 function rowsFor(r, filter) {
-  if (filter === 'paid') return [...(r.rows.paid || [])].sort(byPaidAt);
-  if (filter === 'overdue') return [...(r.rows.overdue || [])].sort(byDue);
-  const seen = new Set();
-  return [...(r.rows.overdue || []), ...(r.rows.open || [])]
-    .filter(row => !seen.has(row.key) && seen.add(row.key))
-    .sort(byDue);
+  if (filter === 'paid') return r.rows.paid || [];
+  if (filter === 'overdue') return r.rows.overdue || [];
+  return r.rows.open || [];
 }
 
 function isShown(el) {
@@ -99,8 +84,14 @@ function rowNumber(row) {
 function dueText(row) {
   const s = row.state;
   const kind = s.kind;
-  if (kind === 'paid') return t('recv_paid_on', { date: formatUIDate(paymentOf(row)?.paidAt) || '—' });
-  if (kind === 'void') return t('recv_voided_on', { date: formatUIDate(paymentOf(row)?.voidedAt) || '—' });
+  if (kind === 'paid') {
+    const at = paymentOf(row)?.paidAt;
+    return at ? t('recv_paid_on', { date: formatUIDate(at) }) : t('pay_status_paid');
+  }
+  if (kind === 'void') {
+    const at = paymentOf(row)?.voidedAt;
+    return at ? t('recv_voided_on', { date: formatUIDate(at) }) : t('pay_status_void');
+  }
   if (kind === 'overdue') return plural('recv_overdue_days', s.daysOverdue);
   if (!s.daysUntilDue) return t('recv_due_today');
   return s.daysUntilDue === 1 ? t('recv_due_in_one') : t('recv_due_in', { n: String(s.daysUntilDue) });
@@ -185,7 +176,7 @@ function renderSummary(currencies) {
 
 function renderLegacy(count) {
   const box = $('recvLegacy');
-  const show = count > 0 && !_legacyLater;
+  const show = count > 0 && (!_legacyLaterKeys || unknownEntries(state.history || []).some(s => !_legacyLaterKeys.has(snapshotKey(s))));
   if (!show && box.contains(document.activeElement)) focusFirst($('homeReceivablesTitle'));
   box.hidden = !show;
   if (!show) return;
@@ -376,9 +367,9 @@ export function openPaidPopover(key, trigger) {
   const today = todayLocalISO();
   const input = $('recvPaidDate');
   const invoiceDate = ISO_DATE.test(row.snap.date || '') ? row.snap.date : '';
-  input.min = invoiceDate;
+  input.min = invoiceDate && invoiceDate <= today ? invoiceDate : '';
   input.max = today;
-  input.value = invoiceDate && invoiceDate > today ? invoiceDate : today;
+  input.value = today;
   $('recvPaidSub').textContent = `${rowNumber(row)} · ${row.snap.buyerName || '—'}`;
   setPaidError(null);
   showLayer('recvPaidPopover', trigger);
@@ -429,6 +420,7 @@ async function changeStatus(key, payment, msgKey, action) {
   const row = _rows.get(key);
   const number = rowNumber(row);
   const before = visibleKeys();
+  const buyerName = row?.snap?.buyerName;
   const { ok, previous } = (await setSnapshotPayment(key, payment)) || {};
   renderReceivables();
   if (!ok) {
@@ -441,7 +433,7 @@ async function changeStatus(key, payment, msgKey, action) {
     action: {
       label: t('toast_undo'),
       run: async () => {
-        const undo = (await setSnapshotPayment(key, previous ?? null)) || {};
+        const undo = (await revertSnapshotPayment({ key, applied: payment, previous, number: row?.snap?.number, buyerName })) || {};
         renderReceivables();
         if (!undo.ok) {
           focusFallback();
@@ -470,7 +462,7 @@ function confirmPaid() {
   const invoiceDate = ISO_DATE.test(row.snap.date || '') ? row.snap.date : '';
   let error = null;
   if (!ISO_DATE.test(value)) error = ['recv_paid_err_empty'];
-  else if (invoiceDate && value < invoiceDate) error = ['recv_paid_err_before', { date: formatUIDate(invoiceDate) }];
+  else if (invoiceDate && invoiceDate <= today && value < invoiceDate) error = ['recv_paid_err_before', { date: formatUIDate(invoiceDate) }];
   else if (value > today) error = ['recv_paid_err_future'];
   if (error) {
     setPaidError(...error);
@@ -628,6 +620,7 @@ async function applyLegacy(paidKeys) {
     focusFallback();
     return;
   }
+  const snaps = new Map(unknownEntries(state.history || []).map(s => [snapshotKey(s), s]));
   const results = ((await setSnapshotPayments(changes)) || []).filter(r => r && r.ok !== false);
   renderReceivables();
   focusFirst($('recvList').querySelector('button[data-action]'), $('recvEmptyTitle'), $('homeReceivablesTitle'));
@@ -642,7 +635,12 @@ async function applyLegacy(paidKeys) {
     action: {
       label: t('toast_undo'),
       run: async () => {
-        await setSnapshotPayments(results.map(r => ({ key: r.key, payment: r.previous ?? null })));
+        const appliedByKey = new Map(changes.map(c => [c.key, c.payment]));
+        const reverted = await revertSnapshotPayments(results.map(r => ({
+          key: r.key, applied: appliedByKey.get(r.key), previous: r.previous ?? null,
+          number: snaps.get(r.key)?.number, buyerName: snaps.get(r.key)?.buyerName,
+        })));
+        if (!reverted.some(x => x.ok)) toast(t('msg_recv_missing'), 'err');
         renderReceivables();
         const active = document.activeElement;
         if (!active || active === document.body || !active.isConnected) {
@@ -671,7 +669,7 @@ function openLegacyModal() {
   $('recvLegacyList').innerHTML = entries.map((snap, i) => {
     const key = snapshotKey(snap);
     const number = snap.number || '—';
-    const checked = (snap.date || '') < cutoff ? ' checked' : '';
+    const checked = (snapshotInvoiceDate(snap) || '') < cutoff ? ' checked' : '';
     return `<li><label class="convert-item recv-legacy-item">
         <input type="checkbox" value="${esc(key)}"${checked} aria-label="${esc(t('aria_recv_legacy_item', { number }))}" aria-describedby="recvLegacyItem${i}">
         <span class="recv-legacy-num">${esc(number)}</span>
@@ -726,7 +724,7 @@ export function setupReceivables() {
   $('recvLegacyApply').addEventListener('click', () => applyLegacy(undefined));
   $('recvLegacyReview').addEventListener('click', openLegacyModal);
   $('recvLegacyLater').addEventListener('click', () => {
-    _legacyLater = true;
+    _legacyLaterKeys = new Set(unknownEntries(state.history || []).map(snapshotKey));
     $('recvLegacy').hidden = true;
     focusFirst($('homeReceivablesTitle'));
   });

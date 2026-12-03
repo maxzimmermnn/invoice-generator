@@ -65,7 +65,7 @@ function normalizeDueDays(dueDays) {
   return dueDays !== null && dueDays !== '' && Number.isFinite(n) && n >= 0 ? Math.round(n) : DEFAULT_DUE_DAYS;
 }
 
-function invoiceDate(snap) {
+export function snapshotInvoiceDate(snap) {
   if (isValidISODate(snap?.date)) return snap.date;
   if (isValidISODate(snap?.form?.date)) return snap.form.date;
   return tsToISO(snap?.ts);
@@ -111,7 +111,7 @@ export function sanitizePayment(raw, snap) {
 export function snapshotDue(snap, { dueDays } = {}) {
   const due = snap?.form?.due;
   if (isValidISODate(due)) return { due, estimated: false };
-  const date = invoiceDate(snap);
+  const date = snapshotInvoiceDate(snap);
   if (!date) return { due: '', estimated: true };
   return { due: addDays(date, normalizeDueDays(dueDays)), estimated: true };
 }
@@ -238,7 +238,7 @@ export function unknownEntries(history) {
 }
 
 function legacyPaidAt(snap, today) {
-  const date = invoiceDate(snap);
+  const date = snapshotInvoiceDate(snap);
   const due = isValidISODate(snap?.form?.due) ? snap.form.due : date;
   let paidAt = due;
   if (date && paidAt < date) paidAt = date;
@@ -253,7 +253,7 @@ export function legacyPayments(entries, { cutoff, paidKeys, today, dueDays } = {
   for (const snap of Array.isArray(entries) ? entries : []) {
     if (!isExportedSnapshot(snap)) continue;
     const key = snapshotKey(snap);
-    const date = invoiceDate(snap);
+    const date = snapshotInvoiceDate(snap);
     const paid = paidSet ? paidSet.has(key) : useCutoff && !!date && date < cutoff;
     if (!paid) {
       out.push({ key, payment: { status: 'open' } });
