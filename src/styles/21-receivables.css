@@ -1,11 +1,3 @@
-.home-inner {
-  grid-template-areas:
-    "start start"
-    "recv  stats"
-    "est   stats"
-    "inv   stats";
-  grid-template-rows: auto auto auto 1fr;
-}
 .home-receivables { grid-area: recv; min-width: 0; }
 
 .recv-note {
@@ -194,28 +186,27 @@
 .recv-legacy-tools { display: flex; justify-content: flex-end; }
 .recv-legacy-num { flex: 0 0 auto; font-weight: 600; min-width: 7rem; }
 
-@media (max-width: 1100px) {
-  .home-inner {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "start" "recv" "est" "inv" "stats";
-    grid-template-rows: none;
-  }
-}
-
-@media (max-width: 900px) {
+@container (width < 800px) {
   .recv-cur { grid-template-columns: minmax(0, 1fr); }
   .home-row.recv-grid {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas: "num amount" "party due" "actions actions";
     row-gap: 4px;
   }
+  .home-row.recv-grid .c-num { grid-area: num; }
+  .home-row.recv-grid .c-party { grid-area: party; }
+  .home-row.recv-grid .c-amount { grid-area: amount; }
   .home-row .c-due { grid-area: due; align-items: flex-end; text-align: right; }
   .home-row .recv-due-line { justify-content: flex-end; }
+  .home-row.recv-grid .c-actions { grid-area: actions; justify-content: flex-start; }
   .home-table-head.recv-grid { display: none; }
 }
 
-@media (max-width: 720px) {
+@container (width < 560px) {
   .recv-kpis { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 720px) {
   .recv-legacy-num { min-width: 0; }
 }
 

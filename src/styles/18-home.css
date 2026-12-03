@@ -3,6 +3,7 @@
   min-height: 0;
   overflow-y: auto;
   position: relative;
+  container: home / inline-size;
 }
 .home-view:focus { outline: none; }
 .home-view::before {
@@ -22,21 +23,36 @@
 
 .home-inner {
   max-width: 1380px;
+  margin: 0 auto;
   padding: 22px 30px 40px;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 300px;
   grid-template-areas:
     "start start"
+    "recv  stats"
     "est   stats"
     "inv   stats";
-  grid-template-rows: auto auto 1fr;
+  grid-template-rows: auto auto auto 1fr;
   gap: 30px 32px;
   align-items: start;
 }
 .home-start { grid-area: start; display: flex; flex-direction: column; gap: 12px; }
+.home-section { container-type: inline-size; }
 .home-estimates { grid-area: est; min-width: 0; }
 .home-invoices { grid-area: inv; min-width: 0; }
 .home-stats { grid-area: stats; position: sticky; top: 16px; }
+
+@container home (width >= 1600px) {
+  .home-inner {
+    max-width: 1840px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 340px;
+    grid-template-areas:
+      "start start start"
+      "recv  recv  stats"
+      "est   inv   stats";
+    grid-template-rows: auto auto 1fr;
+  }
+}
 
 .home-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .home-tile {
@@ -327,34 +343,67 @@
 }
 .toast-action:active { opacity: 0.6; }
 
-@media (max-width: 1100px) {
+@container home (width < 1100px) {
   .home-inner {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "start" "est" "inv" "stats";
+    grid-template-areas: "start" "stats" "recv" "est" "inv";
     grid-template-rows: none;
+    gap: 26px;
   }
-  .home-stats { position: static; }
-  .home-stat-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 24px; }
-  .home-stat-lead { grid-column: 1 / -1; }
+  .home-stats { position: static; padding: 14px 16px; }
+  .home-stats .home-section-head { margin-bottom: 10px; }
+  .home-stat-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 20px; }
+  .home-stat,
+  .home-stat-lead {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 2px;
+    padding-top: 0;
+    border-top: none;
+    min-width: 0;
+  }
+  .home-stat dd, .home-stat-lead dd {
+    font-family: var(--font-mono);
+    font-size: 0.9375rem;
+    letter-spacing: 0;
+    text-align: left;
+  }
+  .home-stat-hint { display: inline; margin-left: 4px; }
+  .home-stat-note { margin-top: 10px; }
 }
 
-@media (max-width: 900px) {
-  .home-table-head { display: none; }
+@container home (width < 720px) {
+  .home-inner { padding: 16px 16px 32px; gap: 24px; }
+  .home-tiles { grid-template-columns: minmax(0, 1fr); }
+  .home-stat-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .home-section-head .home-search { width: 100%; }
+}
+
+@container (width < 820px) {
+  .home-estimates .home-table-head { display: none; }
   .home-row.est-grid {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas: "id amount" "party valid" "actions actions";
     row-gap: 4px;
   }
   .home-row .c-id { grid-area: id; flex-direction: row; align-items: center; gap: 8px; }
+  .home-row.est-grid .c-party { grid-area: party; }
+  .home-row.est-grid .c-amount { grid-area: amount; }
+  .home-row .c-valid { grid-area: valid; align-items: flex-end; }
+  .home-row.est-grid .c-actions { grid-area: actions; justify-content: flex-start; }
+}
+
+@container (width < 600px) {
+  .home-invoices .home-table-head { display: none; }
   .home-row.inv-grid {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas: "num amount" "party date" "actions actions";
     row-gap: 4px;
   }
-  .home-row .c-num { grid-area: num; }
-  .home-row .c-party { grid-area: party; }
-  .home-row .c-amount { grid-area: amount; }
-  .home-row .c-valid { grid-area: valid; align-items: flex-end; }
-  .home-row .c-date { grid-area: date; }
-  .home-row .c-actions { grid-area: actions; justify-content: flex-start; }
+  .home-row.inv-grid .c-num { grid-area: num; }
+  .home-row.inv-grid .c-party { grid-area: party; }
+  .home-row.inv-grid .c-amount { grid-area: amount; }
+  .home-row.inv-grid .c-date { grid-area: date; }
+  .home-row.inv-grid .c-actions { grid-area: actions; justify-content: flex-start; }
 }
