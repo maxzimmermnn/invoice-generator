@@ -11,6 +11,7 @@
 - The form column is a **grid, not a flex column**. The tab panels span the last two rows and the action bar sits in the last row on top of them, so content scrolls under the bar's material. Every child is pinned to `grid-column: 1`, because the grid never overlaps auto-placed items and would otherwise open an implicit second column for the bar.
 - The form column's `min-width: 600px` is what the items table needs. When space runs out the preview gives way first.
 - `scrollbar-gutter: stable` keeps switching between tabs of different heights from nudging the layout sideways.
+- **Two views share the card** (ADR 18). `#appCard[data-view]` and `[data-doctype]` drive visibility through `.editor-only`, `.home-only`, `.invoice-only` and `.estimate-only` (`styles/19-views.css`). The tab row, panels, action bar, divider and preview are hidden on Home by selector rather than by class, so the editor markup stays as it is. `#homeView` takes the grid rows of the tabs, panels and action bar and scrolls on its own; the form column spans the whole card on Home (no preview, no divider). The rules are `!important` for the same reason as `[hidden]` below, and skip `.view-leaving`, the frozen outgoing view of a transition.
 - `[hidden] { display: none !important }`, because author `display` rules (flex/grid) on menus and panels would otherwise override the browser's `[hidden]`.
 
 ### Theme

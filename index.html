@@ -25,30 +25,38 @@
   This tool requires JavaScript. Please enable it.
 </noscript>
 
-<a class="skip-link" href="#tabPanels" data-i18n="skip_to_form"></a>
+<a class="skip-link" id="skipLink" href="#homeView" data-i18n="skip_to_content"></a>
 
 <div class="app-shell">
-<main class="app-card" id="appCard">
+<main class="app-card" id="appCard" data-view="home" data-doctype="invoice">
 
 <div class="form-col wrap">
 
   <header class="app-head">
-    <h1 data-i18n="title">E-Invoice Generator</h1>
+    <div class="head-title">
+      <h1 id="appTitle" class="app-title home-only" tabindex="-1" data-i18n="title">E-Invoice Generator</h1>
+      <nav id="crumbNav" class="crumbs editor-only" data-i18n-aria-label="crumb_aria">
+        <ol class="crumb-list">
+          <li class="crumb-item"><button id="crumbHome" class="crumb-home" type="button" aria-keyshortcuts="0" data-i18n="view_home"></button></li>
+          <li class="crumb-item crumb-current"><h1 id="crumbDoc" class="crumb-doc" aria-current="page"></h1></li>
+        </ol>
+      </nav>
+    </div>
     <div class="head-actions">
-      <button id="newInvoice" class="btn-sm" type="button" data-i18n-title="btn_new_invoice">
+      <button id="newInvoice" class="btn-sm editor-only invoice-only" type="button" data-i18n-title="btn_new_invoice">
         <span data-i18n="btn_new_invoice_short"></span>
       </button>
-      <div id="newInvoiceConfirm" class="confirm-inline" hidden>
+      <div id="newInvoiceConfirm" class="confirm-inline editor-only invoice-only" hidden>
         <span data-i18n="confirm_discard_invoice"></span>
         <button id="newInvoiceYes" class="link-accent" type="button" data-i18n="confirm_yes"></button>
         <button id="newInvoiceNo" class="link-muted" type="button" data-i18n="confirm_no"></button>
       </div>
-      <button id="duplicateLast" class="btn-sm" type="button" data-i18n-title="btn_duplicate_last">
+      <button id="duplicateLast" class="btn-sm editor-only invoice-only" type="button" data-i18n-title="btn_duplicate_last">
         <span data-i18n="btn_duplicate_short"></span> <kbd class="kbd-hint">⌘D</kbd>
       </button>
-      <button id="openHistory" class="btn-sm" type="button" data-i18n="label_history"></button>
-      <button id="openStats" class="btn-sm" type="button" data-i18n="label_stats"></button>
-      <button id="previewToggle" class="btn-icon preview-toggle" type="button"
+      <button id="openHistory" class="btn-sm editor-only" type="button" data-i18n="label_history"></button>
+      <button id="openStats" class="btn-sm editor-only" type="button" data-i18n="label_stats"></button>
+      <button id="previewToggle" class="btn-icon preview-toggle editor-only" type="button"
               aria-pressed="true" data-i18n-title="aria_preview_toggle" data-i18n-aria-label="aria_preview_toggle">◎</button>
       <button id="overflowToggle" class="btn-icon" type="button" aria-haspopup="true" aria-expanded="false" data-i18n-aria-label="aria_more_menu">⋯</button>
 
@@ -67,6 +75,7 @@
         </div>
         <button id="openHelp" class="menu-item menu-item-divided" type="button" data-i18n="menu_help"></button>
         <button id="openBackup" class="menu-item" type="button" data-i18n="menu_backup"></button>
+        <button id="openSettings" class="menu-item" type="button" data-i18n="menu_settings"></button>
         <button id="rerunSetup" class="menu-item" type="button" data-i18n="menu_rerun_setup"></button>
         <button id="checkUpdates" class="menu-item" type="button" data-i18n="menu_check_updates" hidden></button>
       </div>
@@ -157,6 +166,135 @@
         </div>
       </div>
     </div>
+  </div>
+
+  <section id="homeView" class="home-view home-only" tabindex="-1" data-i18n-aria-label="view_home">
+    <div class="home-inner">
+
+      <div class="home-start">
+        <div class="home-tiles">
+          <button id="tileNewInvoice" class="home-tile" type="button" data-return-key="tile:invoice">
+            <span class="home-tile-mark" aria-hidden="true">+</span>
+            <span class="home-tile-text">
+              <span class="home-tile-title" data-i18n="home_tile_invoice_title"></span>
+              <span class="home-tile-body" data-i18n="home_tile_invoice_body"></span>
+            </span>
+          </button>
+          <button id="tileNewEstimate" class="home-tile" type="button" aria-keyshortcuts="e" data-return-key="tile:estimate">
+            <span class="home-tile-mark" aria-hidden="true">+</span>
+            <span class="home-tile-text">
+              <span class="home-tile-title"><span data-i18n="home_tile_estimate_title"></span> <kbd class="kbd-hint" data-i18n="kbd_new_estimate"></kbd></span>
+              <span class="home-tile-body" data-i18n="home_tile_estimate_body"></span>
+            </span>
+          </button>
+        </div>
+        <div class="home-quick">
+          <button id="homeDuplicateLast" class="btn-sm" type="button" data-return-key="quick:duplicate">
+            <span data-i18n="home_duplicate_last"></span> <kbd class="kbd-hint">⌘D</kbd>
+          </button>
+          <button id="homeResumeDraft" class="btn-sm home-resume" type="button" data-return-key="quick:resume" hidden>
+            <span data-i18n="home_resume_draft"></span>
+            <span id="homeResumeHint" class="home-resume-hint"></span>
+          </button>
+        </div>
+      </div>
+
+      <section id="homeStats" class="home-card home-stats" aria-labelledby="homeStatsTitle">
+        <div class="home-section-head">
+          <h2 id="homeStatsTitle" class="home-h2" data-i18n="home_stats_title"></h2>
+          <button id="homeStatsDetails" class="link-accent" type="button" data-i18n="home_stats_details"></button>
+        </div>
+        <dl class="home-stat-list">
+          <div class="home-stat home-stat-lead">
+            <dt data-i18n="home_stat_year_net"></dt>
+            <dd id="homeStatYearNet"></dd>
+          </div>
+          <div class="home-stat">
+            <dt data-i18n="home_stat_month_net"></dt>
+            <dd id="homeStatMonthNet"></dd>
+          </div>
+          <div class="home-stat">
+            <dt data-i18n="home_stat_count"></dt>
+            <dd id="homeStatCount"></dd>
+          </div>
+          <div class="home-stat">
+            <dt data-i18n="home_stat_open_estimates"></dt>
+            <dd id="homeStatOpenEstimates"></dd>
+          </div>
+          <div class="home-stat">
+            <dt data-i18n="home_stat_accept_rate"></dt>
+            <dd><span id="homeStatAcceptRate"></span> <span id="homeStatAcceptHint" class="home-stat-hint"></span></dd>
+          </div>
+        </dl>
+        <p id="homeStatsCurrencyNote" class="home-stat-note" hidden></p>
+      </section>
+
+      <section class="home-section home-estimates" aria-labelledby="homeEstimatesTitle">
+        <div class="home-section-head">
+          <h2 id="homeEstimatesTitle" class="home-h2" tabindex="-1" data-i18n="home_estimates_title"></h2>
+          <div id="estimateFilter" class="home-filter" role="group" data-i18n-aria-label="aria_est_filter">
+            <button type="button" data-filter="open" aria-pressed="true"><span data-i18n="est_filter_open"></span> <span class="home-filter-count"></span></button>
+            <button type="button" data-filter="accepted" aria-pressed="false"><span data-i18n="est_filter_accepted"></span> <span class="home-filter-count"></span></button>
+            <button type="button" data-filter="all" aria-pressed="false"><span data-i18n="est_filter_all"></span> <span class="home-filter-count"></span></button>
+          </div>
+        </div>
+        <div class="home-table" id="estimateTable">
+          <div class="home-table-head est-grid" aria-hidden="true">
+            <div><span data-i18n="est_col_number"></span> · <span data-i18n="est_col_status"></span></div>
+            <div><span data-i18n="est_col_buyer"></span> · <span data-i18n="est_col_project"></span></div>
+            <div class="num" data-i18n="est_col_amount"></div>
+            <div data-i18n="est_col_valid_until"></div>
+            <div></div>
+          </div>
+          <ul id="estimateList" class="home-list" role="list"></ul>
+        </div>
+        <div id="estimateEmpty" class="empty-state home-empty" hidden>
+          <h3 data-i18n="est_empty_title"></h3>
+          <p data-i18n="est_empty_body"></p>
+          <button type="button" class="primary" id="estimateEmptyCta" data-return-key="empty:estimate" data-i18n="est_empty_cta"></button>
+        </div>
+      </section>
+
+      <section class="home-section home-invoices" aria-labelledby="homeInvoicesTitle">
+        <div class="home-section-head">
+          <h2 id="homeInvoicesTitle" class="home-h2" tabindex="-1" data-i18n="home_invoices_title"></h2>
+          <input type="search" id="homeHistorySearch" class="home-search" autocomplete="off"
+                 data-i18n-placeholder="history_search_placeholder" data-i18n-aria-label="history_search_placeholder">
+        </div>
+        <div class="home-table" id="homeHistoryTable">
+          <div class="home-table-head inv-grid" aria-hidden="true">
+            <div data-i18n="th_number"></div>
+            <div data-i18n="th_buyer"></div>
+            <div data-i18n="th_date"></div>
+            <div class="num" data-i18n="th_total_col"></div>
+            <div></div>
+          </div>
+          <ul id="homeHistoryList" class="home-list" role="list"></ul>
+        </div>
+        <div id="homeHistoryEmpty" class="empty-state home-empty" hidden>
+          <h3 data-i18n="home_history_empty_title"></h3>
+          <p data-i18n="home_history_empty_body"></p>
+        </div>
+        <div class="home-more">
+          <button id="homeHistoryAll" class="link-accent" type="button"></button>
+        </div>
+      </section>
+
+    </div>
+  </section>
+
+  <div id="estimateRowMenu" class="row-menu home-only" role="menu" hidden>
+    <div class="menu-caption" id="estMenuStatusCaption" data-i18n="est_menu_status"></div>
+    <div class="row-menu-group" role="group" aria-labelledby="estMenuStatusCaption">
+      <button type="button" class="row-menu-item" role="menuitemradio" aria-checked="false" tabindex="-1" data-status="draft" data-i18n="est_status_draft"></button>
+      <button type="button" class="row-menu-item" role="menuitemradio" aria-checked="false" tabindex="-1" data-status="sent" data-i18n="est_status_sent"></button>
+      <button type="button" class="row-menu-item" role="menuitemradio" aria-checked="false" tabindex="-1" data-status="accepted" data-i18n="est_status_accepted"></button>
+      <button type="button" class="row-menu-item" role="menuitemradio" aria-checked="false" tabindex="-1" data-status="declined" data-i18n="est_status_declined"></button>
+    </div>
+    <div class="row-menu-sep" role="separator"></div>
+    <button type="button" class="row-menu-item" role="menuitem" tabindex="-1" data-menu="duplicate" data-i18n="est_menu_duplicate"></button>
+    <button type="button" class="row-menu-item" role="menuitem" tabindex="-1" data-menu="pdf" data-i18n="est_menu_pdf"></button>
+    <button type="button" class="row-menu-item row-menu-danger" role="menuitem" tabindex="-1" data-menu="delete" data-i18n="est_menu_delete"></button>
   </div>
 
   <div class="tabs" id="tabs" role="tablist">

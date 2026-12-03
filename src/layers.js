@@ -8,6 +8,7 @@ export function layer(id) {
     sellerMenu:      { scale: 0.96, y: -4, opacity: 0 },
     validatePopover: { scale: 0.96, y: 4, opacity: 0 },
     tooltipPopover:  { scale: 0.96, y: -2, opacity: 0 },
+    estimateRowMenu: { scale: 0.96, y: -4, opacity: 0 },
   }[id];
   return _layers[id] ||= presence(document.getElementById(id), from);
 }
