@@ -1,13 +1,20 @@
 import { updateFilenamePreview } from './filename.js';
 import { $ } from './helpers.js';
 import { t } from './i18n.js';
-import { COUNTER_KEY } from './state.js';
+import { COUNTER_KEY, ESTIMATE_COUNTER_KEY, ESTIMATE_NUMBER_PATTERN_KEY } from './state.js';
 import { store } from './storage.js';
 import { toast } from './toast.js';
 
 export const NUMBER_PATTERN_KEY = 'erechnung:number_pattern:v1';
 export const DEFAULT_NUMBER_PATTERN = '{yyyy}-{counter:5}';
 export const DEFAULT_ESTIMATE_NUMBER_PATTERN = 'KV-{yyyy}-{counter:3}';
+
+const SERIES = {
+  invoice: { counterKey: COUNTER_KEY, patternKey: NUMBER_PATTERN_KEY, defaultPattern: DEFAULT_NUMBER_PATTERN },
+  estimate: { counterKey: ESTIMATE_COUNTER_KEY, patternKey: ESTIMATE_NUMBER_PATTERN_KEY, defaultPattern: DEFAULT_ESTIMATE_NUMBER_PATTERN },
+};
+
+const seriesOf = (series) => SERIES[series] || SERIES.invoice;
 
 export function parseCounterValue(stored) {
   if (!stored) return 0;
@@ -16,17 +23,17 @@ export function parseCounterValue(stored) {
   return parseInt(stored, 10) || 0;
 }
 
-export async function getCounterValue() {
-  return parseCounterValue(store.get(COUNTER_KEY));
+export async function getCounterValue(series = 'invoice') {
+  return parseCounterValue(store.get(seriesOf(series).counterKey));
 }
 
-export async function setCounterValue(n) {
-  store.set(COUNTER_KEY, String(n));
+export async function setCounterValue(n, series = 'invoice') {
+  store.set(seriesOf(series).counterKey, String(n));
 }
 
-export async function getNumberPattern() {
-  const v = store.get(NUMBER_PATTERN_KEY);
-  return v || DEFAULT_NUMBER_PATTERN;
+export async function getNumberPattern(series = 'invoice') {
+  const { patternKey, defaultPattern } = seriesOf(series);
+  return store.get(patternKey) || defaultPattern;
 }
 
 export function resolveNumberPattern(pattern, counterValue) {
@@ -89,12 +96,6 @@ export function highestCounterIn(numbers, pattern) {
   return best;
 }
 
-async function suggestNextInvoiceNumber() {
-  const pattern = await getNumberPattern();
-  const counter = await getCounterValue();
-  return resolveNumberPattern(pattern, counter + 1);
-}
-
 export async function applyNextInvoiceNumber() {
   const current = $('r_number').value.trim();
   if (current) {
@@ -115,32 +116,34 @@ export async function applyNextInvoiceNumber() {
       return;
     }
   }
-  $('r_number').value = await suggestNextInvoiceNumber();
+  $('r_number').value = await suggestNextNumber('invoice');
   updateFilenamePreview();
 }
 
-export async function recordInvoiceNumber(num) {
-  const pattern = await getNumberPattern();
+export async function recordNumber(num, series = 'invoice') {
+  const pattern = await getNumberPattern(series);
   const re = patternToCounterRegex(pattern);
   if (!re) return;
   const m = String(num).trim().match(re);
   if (!m || !m[1]) return;
   const value = parseInt(m[1], 10);
   if (!Number.isFinite(value)) return;
-  const current = await getCounterValue();
-  if (value > current) await setCounterValue(value);
+  const current = await getCounterValue(series);
+  if (value > current) await setCounterValue(value, series);
+}
+
+export async function recordInvoiceNumber(num) {
+  return recordNumber(num, 'invoice');
 }
 
 export async function saveNumberPattern(pattern, series = 'invoice') {
-  store.set(NUMBER_PATTERN_KEY, pattern);
+  store.set(seriesOf(series).patternKey, pattern);
 }
 
 export async function suggestNextNumber(series = 'invoice') {
-  return suggestNextInvoiceNumber();
-}
-
-export async function recordNumber(num, series = 'invoice') {
-  return recordInvoiceNumber(num);
+  const pattern = await getNumberPattern(series);
+  const counter = await getCounterValue(series);
+  return resolveNumberPattern(pattern, counter + 1);
 }
 
 export async function updateSuggestNumberChipPreview() {

@@ -1,7 +1,9 @@
 import { ensureBuyerIds, renderBuyerNamesMemory, renderBuyerPicker } from './buyers.js';
 import { downloadBlob, IS_DESKTOP } from './desktop.js';
 import { applyDueDays, LAYOUT_KEY, setInvoiceFont, setInvoiceLayout } from './details.js';
-import { FILENAME_KEY, migrateLegacyFilenameTokens, updateFilenamePreview } from './filename.js';
+import { flushEstimateSave } from './estimate-editor.js';
+import { ESTIMATE_VALID_DAY_OPTIONS, listEstimates, reloadEstimates, replaceEstimates, sanitizeEstimates, setEstimateValidDays } from './estimates.js';
+import { FILENAME_KEY, loadEstimateFilenamePattern, migrateLegacyFilenameTokens, updateFilenamePreview } from './filename.js';
 import { FONT_KEY, FONT_OPTIONS } from './font-loader.js';
 import { $, esc, isFiniteNum, isPlainObject, normalizeVatId, nullishToString, todayLocalISO } from './helpers.js';
 import { persistHistory, persistHistoryEnabled, sanitizeHistory, updateDuplicateLastVisibility } from './history.js';
@@ -9,19 +11,50 @@ import { effectiveInvoiceLang, INVOICE_LANG_KEY, LANG_KEY, setInvoiceLang, setLa
 import { updateItemsFreshHint } from './items.js';
 import { LAYOUTS } from './layouts.js';
 import { closeModal, openModal } from './modals.js';
-import { applyNextInvoiceNumber, getCounterValue, getNumberPattern, highestCounterIn, NUMBER_PATTERN_KEY, parseCounterValue, resolveNumberPattern, setCounterValue, updateSuggestNumberChipPreview } from './numbering.js';
+import { applyNextInvoiceNumber, getCounterValue, getNumberPattern, highestCounterIn, NUMBER_PATTERN_KEY, parseCounterValue, resolveNumberPattern, saveNumberPattern, setCounterValue, updateSuggestNumberChipPreview } from './numbering.js';
 import { openOnboarding } from './onboarding.js';
 import { PREVIEW_WIDTH_KEY, previewEnabled, setPreviewEnabled, setPreviewWidth } from './preview.js';
 import { isSellerConfigured, setSeller } from './seller.js';
 import { applyTheme, closeOverflowMenu } from './shell.js';
-import { BOILERPLATE_KEY, BUYERS_KEY, COUNTER_KEY, DUE_DAYS_KEY, FOOTNOTES_KEY, state, STORAGE_KEY } from './state.js';
+import { BOILERPLATE_KEY, BUYERS_KEY, COUNTER_KEY, DUE_DAYS_KEY, ESTIMATE_COUNTER_KEY, ESTIMATE_FILENAME_KEY, ESTIMATE_NUMBER_PATTERN_KEY, ESTIMATE_TEXTPRESETS_KEY, ESTIMATE_TEXTS_KEY, ESTIMATE_VALID_DAYS_KEY, FOOTNOTES_KEY, state, STORAGE_KEY, TERMS_KEY, TERMS_ON_INVOICES_KEY } from './state.js';
 import { store } from './storage.js';
 import { I18N } from './strings.js';
-import { applyBoilerplate, loadBoilerplateForLang, persistTextPresets, renderTextPresetSelects, sanitizeTextPresets, TEXT_BLOCKS } from './texts.js';
+import { applyBoilerplate, flushEstimateTextsSave, loadBoilerplateForLang, loadEstimateTextPresets, persistTextPresets, renderTextPresetSelects, sanitizeEstimateTextPresets, sanitizeTextPresets, setTermsOnInvoices, TEXT_BLOCKS } from './texts.js';
 import { toast } from './toast.js';
 import { persistYoYData, persistYoYEnabled } from './yoy.js';
 
+function storedJSON(key) {
+  try {
+    const v = store.get(key);
+    return v ? JSON.parse(v) : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function stringMap(raw) {
+  return Object.fromEntries(Object.entries(raw).filter(([, v]) => typeof v === 'string'));
+}
+
+function estimateSections() {
+  const validDays = Number(store.get(ESTIMATE_VALID_DAYS_KEY));
+  const termsOnInvoices = store.get(TERMS_ON_INVOICES_KEY);
+  return {
+    estimates: listEstimates(),
+    estimate_counter: store.get(ESTIMATE_COUNTER_KEY) || null,
+    estimate_number_pattern: store.get(ESTIMATE_NUMBER_PATTERN_KEY) || null,
+    estimate_valid_days: ESTIMATE_VALID_DAY_OPTIONS.includes(validDays) ? validDays : null,
+    estimate_texts: storedJSON(ESTIMATE_TEXTS_KEY),
+    estimate_text_presets: storedJSON(ESTIMATE_TEXTPRESETS_KEY),
+    estimate_filename: store.get(ESTIMATE_FILENAME_KEY) || null,
+    terms: storedJSON(TERMS_KEY),
+    terms_on_invoices: termsOnInvoices === null ? null : termsOnInvoices === 'true',
+  };
+}
+
 async function exportData() {
+  await flushEstimateSave();
+  await flushEstimateTextsSave();
   const sellerJSON = store.get(STORAGE_KEY);
   const boilerplateJSON = store.get(BOILERPLATE_KEY);
   const buyersJSON = store.get(BUYERS_KEY);
@@ -34,7 +67,7 @@ async function exportData() {
   const previewWidth = Number(store.get(PREVIEW_WIDTH_KEY));
   const payload = {
     format: 'erechnung-backup',
-    version: 8,
+    version: 9,
     exported_at: new Date().toISOString(),
     seller: sellerJSON ? JSON.parse(sellerJSON) : null,
     boilerplate: boilerplateJSON ? JSON.parse(boilerplateJSON) : {},
@@ -57,6 +90,7 @@ async function exportData() {
     selected_presets: state.selectedPreset,
     due_days: state.dueDays,
     preview_width: previewWidth > 0 ? previewWidth : null,
+    ...estimateSections(),
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const ts = todayLocalISO();
@@ -160,7 +194,56 @@ function sanitizeBackupPayload(raw) {
   if (raw.lang !== undefined) clean.lang = raw.lang;
   if (raw.invoice_lang !== undefined) clean.invoice_lang = raw.invoice_lang;
   if (Object.prototype.hasOwnProperty.call(raw, 'theme')) clean.theme = raw.theme;
+  sanitizeEstimateSections(raw, clean, issues);
   return { payload: clean, issues };
+}
+
+function sanitizeEstimateSections(raw, clean, issues) {
+  const present = (key) => raw[key] !== undefined && raw[key] !== null;
+  if (present('estimates')) {
+    if (Array.isArray(raw.estimates)) {
+      clean.estimates = sanitizeEstimates(raw.estimates);
+      if (clean.estimates.length !== raw.estimates.length) issues.push('estimates (partial)');
+    } else issues.push('estimates');
+  }
+  if (present('estimate_counter')) {
+    if (typeof raw.estimate_counter === 'string' || isFiniteNum(raw.estimate_counter)) {
+      clean.estimate_counter = String(raw.estimate_counter);
+    } else issues.push('estimate_counter');
+  }
+  for (const key of ['estimate_number_pattern', 'estimate_filename']) {
+    if (!present(key)) continue;
+    if (typeof raw[key] === 'string') clean[key] = raw[key];
+    else issues.push(key);
+  }
+  if (present('estimate_valid_days')) {
+    if (ESTIMATE_VALID_DAY_OPTIONS.includes(raw.estimate_valid_days)) clean.estimate_valid_days = raw.estimate_valid_days;
+    else issues.push('estimate_valid_days');
+  }
+  if (present('estimate_texts')) {
+    if (isPlainObject(raw.estimate_texts)) {
+      const out = {};
+      for (const [lang, body] of Object.entries(raw.estimate_texts)) {
+        if (isPlainObject(body)) out[lang] = stringMap(body);
+      }
+      clean.estimate_texts = out;
+    } else issues.push('estimate_texts');
+  }
+  if (present('estimate_text_presets')) {
+    const presets = isPlainObject(raw.estimate_text_presets) ? sanitizeEstimateTextPresets(raw.estimate_text_presets.presets) : null;
+    if (presets) {
+      const selected = raw.estimate_text_presets.selected;
+      clean.estimate_text_presets = { presets, selected: isPlainObject(selected) ? stringMap(selected) : {} };
+    } else issues.push('estimate_text_presets');
+  }
+  if (present('terms')) {
+    if (isPlainObject(raw.terms)) clean.terms = stringMap(raw.terms);
+    else issues.push('terms');
+  }
+  if (present('terms_on_invoices')) {
+    if (typeof raw.terms_on_invoices === 'boolean') clean.terms_on_invoices = raw.terms_on_invoices;
+    else issues.push('terms_on_invoices');
+  }
 }
 
 let _pendingBackup = null;
@@ -221,10 +304,14 @@ async function stageBackupImport(file) {
     if (summary) {
       const buyerCount = Array.isArray(payload.buyers) ? payload.buyers.length : 0;
       const historyCount = Array.isArray(payload.history) ? payload.history.length : 0;
-      summary.innerHTML = await backupSummaryRows(payload) + [
-        esc(t('backup_buyers_line', { n: String(buyerCount) })),
-        esc(t('backup_history_line', { n: String(historyCount) })),
-      ].map(s => `<div>${s}</div>`).join('');
+      const lines = [
+        t('backup_buyers_line', { n: String(buyerCount) }),
+        t('backup_history_line', { n: String(historyCount) }),
+      ];
+      if (Array.isArray(payload.estimates)) {
+        lines.push(t('backup_field_line', { label: t('home_estimates_title'), value: String(payload.estimates.length) }));
+      }
+      summary.innerHTML = await backupSummaryRows(payload) + lines.map(s => `<div>${esc(s)}</div>`).join('');
     }
     const warnBox = document.getElementById('backupPendingWarnings');
     if (warnBox) {
@@ -359,6 +446,7 @@ async function applyBackupPayload(payload, issues) {
     $('r_number').value = '';
     await applyNextInvoiceNumber();
     await updateSuggestNumberChipPreview();
+    await applyEstimateSections(payload);
     if (typeof payload.lang === 'string' && I18N[payload.lang]) {
       setLang(payload.lang);
     }
@@ -391,6 +479,39 @@ async function applyBackupPayload(payload, issues) {
     store.restore(before, 'erechnung:');
     toast(`${t('msg_backup_failed')} ${e.message}\n${t('msg_backup_rolled_back')}`, 'err');
     setTimeout(() => location.reload(), 2500);
+  }
+}
+
+async function applyEstimateSections(payload) {
+  const hasEstimates = Array.isArray(payload.estimates);
+  const hasPattern = typeof payload.estimate_number_pattern === 'string' && payload.estimate_number_pattern;
+  if (hasEstimates || hasPattern || payload.estimate_counter !== undefined || payload.estimate_valid_days !== undefined) {
+    await flushEstimateSave();
+    if (hasEstimates && !replaceEstimates(payload.estimates)) throw new Error(t('msg_save_failed'));
+    if (hasPattern) await saveNumberPattern(payload.estimate_number_pattern, 'estimate');
+    if (typeof payload.estimate_valid_days === 'number') await setEstimateValidDays(payload.estimate_valid_days);
+    await reloadEstimates();
+    const current = await getCounterValue('estimate');
+    const restored = Math.max(current, parseCounterValue(payload.estimate_counter),
+      highestCounterIn(state.estimates.map(e => e.number), await getNumberPattern('estimate')).counter);
+    if (restored > current) await setCounterValue(restored, 'estimate');
+  }
+  if (isPlainObject(payload.estimate_texts)) {
+    await flushEstimateTextsSave();
+    store.set(ESTIMATE_TEXTS_KEY, JSON.stringify(payload.estimate_texts));
+  }
+  if (payload.estimate_text_presets) {
+    store.set(ESTIMATE_TEXTPRESETS_KEY, JSON.stringify(payload.estimate_text_presets));
+    await loadEstimateTextPresets();
+  }
+  if (typeof payload.estimate_filename === 'string' && payload.estimate_filename) {
+    store.set(ESTIMATE_FILENAME_KEY, payload.estimate_filename);
+    await loadEstimateFilenamePattern();
+  }
+  if (isPlainObject(payload.terms)) store.set(TERMS_KEY, JSON.stringify(payload.terms));
+  if (typeof payload.terms_on_invoices === 'boolean') {
+    store.set(TERMS_ON_INVOICES_KEY, String(payload.terms_on_invoices));
+    setTermsOnInvoices(payload.terms_on_invoices);
   }
 }
 
