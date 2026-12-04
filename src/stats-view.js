@@ -22,6 +22,7 @@ function renderMonthlyChartSVG(months, currency) {
   const slot = innerW / months.length;
   const barW = yoyOn ? Math.max(2, slot * 0.225) : Math.max(3, slot * 0.45);
   const sym = currencySymbol(currency);
+  const currentYm = todayLocalISO().slice(0, 7);
 
   const bars = months.map((m, i) => {
     const h = (m.total / max) * innerH;
@@ -46,16 +47,17 @@ function renderMonthlyChartSVG(months, currency) {
           const xPath = P_LEFT + i * slot + (slot / 2 + 1) + STROKE / 2;
           const yPath = P_TOP + (innerH - hPrev) + STROKE / 2;
           const wPath = Math.max(0, barW - STROKE);
-          prevBarSVG = `<rect x="${xPath.toFixed(1)}" y="${yPath.toFixed(1)}" width="${wPath.toFixed(1)}" height="${hPath.toFixed(1)}" fill="none" stroke="currentColor" stroke-width="${STROKE}" opacity="0.6"></rect>`;
+          prevBarSVG = `<rect x="${xPath.toFixed(1)}" y="${yPath.toFixed(1)}" width="${wPath.toFixed(1)}" height="${hPath.toFixed(1)}" class="stats-bar-prev" stroke-width="${STROKE}"></rect>`;
         }
       }
     }
     const hitX = P_LEFT + i * slot;
     const labelX = P_LEFT + i * slot + slot / 2;
+    const current = m.ym === currentYm ? ' is-current' : '';
     return `<g>` +
-      `<rect x="${xCur.toFixed(1)}" y="${yCur.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" fill="currentColor" opacity="0.7"></rect>` +
+      `<rect class="stats-bar${current}" x="${xCur.toFixed(1)}" y="${yCur.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}"></rect>` +
       prevBarSVG +
-      `<text x="${labelX.toFixed(1)}" y="${(H - 8).toFixed(1)}" text-anchor="middle" font-size="8" fill="currentColor" opacity="0.55">${esc(m.label)}</text>` +
+      `<text class="${current.trim()}" x="${labelX.toFixed(1)}" y="${(H - 8).toFixed(1)}" text-anchor="middle" font-size="8">${esc(m.label)}</text>` +
       `<rect class="stats-bar-hit" x="${hitX.toFixed(1)}" y="${P_TOP}" width="${slot.toFixed(1)}" height="${innerH}" fill="transparent" data-tip="${esc(tip)}"></rect>` +
       `</g>`;
   }).join('');

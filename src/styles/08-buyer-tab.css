@@ -1,7 +1,7 @@
 .buyer-chip {
   font-size: 0.75rem;
-  font-weight: 600;
-  padding: 7px 12px;
+  font-weight: 400;
+  padding: 8px 12px;
   border-radius: var(--radius-sm);
   cursor: pointer;
   border: 1px solid var(--border-strong);
@@ -18,7 +18,7 @@
 
 .more-details summary {
   font-size: 0.75rem;
-  font-weight: 600;
+  font-weight: 400;
   color: var(--text-muted);
 }
 .more-details summary:hover { color: var(--text); }
@@ -27,8 +27,8 @@
 .buyer-actions {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   border-top: 1px solid var(--border);
-  padding-top: 14px;
+  padding-top: 16px;
   flex-wrap: wrap;
 }

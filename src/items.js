@@ -1,7 +1,7 @@
 import { defaultVatForCountry } from './countries.js';
 import { formDeposit, isEstimateOpen } from './estimate-editor.js';
 import { estimateTotals } from './estimates.js';
-import { $, currencySymbol, esc, parseMoney, parseQuantity } from './helpers.js';
+import { $, currencySymbol, esc, icon, parseMoney, parseQuantity } from './helpers.js';
 import { t } from './i18n.js';
 import { schedulePreviewRender } from './preview.js';
 import { state } from './state.js';
@@ -65,7 +65,7 @@ export function resetRemoveConfirm() {
   _removeConfirmBtn = null;
   if (btn && btn.isConnected) {
     btn.classList.remove('confirming');
-    btn.textContent = '✕';
+    btn.innerHTML = icon('x');
     btn.setAttribute('aria-label', _removeLabel(btn, 'aria_remove_item'));
   }
 }
@@ -143,8 +143,8 @@ export function renderItems() {
         <span class="qty-field">
           <input type="text" inputmode="decimal" class="num" data-k="qty" value="${esc(it.qty)}">
           <span class="qty-step" aria-hidden="true">
-            <button type="button" data-qty-step="1" tabindex="-1">&#9650;</button>
-            <button type="button" data-qty-step="-1" tabindex="-1">&#9660;</button>
+            <button type="button" data-qty-step="1" tabindex="-1">${icon('chevron-up')}</button>
+            <button type="button" data-qty-step="-1" tabindex="-1">${icon('chevron-down')}</button>
           </span>
         </span>
       </label>
@@ -163,7 +163,7 @@ export function renderItems() {
           <span class="switch-track" aria-hidden="true"><span class="switch-knob"></span></span>
         </span>
       </label>
-      <button class="remove" data-remove data-line="${line}" aria-label="${esc(t('aria_remove_item'))} · ${line}">✕</button>
+      <button class="remove" data-remove data-line="${line}" aria-label="${esc(t('aria_remove_item'))} · ${line}">${icon('x')}</button>
     `;
     container.appendChild(row);
 

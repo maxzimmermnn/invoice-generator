@@ -1,19 +1,17 @@
 .info-section { display: flex; flex-direction: column; gap: 12px; }
 
 .section-caption {
-  font-size: 0.78125rem;
-  font-weight: 700;
+  font-size: 0.875rem;
+  font-weight: 600;
   color: var(--text);
-  letter-spacing: var(--track-caps-md);
-  text-transform: uppercase;
   display: flex;
   align-items: center;
   gap: 8px;
 }
 summary.section-caption::after {
   content: "";
-  width: 7px;
-  height: 7px;
+  width: 8px;
+  height: 8px;
   margin-left: auto;
   border-right: 1.5px solid currentColor;
   border-bottom: 1.5px solid currentColor;
@@ -23,22 +21,26 @@ summary.section-caption::after {
   transition: transform 0.15s ease;
 }
 .info-details[open] > summary.section-caption::after { transform: rotate(-135deg); }
-.summary-value { color: var(--text-faint); font-weight: 600; text-transform: none; }
+.summary-value { color: var(--text-faint); font-weight: 400; font-size: 0.8125rem; }
 
 .info-details {
   border-top: 1px solid var(--border);
-  padding-top: 14px;
+  padding-top: 16px;
 }
 .info-details > summary:hover { color: var(--accent-fg); }
 .details-body {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
   margin-top: 12px;
 }
 
 .number-pattern-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .chip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--control-h-sm);
   font-size: 0.75rem;
   color: var(--text-muted);
   background: var(--bg);
@@ -52,7 +54,7 @@ summary.section-caption::after {
 .number-pattern-body {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   background: var(--panel);
   border-radius: var(--radius-md);
   padding: 12px;
@@ -61,7 +63,7 @@ summary.section-caption::after {
 .inline-row input {
   flex: 1;
   font-size: 0.8125rem;
-  padding: 7px 9px;
+  padding: 8px 8px;
   border: 1px solid var(--field-border);
   border-radius: var(--radius-sm);
   background: var(--card);
@@ -71,9 +73,10 @@ summary.section-caption::after {
 .due-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .due-chips { display: flex; gap: 8px; flex-wrap: wrap; }
 .due-chips button {
+  min-height: var(--control-h-sm);
   font-size: 0.6875rem;
-  font-weight: 600;
-  padding: 6px 10px;
+  font-weight: 400;
+  padding: 8px 12px;
   border-radius: var(--radius-sm);
   cursor: pointer;
   border: 1px solid var(--border-strong);
@@ -87,18 +90,18 @@ summary.section-caption::after {
 }
 .due-display { font-size: 0.75rem; color: var(--text-muted); }
 
-.delivery-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.delivery-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .delivery-arrow { font-size: 0.75rem; color: var(--text-faint); }
 
 .text-blocks { gap: 16px; }
-.text-block { display: flex; flex-direction: column; gap: 6px; }
+.text-block { display: flex; flex-direction: column; gap: 8px; }
 .text-block-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 12px;
 }
-.text-block-preset { display: flex; align-items: center; gap: 6px; }
+.text-block-preset { display: flex; align-items: center; gap: 8px; }
 .preset-delete {
   padding: 0;
   min-width: 24px;
@@ -107,13 +110,13 @@ summary.section-caption::after {
   align-items: center;
   justify-content: center;
 }
-.preset-save-row { display: flex; flex-direction: column; gap: 6px; }
+.preset-save-row { display: flex; flex-direction: column; gap: 8px; }
 .preset-save-row .preset-save-link { align-self: flex-start; font-size: 0.6875rem; }
 .preset-naming { display: flex; gap: 8px; align-items: center; }
 .preset-naming input {
   flex: 1;
   font-size: 0.75rem;
-  padding: 6px 8px;
+  padding: 8px 8px;
   border: 1px solid var(--field-border);
   border-radius: var(--radius-sm);
   background: var(--card);
@@ -122,9 +125,10 @@ summary.section-caption::after {
 
 .layout-segment { display: flex; gap: 8px; flex-wrap: wrap; }
 .layout-segment button {
+  min-height: var(--control-h-sm);
   font-size: 0.75rem;
-  font-weight: 600;
-  padding: 8px 14px;
+  font-weight: 400;
+  padding: 8px 16px;
   border-radius: var(--radius-sm);
   cursor: pointer;
   border: 1px solid var(--border-strong);
@@ -142,6 +146,6 @@ summary.section-caption::after {
   color: var(--text);
   background: var(--panel);
   border-radius: var(--radius-md);
-  padding: 9px 10px;
+  padding: 8px 12px;
   word-break: break-all;
 }

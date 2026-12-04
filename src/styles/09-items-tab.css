@@ -1,16 +1,14 @@
 .items-head, .item-row {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) 90px 72px 80px minmax(90px, 1fr) 28px;
-  gap: 10px;
+  grid-template-columns: minmax(0, 2fr) 88px 72px 80px minmax(88px, 1fr) 28px;
+  gap: 8px;
   align-items: center;
 }
 
 .items-head {
-  font-size: 0.6875rem;
-  font-weight: 600;
+  font-size: 0.75rem;
+  font-weight: 400;
   color: var(--text-muted);
-  letter-spacing: var(--track-caps-sm);
-  text-transform: uppercase;
 }
 
 .items { display: flex; flex-direction: column; }
@@ -26,7 +24,7 @@
 }
 .item-row input, .item-row select {
   font-size: 0.875rem;
-  padding: 6px 0;
+  padding: 8px 0;
   border: none;
   border-bottom: 1.5px solid var(--field-border);
   background: transparent;
@@ -40,8 +38,8 @@
 .qty-field { position: relative; display: block; min-width: 0; }
 .item-row .qty-field input.num {
   width: 100%;
-  padding-left: 13px;
-  padding-right: 13px;
+  padding-left: 12px;
+  padding-right: 12px;
 }
 
 .qty-step {
@@ -61,24 +59,23 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 13px;
+  width: 12px;
   height: 8px;
   padding: 0;
   border: none;
   background: transparent;
   color: var(--text-faint);
-  font-size: 0.5rem;
-  line-height: 1;
   cursor: pointer;
 }
 .qty-step button:hover { color: var(--accent-fg); }
+.qty-step .icon { width: 8px; height: 8px; stroke-width: 3; }
 
 @media (hover: none) {
-  .qty-step button { width: 24px; height: 15px; font-size: 0.625rem; }
+  .qty-step button { width: 24px; height: 16px; }
   .item-row .qty-field input.num { padding-left: 24px; padding-right: 24px; }
 }
 .item-row select { font-size: 0.8125rem; }
-.item-row .line-total { font-weight: 600; text-align: center; }
+.item-row .line-total { font-weight: 400; text-align: center; }
 
 .item-row .remove {
   font-size: 0.75rem;
@@ -91,6 +88,7 @@
   min-width: 24px;
   min-height: 24px;
 }
+.item-row .remove { display: inline-flex; align-items: center; justify-content: center; }
 .item-row .remove:hover { color: var(--accent-fg); }
 .item-row .remove.confirming { color: var(--accent-fg); font-weight: 600; }
 
@@ -98,7 +96,7 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 10px;
+  gap: 12px;
   background: var(--panel);
   border-radius: var(--radius-md);
   padding: 20px;
@@ -109,8 +107,8 @@
 .totals-block {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding-top: 6px;
+  gap: 8px;
+  padding-top: 8px;
   border-top: 1px solid var(--border);
   align-self: flex-end;
   min-width: 280px;
@@ -124,7 +122,7 @@
 }
 .vat-row { font-size: 0.75rem; }
 .totals-row.grand {
-  padding-top: 6px;
+  padding-top: 8px;
   border-top: 1px solid var(--border);
   color: var(--text-muted);
 }
@@ -134,7 +132,7 @@
   font-size: 1rem;
   letter-spacing: var(--track-title);
   line-height: var(--leading-title);
-  font-weight: 700;
+  font-weight: 600;
   color: var(--text);
 }
 

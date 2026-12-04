@@ -3,12 +3,12 @@
   align-items: center;
   gap: 8px;
   flex: 0 1 auto;
-  min-width: 34px;
-  height: 34px;
+  min-width: 36px;
+  height: 36px;
   background: var(--panel);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
-  padding: 0 10px 0 4px;
+  padding: 0 12px 0 5px;
   cursor: pointer;
   white-space: nowrap;
 }
@@ -20,8 +20,8 @@
   border-radius: var(--radius-full);
   background: var(--accent);
   color: #fff;
-  font-size: 0.625rem;
-  font-weight: 700;
+  font-size: 0.6875rem;
+  font-weight: 600;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -35,21 +35,21 @@
   min-width: 0;
   overflow: hidden;
   font-size: 0.75rem;
-  font-weight: 600;
+  font-weight: 400;
   color: var(--text);
 }
 .seller-chip-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .seller-chip-vat { flex: none; margin-left: 0.5ch; }
-.seller-chip .caret { flex: none; font-size: 0.6875rem; color: var(--text-faint); }
+.seller-chip .caret { display: inline-flex; flex: none; color: var(--text-faint); }
 .seller-chip.chip-no-vat .seller-chip-vat { display: none; }
-.seller-chip.chip-avatar-only { padding: 0 4px; }
+.seller-chip.chip-avatar-only { padding: 0 5px; }
 .seller-chip.chip-avatar-only :is(.seller-chip-label, .caret) { display: none; }
 
 .seller-menu {
   transform-origin: top right;
   position: absolute;
   top: calc(100% + 8px);
-  right: 42px;
+  right: 44px;
   background: var(--material-menu);
   -webkit-backdrop-filter: var(--material-filter-menu);
   backdrop-filter: var(--material-filter-menu);
@@ -59,7 +59,7 @@
   padding: 16px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
   z-index: 40;
   width: 380px;
   max-width: calc(100vw - 16px);
@@ -67,29 +67,29 @@
   overflow-y: auto;
 }
 
-.seller-menu-head { display: flex; align-items: center; gap: 10px; }
-.seller-menu-name { font-size: 0.8125rem; font-weight: 700; color: var(--text); }
-.seller-menu-name2 { font-size: 0.75rem; font-weight: 500; color: var(--text-muted); }
+.seller-menu-head { display: flex; align-items: center; gap: 12px; }
+.seller-menu-name { font-size: 0.8125rem; font-weight: 600; color: var(--text); }
+.seller-menu-name2 { font-size: 0.75rem; font-weight: 400; color: var(--text-muted); }
 .seller-menu-caption { font-size: 0.6875rem; color: var(--text-faint); }
 
 .seller-kv {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   font-size: 0.75rem;
   color: var(--text-muted);
   border-top: 1px solid var(--border);
-  padding-top: 10px;
+  padding-top: 12px;
   margin-top: 12px;
 }
-.seller-kv > div { display: flex; justify-content: space-between; gap: 10px; }
-.seller-kv b { color: var(--text); font-weight: 500; text-align: right; word-break: break-all; }
+.seller-kv > div { display: flex; justify-content: space-between; gap: 12px; }
+.seller-kv b { color: var(--text); font-weight: 400; text-align: right; word-break: break-all; }
 
 .seller-menu-actions {
   display: flex;
   gap: 8px;
   border-top: 1px solid var(--border);
-  padding-top: 10px;
+  padding-top: 12px;
   margin-top: 12px;
 }
 .seller-menu-actions > button { flex: 1; }
@@ -99,31 +99,29 @@
 .menu-grid {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 10px;
+  gap: 12px;
+  margin-top: 12px;
 }
 .menu-grid label {
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  gap: 5px;
+  gap: 4px;
   flex: 1 1 100%;
 }
-.menu-grid label.half   { flex: 1 1 calc(50% - 5px); }
-.menu-grid label.wide   { flex: 2 1 calc(60% - 5px); }
-.menu-grid label.narrow { flex: 1 1 calc(33% - 5px); }
+.menu-grid label.half   { flex: 1 1 calc(50% - 6px); }
+.menu-grid label.wide   { flex: 2 1 calc(60% - 6px); }
+.menu-grid label.narrow { flex: 1 1 calc(33% - 6px); }
 .menu-grid label > span,
 .menu-grid label .label-with-tip {
-  font-size: 0.625rem;
-  font-weight: 600;
+  font-size: 0.75rem;
+  font-weight: 400;
   color: var(--text-muted);
-  letter-spacing: var(--track-caps-xs);
-  text-transform: uppercase;
 }
 .menu-grid input {
   font-size: 0.8125rem;
   height: var(--field-h-box-sm);
-  padding: 0 9px;
+  padding: 0 8px;
   border: 1px solid var(--field-border);
   border-radius: var(--radius-sm);
   background: var(--card);

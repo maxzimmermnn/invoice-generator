@@ -13,7 +13,6 @@
   --accent-hover:  #7c211b;
   --accent-fg-hover: #7c211b;
   --accent-soft:   oklch(94% 0.03 25);
-  --chart-bar:     oklch(85% 0.02 25);
   --success-bg:    oklch(95% 0.04 145);
   --success-text:  #2b6233;
   --warn-bg:       oklch(97% 0.03 45);
@@ -33,9 +32,6 @@
   --leading-display: 1.15;
   --track-title: -0.005em;
   --leading-title: 1.25;
-  --track-caps-xs: 0.05em;
-  --track-caps-sm: 0.04em;
-  --track-caps-md: 0.03em;
 
   --radius-xs: 4px;
   --radius-sm: 6px;
@@ -43,9 +39,12 @@
   --radius-lg: 14px;
   --radius-full: 999px;
 
-  --field-h-underline: 2.375rem;
+  --field-h-underline: 2.5rem;
   --field-h-box: 2.25rem;
-  --field-h-box-sm: 2.125rem;
+  --field-h-box-sm: 2rem;
+
+  --control-h: 2.25rem;
+  --control-h-sm: 2rem;
 
   --home-max: 1840px;
 
@@ -78,7 +77,6 @@
   --accent-fg:     oklch(72% 0.13 25);
   --accent-fg-hover: oklch(82% 0.11 25);
   --accent-soft:   oklch(30% 0.06 25);
-  --chart-bar:     oklch(38% 0.05 25);
   --success-bg:    oklch(28% 0.06 145);
   --success-text:  oklch(75% 0.12 145);
   --warn-bg:       oklch(30% 0.06 45);

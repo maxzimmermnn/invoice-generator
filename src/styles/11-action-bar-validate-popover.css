@@ -3,8 +3,8 @@
   align-self: end;
   z-index: 2;
   display: flex;
-  gap: 10px;
-  padding: 18px 30px;
+  gap: 8px;
+  padding: 16px 32px;
   position: relative;
   flex-wrap: wrap;
   margin-right: var(--scrollbar-w, 0px);
@@ -37,16 +37,16 @@ html.desktop .action-bar { border-radius: 0; }
 .validate-popover {
   position: absolute;
   bottom: 64px;
-  left: 30px;
+  left: 32px;
   background: var(--material-menu);
   -webkit-backdrop-filter: var(--material-filter-menu);
   backdrop-filter: var(--material-filter-menu);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-menu);
-  padding: 14px 16px;
+  padding: 16px 16px;
   width: 340px;
-  max-width: calc(100vw - 60px);
+  max-width: calc(100vw - 64px);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -54,7 +54,8 @@ html.desktop .action-bar { border-radius: 0; }
   font-size: 0.75rem;
 }
 .validate-popover:focus { outline: none; }
-.validate-popover .v-title { font-weight: 700; color: var(--text); }
+.validate-popover .v-title { font-weight: 600; color: var(--text); }
+.validate-popover :is(.v-ok, .v-warn) { display: flex; align-items: flex-start; gap: 8px; }
 .validate-popover .v-ok    { color: var(--text-muted); }
 .validate-popover .v-warn  { color: var(--warn-text); }
 .validate-popover .v-foot  { font-size: 0.6875rem; color: var(--text-faint); margin-top: 4px; }
@@ -74,4 +75,4 @@ html.desktop .action-bar { border-radius: 0; }
 .validate-popover .v-jump:hover { color: var(--accent-fg); }
 .validate-popover .v-blocking { color: var(--accent-fg); font-weight: 600; }
 .validate-popover .v-actions { display: flex; align-items: center; gap: 12px; margin-top: 4px; }
-.validate-popover .v-confirm { padding: 6px 12px; font-size: 0.75rem; }
+.validate-popover .v-confirm { padding: 8px 12px; font-size: 0.75rem; }

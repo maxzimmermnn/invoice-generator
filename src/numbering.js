@@ -1,5 +1,5 @@
 import { updateFilenamePreview } from './filename.js';
-import { $ } from './helpers.js';
+import { $, esc, icon } from './helpers.js';
 import { t } from './i18n.js';
 import { COUNTER_KEY, ESTIMATE_COUNTER_KEY, ESTIMATE_NUMBER_PATTERN_KEY } from './state.js';
 import { store } from './storage.js';
@@ -168,7 +168,7 @@ export async function updateSuggestNumberChipPreview() {
   const pattern = ($('r_number_pattern').value || '').trim() || DEFAULT_NUMBER_PATTERN;
   const counter = await getCounterValue();
   const preview = resolveNumberPattern(pattern, counter + 1);
-  $('suggestNumber').textContent = `↻ ${preview}`;
+  $('suggestNumber').innerHTML = `${icon('rotate')}<span>${esc(preview)}</span>`;
 }
 
 export function setupNumbering() {

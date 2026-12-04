@@ -1,4 +1,5 @@
 export const $ = (id) => document.getElementById(id);
+export const icon = (name) => `<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-${name}"/></svg>`;
 export const nullishToString = (value, fallback = '') => (value === undefined || value === null) ? fallback : String(value);
 export const esc = (s) => nullishToString(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
 export const xmlEsc = (s) => esc(nullishToString(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, ''));

@@ -6,7 +6,7 @@ import {
   isExpiringSoon, listEstimates, onEstimatesChange, restoreEstimate, setEstimateStatus,
 } from './estimates.js';
 import { exportEstimatePDF } from './export.js';
-import { $, currencySymbol, esc, parseInvoiceDate, todayLocalISO } from './helpers.js';
+import { $, currencySymbol, esc, icon, parseInvoiceDate, todayLocalISO } from './helpers.js';
 import {
   applyHistorySnapshot, getSnapshotStatus, latestExportedSnapshot, onHistoryChange, openHistoryModal, presetHistoryFilter,
   snapshotSearchHaystack,
@@ -113,13 +113,13 @@ function estimateRow(estimate, i, today) {
     <div class="c-amount num">${esc(money(totals?.net || 0, estimate.currency))}</div>
     <div class="c-valid">${validityCell(estimate, status, today)}</div>
     <div class="c-actions">
-      <button type="button" class="link-accent" data-action="open" data-id="${id}"
+      <button type="button" class="link-plain" data-action="open" data-id="${id}"
               data-return-key="est:${id}:open" aria-describedby="estRowNum${i}">${esc(t('est_action_open'))}</button>
       <button type="button" class="link-muted" data-action="invoice" data-id="${id}"
               data-return-key="est:${id}:invoice" aria-describedby="estRowNum${i}">${esc(t('est_action_invoice'))}</button>
       <button type="button" class="row-more est-menu-btn" data-action="menu" data-id="${id}"
               data-return-key="est:${id}:menu" aria-haspopup="menu" aria-expanded="false" aria-controls="estimateRowMenu"
-              aria-label="${esc(t('aria_est_row_menu', { number }))}">⋯</button>
+              aria-label="${esc(t('aria_est_row_menu', { number }))}">${icon('ellipsis')}</button>
     </div>
   </li>`;
 }
@@ -171,13 +171,13 @@ function historyRow(snap, i) {
   return `<li class="home-row inv-grid">
     <div class="c-num" id="histRowNum${i}" title="${esc(snap.number || '')}">${esc(snap.number || '—')}</div>
     <div class="c-party">
-      <span class="c-buyer-line"><span class="c-buyer">${esc(snap.buyerName || '—')}</span><span class="status-pill ${esc(status)}">${esc(t('history_status_' + status))}</span></span>
+      <span class="c-buyer-line"><span class="c-buyer">${esc(snap.buyerName || '—')}</span>${status === 'exported' ? '' : `<span class="status-pill ${esc(status)}">${esc(t('history_status_' + status))}</span>`}</span>
       ${ref}
     </div>
     <div class="c-date">${esc(formatDate(snap.date))}</div>
     <div class="c-amount num">${esc(money(snap.total, snap.currency))}</div>
     <div class="c-actions">
-      <button type="button" class="link-accent" data-action="load" data-i="${i}"
+      <button type="button" class="link-plain" data-action="load" data-i="${i}"
               data-return-key="${esc(key)}" aria-describedby="histRowNum${i}">${esc(t('home_history_reload'))}</button>
     </div>
   </li>`;

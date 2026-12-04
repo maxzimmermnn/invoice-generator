@@ -476,6 +476,9 @@ Libraries:
 - [@pdf-lib/fontkit](https://github.com/Hopding/fontkit) (MIT)
 - [pako](https://github.com/nodeca/pako) (MIT)
 
+Icons:
+- Shapes after [Lucide](https://lucide.dev) (ISC, Copyright (c) Lucide Contributors)
+
 ---
 
 ## Disclaimer

@@ -1,7 +1,7 @@
 import { normalizeCountry } from './countries.js';
 import { collectEstimate } from './estimate-editor.js';
 import { DEFAULT_FONT_KEY, fontCharacterSet, FONT_OPTIONS, isFontDecodable } from './font-loader.js';
-import { $, esc, isValidIBAN, nullishToString, pdfText } from './helpers.js';
+import { $, esc, icon, isValidIBAN, nullishToString, pdfText } from './helpers.js';
 import { findNumberConflict } from './history.js';
 import { formatUIDate, t } from './i18n.js';
 import { collectInvoice } from './invoice.js';
@@ -214,14 +214,14 @@ function renderValidatePopover(problems, passes, footKey, trigger = $('btnValida
   _popoverAction = action;
   const pop = document.getElementById('validatePopover');
   if (!pop) return;
-  const rows = passes.map(msg => `<div class="v-ok">✓ ${esc(msg)}</div>`);
+  const rows = passes.map(msg => `<div class="v-ok">${icon('check')}<span>${esc(msg)}</span></div>`);
   for (const p of problems) {
     const cls = p.blocking ? 'v-warn v-blocking' : 'v-warn';
     const label = esc(problemText(p));
     rows.push(p.field || p.tab
       ? `<button type="button" class="${cls} v-jump" data-field="${esc(p.field || '')}"`
-        + ` data-tab="${esc(p.tab || '')}">⚠ ${label}</button>`
-      : `<div class="${cls}">⚠ ${label}</div>`);
+        + ` data-tab="${esc(p.tab || '')}">${icon('alert')}<span>${label}</span></button>`
+      : `<div class="${cls}">${icon('alert')}<span>${label}</span></div>`);
   }
   pop.innerHTML = `<div class="v-title">${esc(t('validate_title'))}</div>`
     + rows.join('')

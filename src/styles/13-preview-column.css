@@ -2,7 +2,7 @@
   flex: 0 1 500px;
   min-width: 360px;
   background: var(--panel);
-  padding: 26px 28px;
+  padding: 24px 28px;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -10,17 +10,15 @@
 }
 
 .preview-head {
-  font-size: 0.6875rem;
-  font-weight: 600;
+  font-size: 0.75rem;
+  font-weight: 400;
   color: var(--text-muted);
-  letter-spacing: var(--track-caps-sm);
-  text-transform: uppercase;
   display: flex;
   justify-content: space-between;
   align-items: baseline;
 }
-.preview-status { color: var(--text-faint); text-transform: none; letter-spacing: 0; }
-.preview-status-error { color: var(--warn-text); font-weight: 600; }
+.preview-status { color: var(--text-faint); letter-spacing: 0; }
+.preview-status-error { color: var(--warn-text); font-weight: 400; }
 
 .preview-card {
   background: var(--card);

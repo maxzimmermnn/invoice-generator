@@ -1,3 +1,29 @@
+## [3.2.0] - 2026-12-04
+
+### Changed
+
+- **A quieter interface.** The red is now kept for creating, selecting
+  and overdue invoices. Everyday actions such as "Paid", "Open", "Load"
+  and "Show all" are plain text, and the preview button no longer looks
+  like a warning.
+- **Easier to read.** Labels and table headings are in sentence case
+  instead of capitals, there is much less bold text, fewer type sizes
+  and nothing smaller than 11 px.
+- **Even spacing and one set of icons** across all screens, with buttons
+  and fields at matching heights.
+- **Statistics chart:** past months are grey, only the current month is
+  highlighted.
+- The invoice list no longer badges every invoice as "Exported"; only
+  drafts are marked.
+- Shorter wording for the search and customer fields and for "Rerun
+  setup" in the seller menu.
+
+### Fixed
+
+- Opening Help, Backup or another dialog from the keyboard no longer
+  draws a blue frame around the whole dialog.
+- "Save pattern" is capitalised in English and French.
+
 ## [3.1.1] - 2026-12-03
 
 ### Changed

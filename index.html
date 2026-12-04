@@ -25,6 +25,18 @@
   This tool requires JavaScript. Please enable it.
 </noscript>
 
+<svg class="icon-sprite" aria-hidden="true" focusable="false">
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+  <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-chevron-up" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"/></symbol>
+  <symbol id="i-ellipsis" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
+  <symbol id="i-panel-right" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M15 3v18"/></symbol>
+  <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/></symbol>
+</svg>
+
 <a class="skip-link" id="skipLink" href="#homeView" data-i18n="skip_to_content"></a>
 
 <div class="app-shell">
@@ -44,11 +56,11 @@
     </div>
     <div class="head-actions">
       <button id="previewToggle" class="btn-icon preview-toggle editor-only" type="button"
-              aria-pressed="true" data-i18n-title="aria_preview_toggle" data-i18n-aria-label="aria_preview_toggle">◎</button>
+              aria-pressed="true" data-i18n-title="aria_preview_toggle" data-i18n-aria-label="aria_preview_toggle"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-panel-right"/></svg></button>
       <button id="sellerChip" class="seller-chip" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="sellerMenu">
         <span class="avatar" id="sellerAvatar" aria-hidden="true">–</span>
         <span class="seller-chip-label" id="sellerChipLabel" aria-hidden="true"><span class="seller-chip-name" id="sellerChipName"></span><span class="seller-chip-vat" id="sellerChipVat"></span></span>
-        <span class="caret" aria-hidden="true">⌄</span>
+        <span class="caret" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chevron-down"/></svg></span>
       </button>
 
       <div class="seller-menu" id="sellerMenu" hidden>
@@ -70,7 +82,7 @@
             <div><span data-i18n="f_bic"></span><b id="sellerReadBic"></b></div>
           </div>
           <div class="seller-menu-actions">
-            <button id="sellerEditBtn" class="btn-accent-soft" type="button" data-i18n="btn_edit"></button>
+            <button id="sellerEditBtn" class="btn-outline" type="button" data-i18n="btn_edit"></button>
             <button id="sellerRerunBtn" class="btn-panel" type="button" data-i18n="btn_rerun_setup"></button>
           </div>
         </div>
@@ -129,7 +141,7 @@
         </div>
       </div>
 
-      <button id="overflowToggle" class="btn-icon" type="button" aria-haspopup="true" aria-expanded="false" data-i18n-aria-label="aria_more_menu">⋯</button>
+      <button id="overflowToggle" class="btn-icon" type="button" aria-haspopup="true" aria-expanded="false" data-i18n-aria-label="aria_more_menu"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-ellipsis"/></svg></button>
 
       <div class="overflow-menu" id="overflowMenu" hidden>
         <div class="menu-doc editor-only invoice-only">
@@ -173,7 +185,7 @@
         <div class="home-tiles">
           <div class="home-tile" id="tileInvoice">
             <button id="tileNewInvoice" class="home-tile-main" type="button" data-return-key="tile:invoice">
-              <span class="home-tile-mark" aria-hidden="true">+</span>
+              <span class="home-tile-mark" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg></span>
               <span class="home-tile-text">
                 <span class="home-tile-title" data-i18n="home_tile_invoice_title"></span>
                 <span class="home-tile-body" data-i18n="home_tile_invoice_body"></span>
@@ -193,7 +205,7 @@
           </div>
           <div class="home-tile" id="tileEstimate">
             <button id="tileNewEstimate" class="home-tile-main" type="button" aria-keyshortcuts="e" data-return-key="tile:estimate">
-              <span class="home-tile-mark" aria-hidden="true">+</span>
+              <span class="home-tile-mark" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg></span>
               <span class="home-tile-text">
                 <span class="home-tile-title"><span data-i18n="home_tile_estimate_title"></span> <kbd class="kbd-hint" data-i18n="kbd_new_estimate"></kbd></span>
                 <span class="home-tile-body" data-i18n="home_tile_estimate_body"></span>
@@ -212,7 +224,7 @@
       <section id="homeStats" class="home-card home-stats" aria-labelledby="homeStatsTitle">
         <div class="home-section-head">
           <h2 id="homeStatsTitle" class="home-h2" data-i18n="home_stats_title"></h2>
-          <button id="homeStatsDetails" class="link-accent" type="button" data-i18n="home_stats_details"></button>
+          <button id="homeStatsDetails" class="link-plain" type="button" data-i18n="home_stats_details"></button>
         </div>
         <dl class="home-stat-list">
           <div class="home-stat home-stat-lead">
@@ -286,7 +298,7 @@
           <p id="recvEmptyBody"></p>
         </div>
         <div class="home-more">
-          <button id="recvAll" class="link-accent" type="button" hidden></button>
+          <button id="recvAll" class="link-plain" type="button" hidden></button>
         </div>
       </section>
 
@@ -337,7 +349,7 @@
           <p data-i18n="home_history_empty_body"></p>
         </div>
         <div class="home-more">
-          <button id="homeHistoryAll" class="link-accent" type="button"></button>
+          <button id="homeHistoryAll" class="link-plain" type="button"></button>
         </div>
       </section>
 
@@ -471,7 +483,7 @@
 
         <div class="items-empty" id="itemsEmpty" hidden>
           <div data-i18n="items_empty_hint"></div>
-          <button type="button" id="addFirstLine" class="btn-accent-soft" data-i18n="btn_add_first_line"></button>
+          <button type="button" id="addFirstLine" class="btn-accent-soft"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg><span data-i18n="btn_add_first_line"></span></button>
         </div>
 
         <div class="items" id="items"></div>
@@ -487,7 +499,7 @@
 
         <div class="warn-banner" id="taxNoteBox" hidden><span id="taxNote"></span></div>
 
-        <button type="button" class="btn-accent-soft add-line" id="addItem" data-i18n="btn_add_item"></button>
+        <button type="button" class="btn-accent-soft add-line" id="addItem"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg><span data-i18n="btn_add_item"></span></button>
       </div>
     </section>
 
@@ -581,8 +593,8 @@
               <input type="date" id="r_delivery" class="u-input">
               <span class="delivery-arrow" id="deliveryArrow" hidden>→</span>
               <input type="date" id="r_delivery_end" class="u-input" data-i18n-aria-label="aria_delivery_end" hidden>
-              <button type="button" class="link-faint" id="clearDeliveryEnd" data-i18n-title="btn_remove_period" hidden>✕</button>
-              <button type="button" class="link-accent" id="addDeliveryEnd" data-i18n="btn_make_period"></button>
+              <button type="button" class="link-faint" id="clearDeliveryEnd" data-i18n-title="btn_remove_period" hidden><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button>
+              <button type="button" class="link-plain" id="addDeliveryEnd"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg><span data-i18n="btn_make_period"></span></button>
             </div>
           </div>
         </div>
@@ -641,12 +653,12 @@
                 <label class="mini-label" for="r_intro" id="lbl_intro" data-i18n="f_intro"></label>
                 <div class="text-block-preset">
                   <select id="presetSelect_intro" class="select-sm" data-i18n-aria-label="aria_preset_intro"></select>
-                  <button type="button" class="link-faint preset-delete" id="presetDelete_intro" data-i18n-title="preset_delete_title">✕</button>
+                  <button type="button" class="link-faint preset-delete" id="presetDelete_intro" data-i18n-title="preset_delete_title"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button>
                 </div>
               </div>
               <textarea id="r_intro" rows="2" data-i18n-placeholder="f_intro_placeholder"></textarea>
               <div class="preset-save-row" id="presetSaveRow_intro" hidden>
-                <button type="button" class="link-accent preset-save-link" id="presetSaveLink_intro" data-i18n="preset_save_as"></button>
+                <button type="button" class="link-muted preset-save-link" id="presetSaveLink_intro" data-i18n="preset_save_as"></button>
                 <div class="preset-naming" id="presetNaming_intro" hidden>
                   <input type="text" id="presetName_intro" data-i18n-placeholder="preset_name_placeholder">
                   <button type="button" class="btn-accent btn-xs" id="presetNameSave_intro" data-i18n="btn_save"></button>
@@ -660,12 +672,12 @@
                 <label class="mini-label" for="r_payment_note" id="lbl_paymentNote" data-i18n="f_payment_note"></label>
                 <div class="text-block-preset">
                   <select id="presetSelect_paymentNote" class="select-sm" data-i18n-aria-label="aria_preset_payment_note"></select>
-                  <button type="button" class="link-faint preset-delete" id="presetDelete_paymentNote" data-i18n-title="preset_delete_title">✕</button>
+                  <button type="button" class="link-faint preset-delete" id="presetDelete_paymentNote" data-i18n-title="preset_delete_title"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button>
                 </div>
               </div>
               <textarea id="r_payment_note" rows="2" data-i18n-placeholder="f_payment_note_placeholder"></textarea>
               <div class="preset-save-row" id="presetSaveRow_paymentNote" hidden>
-                <button type="button" class="link-accent preset-save-link" id="presetSaveLink_paymentNote" data-i18n="preset_save_as"></button>
+                <button type="button" class="link-muted preset-save-link" id="presetSaveLink_paymentNote" data-i18n="preset_save_as"></button>
                 <div class="preset-naming" id="presetNaming_paymentNote" hidden>
                   <input type="text" id="presetName_paymentNote" data-i18n-placeholder="preset_name_placeholder">
                   <button type="button" class="btn-accent btn-xs" id="presetNameSave_paymentNote" data-i18n="btn_save"></button>
@@ -679,12 +691,12 @@
                 <label class="mini-label" for="r_footnote" id="lbl_footnote" data-i18n="f_footnote"></label>
                 <div class="text-block-preset">
                   <select id="presetSelect_footnote" class="select-sm" data-i18n-aria-label="aria_preset_footnote"></select>
-                  <button type="button" class="link-faint preset-delete" id="presetDelete_footnote" data-i18n-title="preset_delete_title">✕</button>
+                  <button type="button" class="link-faint preset-delete" id="presetDelete_footnote" data-i18n-title="preset_delete_title"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button>
                 </div>
               </div>
               <textarea id="r_footnote" rows="2" data-i18n-placeholder="f_footnote_placeholder"></textarea>
               <div class="preset-save-row" id="presetSaveRow_footnote" hidden>
-                <button type="button" class="link-accent preset-save-link" id="presetSaveLink_footnote" data-i18n="preset_save_as"></button>
+                <button type="button" class="link-muted preset-save-link" id="presetSaveLink_footnote" data-i18n="preset_save_as"></button>
                 <div class="preset-naming" id="presetNaming_footnote" hidden>
                   <input type="text" id="presetName_footnote" data-i18n-placeholder="preset_name_placeholder">
                   <button type="button" class="btn-accent btn-xs" id="presetNameSave_footnote" data-i18n="btn_save"></button>
@@ -721,12 +733,12 @@
                 <label class="mini-label" for="est_intro" data-i18n="f_est_intro"></label>
                 <div class="text-block-preset">
                   <select id="estPresetSelect_intro" class="select-sm" data-i18n-aria-label="aria_est_preset_intro"></select>
-                  <button type="button" class="link-faint preset-delete" id="estPresetDelete_intro" data-i18n-title="preset_delete_title" data-i18n-aria-label="preset_delete_title">✕</button>
+                  <button type="button" class="link-faint preset-delete" id="estPresetDelete_intro" data-i18n-title="preset_delete_title" data-i18n-aria-label="preset_delete_title"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button>
                 </div>
               </div>
               <textarea id="est_intro" rows="2" data-i18n-placeholder="f_est_intro_placeholder"></textarea>
               <div class="preset-save-row" id="estPresetSaveRow_intro" hidden>
-                <button type="button" class="link-accent preset-save-link" id="estPresetSaveLink_intro" data-i18n="preset_save_as"></button>
+                <button type="button" class="link-muted preset-save-link" id="estPresetSaveLink_intro" data-i18n="preset_save_as"></button>
                 <div class="preset-naming" id="estPresetNaming_intro" hidden>
                   <input type="text" id="estPresetName_intro" data-i18n-placeholder="preset_name_placeholder" data-i18n-aria-label="preset_name_placeholder">
                   <button type="button" class="btn-accent btn-xs" id="estPresetNameSave_intro" data-i18n="btn_save"></button>
@@ -740,12 +752,12 @@
                 <label class="mini-label" for="est_closing" data-i18n="f_est_closing"></label>
                 <div class="text-block-preset">
                   <select id="estPresetSelect_closing" class="select-sm" data-i18n-aria-label="aria_est_preset_closing"></select>
-                  <button type="button" class="link-faint preset-delete" id="estPresetDelete_closing" data-i18n-title="preset_delete_title" data-i18n-aria-label="preset_delete_title">✕</button>
+                  <button type="button" class="link-faint preset-delete" id="estPresetDelete_closing" data-i18n-title="preset_delete_title" data-i18n-aria-label="preset_delete_title"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button>
                 </div>
               </div>
               <textarea id="est_closing" rows="2" data-i18n-placeholder="f_est_closing_placeholder"></textarea>
               <div class="preset-save-row" id="estPresetSaveRow_closing" hidden>
-                <button type="button" class="link-accent preset-save-link" id="estPresetSaveLink_closing" data-i18n="preset_save_as"></button>
+                <button type="button" class="link-muted preset-save-link" id="estPresetSaveLink_closing" data-i18n="preset_save_as"></button>
                 <div class="preset-naming" id="estPresetNaming_closing" hidden>
                   <input type="text" id="estPresetName_closing" data-i18n-placeholder="preset_name_placeholder" data-i18n-aria-label="preset_name_placeholder">
                   <button type="button" class="btn-accent btn-xs" id="estPresetNameSave_closing" data-i18n="btn_save"></button>
@@ -768,7 +780,7 @@
               <label class="mini-label" for="est_terms" id="lbl_est_terms"></label>
               <div class="info-banner terms-outdated" id="estTermsOutdated" hidden>
                 <span data-i18n="terms_outdated"></span>
-                <button type="button" class="link-accent" id="estTermsRefresh" data-i18n="terms_refresh"></button>
+                <button type="button" class="link-plain" id="estTermsRefresh" data-i18n="terms_refresh"></button>
               </div>
               <textarea id="est_terms" rows="6" data-i18n-placeholder="f_terms_placeholder"></textarea>
             </div>
@@ -950,7 +962,7 @@
   <div class="modal-content stats-modal-content">
     <div class="modal-head">
       <h2 data-i18n="stats_title"></h2>
-      <button id="statsClose" class="modal-x" type="button" data-i18n-aria-label="aria_close">✕</button>
+      <button id="statsClose" class="modal-x" type="button" data-i18n-aria-label="aria_close"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button>
     </div>
 
     <div class="modal-controls stats-controls">
@@ -1000,7 +1012,7 @@
             <span class="switch-track" aria-hidden="true"><span class="switch-knob"></span></span>
           </span>
         </label>
-        <button id="historyClose" class="modal-x" type="button" data-i18n-aria-label="aria_close">✕</button>
+        <button id="historyClose" class="modal-x" type="button" data-i18n-aria-label="aria_close"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button>
       </div>
     </div>
 
@@ -1061,7 +1073,7 @@
     <div class="help-content">
       <div class="help-content-head">
         <h2 id="helpTopicTitle"></h2>
-        <button id="helpClose" class="modal-x" type="button" data-i18n-aria-label="aria_close">✕</button>
+        <button id="helpClose" class="modal-x" type="button" data-i18n-aria-label="aria_close"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button>
       </div>
       <div id="helpBody" class="help-body"></div>
     </div>
@@ -1072,7 +1084,7 @@
   <div class="modal-content backup-modal-content">
     <div class="modal-head">
       <h2 data-i18n="backup_title"></h2>
-      <button id="backupClose" class="modal-x" type="button" data-i18n-aria-label="aria_close">✕</button>
+      <button id="backupClose" class="modal-x" type="button" data-i18n-aria-label="aria_close"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button>
     </div>
 
     <div class="backup-section">
@@ -1110,7 +1122,7 @@
   <div class="modal-content update-modal-content">
     <div class="modal-head">
       <h2 data-i18n="update_title"></h2>
-      <button id="updateClose" class="modal-x" type="button" data-i18n-aria-label="aria_close">✕</button>
+      <button id="updateClose" class="modal-x" type="button" data-i18n-aria-label="aria_close"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button>
     </div>
     <p class="backup-section-body" id="updateSummary"></p>
     <div class="update-notes" id="updateNotes" hidden></div>
@@ -1193,7 +1205,7 @@
   <div class="modal-content embed-modal-content">
     <div class="modal-head">
       <h2 data-i18n="embed_title"></h2>
-      <button id="embedClose" class="modal-x" type="button" data-i18n-aria-label="aria_close">✕</button>
+      <button id="embedClose" class="modal-x" type="button" data-i18n-aria-label="aria_close"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button>
     </div>
     <p class="modal-intro" data-i18n="embed_intro"></p>
     <div class="drop" id="drop" role="button" tabindex="0"
@@ -1213,7 +1225,7 @@
   <div class="modal-content past-invoice-content">
     <div class="modal-head">
       <h2 data-i18n="past_modal_title"></h2>
-      <button id="pastCancel" class="modal-x" type="button" data-i18n-aria-label="aria_close">✕</button>
+      <button id="pastCancel" class="modal-x" type="button" data-i18n-aria-label="aria_close"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button>
     </div>
     <p class="modal-intro" data-i18n="past_modal_hint"></p>
     <div class="modal-grid">
@@ -1264,7 +1276,7 @@
   <div class="modal-content yoy-backfill-content">
     <div class="modal-head">
       <h2 data-i18n="yoy_modal_title"></h2>
-      <button id="yoyBackfillCancel" class="modal-x" type="button" data-i18n-aria-label="aria_close">✕</button>
+      <button id="yoyBackfillCancel" class="modal-x" type="button" data-i18n-aria-label="aria_close"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button>
     </div>
     <p class="modal-intro" data-i18n="yoy_modal_intro"></p>
 
@@ -1304,7 +1316,7 @@
   <div class="modal-content convert-sheet-content">
     <div class="modal-head">
       <h2 data-i18n="convert_title"></h2>
-      <button id="convertSheetClose" class="modal-x" type="button" data-i18n-aria-label="aria_close">✕</button>
+      <button id="convertSheetClose" class="modal-x" type="button" data-i18n-aria-label="aria_close"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button>
     </div>
     <p class="modal-intro" data-i18n="convert_body"></p>
     <ul class="convert-item-list" id="convertItemList"></ul>
@@ -1320,7 +1332,7 @@
   <div class="modal-content settings-modal-content">
     <div class="modal-head">
       <h2 data-i18n="settings_title"></h2>
-      <button id="settingsClose" class="modal-x" type="button" data-i18n-aria-label="aria_close">✕</button>
+      <button id="settingsClose" class="modal-x" type="button" data-i18n-aria-label="aria_close"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button>
     </div>
 
     <section class="settings-section">
@@ -1370,11 +1382,11 @@
   <div class="modal-content recv-legacy-modal-content">
     <div class="modal-head">
       <h2 id="recvLegacyModalTitle" data-i18n="recv_legacy_modal_title"></h2>
-      <button id="recvLegacyClose" class="modal-x" type="button" data-i18n-aria-label="aria_close">✕</button>
+      <button id="recvLegacyClose" class="modal-x" type="button" data-i18n-aria-label="aria_close"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button>
     </div>
     <p class="modal-intro" data-i18n="recv_legacy_modal_hint"></p>
     <div class="recv-legacy-tools">
-      <button id="recvLegacyAll" class="link-accent" type="button"></button>
+      <button id="recvLegacyAll" class="link-plain" type="button"></button>
     </div>
     <ul class="convert-item-list recv-legacy-list" id="recvLegacyList" role="list"></ul>
     <div class="modal-actions">

@@ -417,11 +417,11 @@ export function renderHistoryPicker() {
          <button class="link-accent history-delete-yes" type="button" data-idx="${i}">${esc(t('confirm_yes'))}</button>
          <button class="link-muted history-delete-no" type="button" data-idx="${i}">${esc(t('confirm_no'))}</button>`
       : `${payKind === 'paid' || payKind === 'void' ? `<button class="link-muted history-reopen-btn" type="button" data-idx="${i}" aria-label="${esc(t('aria_history_reopen', { number: e.number || '—' }))}">${esc(t('history_reopen'))}</button>` : ''}
-         <button class="link-accent history-reload-btn" type="button" data-idx="${i}">${esc(t('btn_history_reload'))}</button>
+         <button class="link-plain history-reload-btn" type="button" data-idx="${i}">${esc(t('btn_history_reload'))}</button>
          <button class="link-faint history-delete-btn" type="button" data-idx="${i}">${esc(t('btn_delete'))}</button>`;
     li.innerHTML = `
       <div class="h-num">${esc(e.number || '—')}</div>
-      <div class="h-buyer"><span class="h-buyer-name">${esc(e.buyerName || '—')}</span><span class="status-pill ${status}">${esc(statusLabel)}</span></div>
+      <div class="h-buyer"><span class="h-buyer-name">${esc(e.buyerName || '—')}</span>${status === 'exported' ? '' : `<span class="status-pill ${status}">${esc(statusLabel)}</span>`}</div>
       <div class="h-date">${esc(formatDate(e.date))}</div>
       <div class="h-total"><span>${esc(formatTotal(e.total, e.currency))}</span>${payBadge}</div>
       <div class="history-row-actions">${actions}</div>

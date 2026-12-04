@@ -1,6 +1,6 @@
 import { buyerByName } from './buyers.js';
 import { storedDueDays } from './details.js';
-import { $, currencySymbol, esc, todayLocalISO } from './helpers.js';
+import { $, currencySymbol, esc, icon, todayLocalISO } from './helpers.js';
 import { openHistoryModal, presetHistoryFilter, revertSnapshotPayment, revertSnapshotPayments, setSnapshotPayment, setSnapshotPayments } from './history.js';
 import { formatUIDate, t } from './i18n.js';
 import { applyInvoiceDraft, markInvoiceExported, requestReplaceInvoice } from './invoice.js';
@@ -110,7 +110,7 @@ function rowHtml(row, i) {
   if (live && row.state.dueEstimated) sub.push(t('recv_due_estimated'));
   const subLine = sub.map(text => `<span class="c-sub">${esc(text)}</span>`).join('');
   const paid = live
-    ? `<button type="button" class="link-accent recv-paid-btn" data-action="paid" data-key="${key}"
+    ? `<button type="button" class="link-plain recv-paid-btn" data-action="paid" data-key="${key}"
               data-return-key="recv:${key}:paid" aria-haspopup="dialog" aria-expanded="false" aria-controls="recvPaidPopover"
               aria-label="${esc(t('aria_recv_paid', { number }))}">${esc(t('recv_action_paid'))}</button>`
     : '';
@@ -121,11 +121,11 @@ function rowHtml(row, i) {
     <div class="c-due"><span class="recv-due-line">${badge}${due}</span>${subLine}</div>
     <div class="c-actions">
       ${paid}
-      <button type="button" class="${live ? 'link-muted' : 'link-accent'}" data-action="open" data-key="${key}"
+      <button type="button" class="${live ? 'link-muted' : 'link-plain'}" data-action="open" data-key="${key}"
               data-return-key="recv:${key}:open" aria-label="${esc(t('aria_recv_open', { number }))}">${esc(t('recv_action_open'))}</button>
       <button type="button" class="row-more recv-menu-btn" data-action="menu" data-key="${key}"
               data-return-key="recv:${key}:menu" aria-haspopup="menu" aria-expanded="false" aria-controls="recvRowMenu"
-              aria-label="${esc(t('aria_recv_menu', { number }))}">⋯</button>
+              aria-label="${esc(t('aria_recv_menu', { number }))}">${icon('ellipsis')}</button>
     </div>
   </li>`;
 }

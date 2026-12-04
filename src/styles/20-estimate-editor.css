@@ -4,20 +4,19 @@
 @media (min-width: 721px) {
   #appCard[data-doctype="estimate"] .items-head,
   #appCard[data-doctype="estimate"] .item-row {
-    grid-template-columns: minmax(0, 2fr) 90px 72px 80px minmax(90px, 1fr) 40px 28px;
+    grid-template-columns: minmax(0, 2fr) 88px 72px 80px minmax(88px, 1fr) 40px 28px;
   }
 }
 .items-head .estimate-only { text-align: center; }
 .item-row .cell-optional { display: flex; justify-content: center; }
 .item-row.is-optional .cell-desc,
 .item-row.is-optional .line-total { color: var(--text-muted); }
-.item-row.is-optional .line-total { font-weight: 400; font-style: italic; }
 
 .totals-row.est-extra-row { font-size: 0.75rem; }
 #estDepositRow { color: var(--text); }
-#estOptionsRow { font-style: italic; }
+#estOptionsRow { color: var(--text-faint); }
 
-.deposit-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.deposit-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .deposit-row .select-box { width: auto; }
 .deposit-row .u-input { width: 110px; text-align: right; }
 .deposit-unit { font-size: 0.75rem; color: var(--text-muted); }
@@ -62,8 +61,8 @@
 .convert-item {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 10px 2px;
+  gap: 12px;
+  padding: 12px 2px;
   font-size: 0.8125rem;
   cursor: pointer;
 }
@@ -71,14 +70,12 @@
 .convert-desc { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .convert-tag {
   flex: 0 0 auto;
-  font-size: 0.625rem;
-  font-weight: 600;
-  letter-spacing: var(--track-caps-xs);
-  text-transform: uppercase;
+  font-size: 0.6875rem;
+  font-weight: 400;
   color: var(--text-muted);
   background: var(--panel);
   border-radius: var(--radius-xs);
-  padding: 2px 6px;
+  padding: 2px 8px;
 }
 .convert-amount { flex: 0 0 auto; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 
@@ -86,7 +83,7 @@
 .settings-section {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   padding-top: 16px;
   border-top: 1px solid var(--border);
 }
@@ -94,7 +91,7 @@
   margin: 0;
   font-family: var(--font-sans);
   font-size: 0.8125rem;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--text);
 }
 .settings-section .switch-label { justify-content: space-between; white-space: normal; font-size: 0.8125rem; }
