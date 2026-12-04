@@ -550,6 +550,11 @@ export function latestExportedSnapshot() {
   return state.history.find(s => getSnapshotStatus(s) === 'exported') || null;
 }
 
+export function mostRecentExport() {
+  return state.history.reduce((latest, s) =>
+    getSnapshotStatus(s) === 'exported' && (!latest || (s.ts || 0) > (latest.ts || 0)) ? s : latest, null);
+}
+
 export function updateDuplicateLastVisibility() {
   const btn = document.getElementById('duplicateLast');
   if (!btn) return;

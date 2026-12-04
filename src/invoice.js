@@ -1,11 +1,11 @@
-import { applyBuyer, buyerById, clearBuyer, collectBuyer, renderRecentCustomerChips, updateBuyerActionUI, updateBuyerHistoryHint } from './buyers.js';
+import { applyBuyer, buyerById, clearBuyer, collectBuyer, defaultBuyerCountry, renderRecentCustomerChips, updateBuyerActionUI, updateBuyerHistoryHint } from './buyers.js';
 import { defaultVatForCountry } from './countries.js';
 import { applyDueDays, setDueDays, setInvoiceFont, setInvoiceLayout, storedDueDays, updateDeliveryPeriodUI, updateSummaryValues } from './details.js';
 import { detachEstimate, flushEstimateSave, isEstimateOpen } from './estimate-editor.js';
 import { updateFilenamePreview } from './filename.js';
 import { FONT_OPTIONS } from './font-loader.js';
 import { $, isPlainObject, nullishToString, todayLocalISO } from './helpers.js';
-import { applyHistorySnapshot, latestExportedSnapshot } from './history.js';
+import { applyHistorySnapshot, latestExportedSnapshot, mostRecentExport } from './history.js';
 import { effectiveInvoiceLang, formatUIDate, INVOICE_LANG, setInvoiceLang, t } from './i18n.js';
 import { refreshInlineValidation } from './inline-validation.js';
 import { addItem, calcTotals, itemAmount, renderItems } from './items.js';
@@ -98,8 +98,21 @@ export function setInvoiceUsageRights(text) {
   schedulePreviewRender();
 }
 
+function selectValue(id, value) {
+  const el = $(id);
+  if (el && [...el.options].some(o => o.value === value)) el.value = value;
+}
+
+export function applyNewInvoiceDefaults() {
+  const form = mostRecentExport()?.form || {};
+  $('b_country').value = defaultBuyerCountry();
+  selectValue('r_taxmode', form.taxmode || 'S');
+  selectValue('r_currency', form.currency || 'EUR');
+}
+
 async function resetInvoiceForm({ keepUnusedNumber = false } = {}) {
   clearBuyer();
+  applyNewInvoiceDefaults();
   $('buyerPicker').value = '';
 
   state.items = [];
@@ -201,11 +214,6 @@ export function stashInvoiceDraft() {
   flushBoilerplateSave();
   resetNewInvoiceConfirm();
   _stash = captureInvoiceDraft();
-}
-
-function selectValue(id, value) {
-  const el = $(id);
-  if (el && [...el.options].some(o => o.value === value)) el.value = value;
 }
 
 export async function applyInvoiceDraft(draft) {

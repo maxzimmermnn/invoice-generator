@@ -1,3 +1,4 @@
+import { defaultBuyerCountry, retuneBlankBuyerCountry } from './buyers.js';
 import { isEstimateOpen, onEstimateLanguageChange } from './estimate-editor.js';
 import { updateFilenamePreview } from './filename.js';
 import { DEFAULT_FONT_KEY, FONT_KEY, FONT_OPTIONS } from './font-loader.js';
@@ -154,8 +155,10 @@ export function setupDetails() {
     updateSummaryValues();
   });
   $('invoiceLangSelect').addEventListener('change', (e) => {
+    const previousCountry = defaultBuyerCountry();
     if (isEstimateOpen()) onEstimateLanguageChange(e.target.value);
     else setInvoiceLang(e.target.value);
+    retuneBlankBuyerCountry(previousCountry);
   });
   $('invoiceFontSelect').addEventListener('change', (e) => setInvoiceFont(e.target.value));
 }

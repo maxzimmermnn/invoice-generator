@@ -15,7 +15,7 @@ import { loadHistory, renderHistoryPicker, setupHistory } from './history.js';
 import { setupHome } from './home.js';
 import { applyTranslations, setupI18n, t, THEME_KEY, updateLangSegment } from './i18n.js';
 import { refreshInlineValidation, setupInlineValidation } from './inline-validation.js';
-import { setupInvoice } from './invoice.js';
+import { applyNewInvoiceDefaults, setupInvoice } from './invoice.js';
 import { addItem, setupItems } from './items.js';
 import { setupLayers } from './layers.js';
 import { setupModals } from './modals.js';
@@ -60,6 +60,7 @@ async function init() {
     updateSuggestNumberChipPreview(),
   ]);
 
+  applyNewInvoiceDefaults();
   addItem({ desc: '', qty: 1, price: 0 });
 
   await applyNextInvoiceNumber();

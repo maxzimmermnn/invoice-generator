@@ -2,8 +2,8 @@ import { onDayChange } from './day.js';
 import { storedDueDays } from './details.js';
 import { updateFilenamePreview } from './filename.js';
 import { $, currencySymbol, esc, normalizeVatId, nullishToString, parseInvoiceDate, todayLocalISO } from './helpers.js';
-import { onHistoryChange } from './history.js';
-import { t } from './i18n.js';
+import { mostRecentExport, onHistoryChange } from './history.js';
+import { effectiveInvoiceLang, t } from './i18n.js';
 import { refreshInlineValidation } from './inline-validation.js';
 import { schedulePreviewRender } from './preview.js';
 import { buyerReceivables } from './receivables.js';
@@ -11,6 +11,21 @@ import { BUYERS_KEY, state } from './state.js';
 import { store } from './storage.js';
 import { toast } from './toast.js';
 import { fmt } from './utils.js';
+
+const LANGUAGE_COUNTRY = { de: 'DE', en: 'GB', fr: 'FR' };
+
+export function defaultBuyerCountry() {
+  return mostRecentExport()?.form?.buyer?.country || LANGUAGE_COUNTRY[effectiveInvoiceLang()] || 'DE';
+}
+
+export function retuneBlankBuyerCountry(previousDefault) {
+  const next = defaultBuyerCountry();
+  if (next === previousDefault || $('b_country').value !== previousDefault) return;
+  if ($('b_name').value.trim() || !buyerAddressEmpty()) return;
+  $('b_country').value = next;
+  refreshInlineValidation();
+  schedulePreviewRender();
+}
 
 export function collectBuyer() {
   return {
@@ -33,7 +48,7 @@ export function applyBuyer(b) {
   $('b_line1').value = nullishToString(b.line1);
   $('b_zip').value = nullishToString(b.zip);
   $('b_city').value = nullishToString(b.city);
-  $('b_country').value = nullishToString(b.country, 'FR');
+  $('b_country').value = nullishToString(b.country, defaultBuyerCountry());
   $('b_vat').value = nullishToString(b.vat);
   $('b_email').value = nullishToString(b.email);
   $('b_phone').value = nullishToString(b.phone);
@@ -48,7 +63,7 @@ export function clearBuyer() {
   $('b_line1').value = '';
   $('b_zip').value = '';
   $('b_city').value = '';
-  $('b_country').value = 'FR';
+  $('b_country').value = defaultBuyerCountry();
   $('b_vat').value = '';
   $('b_email').value = '';
   $('b_phone').value = '';

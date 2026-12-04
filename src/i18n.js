@@ -1,5 +1,5 @@
 import { updateBackupExportSummary } from './backup.js';
-import { renderBuyerPicker, updateBuyerActionUI, updateBuyerHistoryHint } from './buyers.js';
+import { defaultBuyerCountry, renderBuyerPicker, retuneBlankBuyerCountry, updateBuyerActionUI, updateBuyerHistoryHint } from './buyers.js';
 import { updateDueDateUI } from './details.js';
 import { updateFilenamePreview } from './filename.js';
 import { renderHelpTopics } from './help.js';
@@ -110,10 +110,12 @@ export function applyTranslations(root) {
 
 export function setLang(lang) {
   if (!I18N[lang]) lang = 'en';
+  const previousCountry = defaultBuyerCountry();
   CURRENT_LANG = lang;
   store.set(LANG_KEY, lang);
   applyTranslations();
   updateLangSegment();
+  retuneBlankBuyerCountry(previousCountry);
   refreshInlineValidation();
   if (!INVOICE_LANG) {
     loadBoilerplateForLang(lang);

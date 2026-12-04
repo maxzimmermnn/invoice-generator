@@ -1,3 +1,14 @@
+## [3.2.1] - 2026-12-04
+
+### Changed
+
+- **A new invoice starts from your last export.** Buyer country, tax mode and currency are taken from the invoice you exported most recently. Before your first export, the buyer country follows the selected language (German: DE, English: GB, French: FR) and the tax mode is standard VAT.
+
+### Fixed
+
+- A new invoice no longer starts with France and reverse charge.
+- The seller form shows VAT ID and country, and the other short fields, side by side again. The IBAN keeps a row of its own.
+
 ## [3.2.0] - 2026-12-04
 
 ### Changed
