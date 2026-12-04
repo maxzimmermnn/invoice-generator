@@ -68,11 +68,11 @@
   display: flex;
   align-items: center;
   flex: 0 1000 auto;
-  min-width: calc(36px * 2 + 8px);
+  min-width: calc(36px * 3 + 8px * 2);
   gap: 8px;
   position: relative;
 }
-.app-card[data-view="editor"] .head-actions { min-width: calc(36px * 3 + 8px * 2); }
+.app-card[data-view="editor"] .head-actions { min-width: calc(36px * 4 + 8px * 3); }
 
 .btn-sm {
   font-size: 0.6875rem;

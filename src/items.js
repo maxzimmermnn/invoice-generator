@@ -154,7 +154,7 @@ export function renderItems() {
       </label>
       <div class="item-cell">
         ${cap('th_total')}
-        <div class="line-total" data-line-total></div>
+        <div class="line-total money" data-line-total></div>
       </div>
       <label class="item-cell cell-optional estimate-only">
         <span class="cell-label">${esc(t('f_optional'))}</span>
@@ -316,7 +316,7 @@ export function calcTotals() {
   if (vatRows) {
     vatRows.innerHTML = Object.values(groups)
       .sort((a, b) => a.rate - b.rate)
-      .map(g => `<div class="vat-row"><span>${esc(t('totals_net_at', { rate: String(g.rate) }))}</span><span>${fmt(g.basis)} ${esc(sym)}</span></div>`)
+      .map(g => `<div class="vat-row"><span>${esc(t('totals_net_at', { rate: String(g.rate) }))}</span><span class="money">${fmt(g.basis)} ${esc(sym)}</span></div>`)
       .join('');
   }
 

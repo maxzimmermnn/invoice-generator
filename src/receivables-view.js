@@ -1,6 +1,6 @@
 import { buyerByName } from './buyers.js';
 import { storedDueDays } from './details.js';
-import { $, currencySymbol, esc, icon, todayLocalISO } from './helpers.js';
+import { $, currencySymbol, esc, icon, moneyHtml, todayLocalISO } from './helpers.js';
 import { openHistoryModal, presetHistoryFilter, revertSnapshotPayment, revertSnapshotPayments, setSnapshotPayment, setSnapshotPayments } from './history.js';
 import { formatUIDate, t } from './i18n.js';
 import { applyInvoiceDraft, markInvoiceExported, requestReplaceInvoice } from './invoice.js';
@@ -117,7 +117,7 @@ function rowHtml(row, i) {
   return `<li class="home-row recv-grid${overdue ? ' is-overdue' : ''}" data-key="${key}">
     <div class="c-num" id="recvRowNum${i}" title="${esc(number)}">${esc(number)}</div>
     <div class="c-party"><span class="c-buyer">${esc(row.snap.buyerName || '—')}</span></div>
-    <div class="c-amount num">${esc(money(row.state.amount ?? row.snap.total, row.state.currency || row.snap.currency))}</div>
+    <div class="c-amount num money">${esc(money(row.state.amount ?? row.snap.total, row.state.currency || row.snap.currency))}</div>
     <div class="c-due"><span class="recv-due-line">${badge}${due}</span>${subLine}</div>
     <div class="c-actions">
       ${paid}
@@ -138,15 +138,19 @@ function kpiHtml(cur) {
   return `<dl class="recv-kpis">
       <div class="recv-kpi">
         <dt>${esc(t('recv_kpi_open'))}</dt>
-        <dd><span class="recv-kpi-sum">${esc(money(cur.openSum, cur.currency))}</span>
+        <dd><span class="recv-kpi-sum money">${esc(money(cur.openSum, cur.currency))}</span>
           <span class="recv-kpi-sub">${esc(plural('recv_kpi_count', cur.openCount))}</span></dd>
       </div>
       <div class="recv-kpi${overdue ? ' is-overdue' : ''}">
         <dt>${esc(t('recv_kpi_overdue'))}</dt>
-        <dd><span class="recv-kpi-sum">${esc(overdue ? money(cur.overdueSum, cur.currency) : t('recv_kpi_none'))}</span>
+        <dd><span class="recv-kpi-sum${overdue ? ' money' : ''}">${esc(overdue ? money(cur.overdueSum, cur.currency) : t('recv_kpi_none'))}</span>
           ${overdueSub ? `<span class="recv-kpi-sub">${esc(overdueSub)}</span>` : ''}</dd>
       </div>
     </dl>`;
+}
+
+function bucketValueHtml(bucket, currency) {
+  return esc(t('recv_bucket_value', { count: String(bucket.count) })).replace('{sum}', () => moneyHtml(money(bucket.sum, currency)));
 }
 
 function agingHtml(cur, i) {
@@ -158,7 +162,7 @@ function agingHtml(cur, i) {
   const legend = buckets.map((b, j) => `<li>
         <span class="recv-swatch recv-seg-${j + 1}" aria-hidden="true"></span>
         <span class="recv-bucket-label">${esc(t(BUCKET_LABELS[b.id] || 'recv_bucket_61'))}</span>
-        <span class="recv-bucket-value">${esc(t('recv_bucket_value', { count: String(b.count), sum: money(b.sum, cur.currency) }))}</span>
+        <span class="recv-bucket-value">${bucketValueHtml(b, cur.currency)}</span>
       </li>`).join('');
   return `<div class="recv-aging">
       <div class="recv-aging-label" id="recvAgingLabel${i}">${esc(t('recv_aging_label'))}</div>
@@ -674,7 +678,7 @@ function openLegacyModal() {
         <input type="checkbox" value="${esc(key)}"${checked} aria-label="${esc(t('aria_recv_legacy_item', { number }))}" aria-describedby="recvLegacyItem${i}">
         <span class="recv-legacy-num">${esc(number)}</span>
         <span class="convert-desc" id="recvLegacyItem${i}">${esc(snap.buyerName || '—')} · ${esc(formatUIDate(snap.date) || '—')}</span>
-        <span class="convert-amount">${esc(money(snap.total, snap.currency))}</span>
+        <span class="convert-amount money">${esc(money(snap.total, snap.currency))}</span>
       </label></li>`;
   }).join('');
   updateLegacyToggle();

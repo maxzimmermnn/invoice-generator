@@ -1,5 +1,7 @@
 @media not all and (min-width: 1024px) {
   .preview-col { display: none; }
+  .btn-icon.preview-toggle { display: none; }
+  .app-card[data-view="editor"] .head-actions { min-width: calc(36px * 3 + 8px * 2); }
   .form-col { min-width: 0; border-right: none; border-radius: var(--radius-lg); }
   .action-bar { border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
   html.desktop .preview-resizer { display: none; }
@@ -13,6 +15,7 @@
   .home-view::before { display: none; }
   .crumb-item + .crumb-item::before, .crumb-home { font-size: 1rem; }
   .app-head .crumb-doc { font-size: 1rem; }
+  .app-head h1.app-title { font-size: 1rem; }
   .crumb-num { font-size: 1rem; }
   .action-bar { position: sticky; bottom: 0; margin-right: 0; border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
   .app-head, .tabs, .tab-panel, .action-bar { padding-left: 16px; padding-right: 16px; }

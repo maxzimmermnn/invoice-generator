@@ -3,7 +3,7 @@ import { onDayChange } from './day.js';
 import { applyDueDays, setInvoiceFont, storedDueDays, setInvoiceLayout, updateDeliveryPeriodUI, updateSummaryValues } from './details.js';
 import { updateFilenamePreview } from './filename.js';
 import { FONT_OPTIONS } from './font-loader.js';
-import { $, currencySymbol, esc, isFiniteNum, isPlainObject, nullishToString, todayLocalISO } from './helpers.js';
+import { $, currencySymbol, esc, isFiniteNum, isPlainObject, moneyHtml, nullishToString, todayLocalISO } from './helpers.js';
 import { formatUIDate, setInvoiceLang, t } from './i18n.js';
 import { clearEstimateRef, requestReplaceInvoice, setInvoiceUsageRights } from './invoice.js';
 import { calcTotals, itemAmount, renderItems, updateItemsFreshHint } from './items.js';
@@ -423,7 +423,7 @@ export function renderHistoryPicker() {
       <div class="h-num">${esc(e.number || '—')}</div>
       <div class="h-buyer"><span class="h-buyer-name">${esc(e.buyerName || '—')}</span>${status === 'exported' ? '' : `<span class="status-pill ${status}">${esc(statusLabel)}</span>`}</div>
       <div class="h-date">${esc(formatDate(e.date))}</div>
-      <div class="h-total"><span>${esc(formatTotal(e.total, e.currency))}</span>${payBadge}</div>
+      <div class="h-total">${moneyHtml(formatTotal(e.total, e.currency))}${payBadge}</div>
       <div class="history-row-actions">${actions}</div>
     `;
     list.appendChild(li);

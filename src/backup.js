@@ -15,6 +15,7 @@ import { closeModal, openModal } from './modals.js';
 import { applyNextInvoiceNumber, getCounterValue, getNumberPattern, highestCounterIn, NUMBER_PATTERN_KEY, parseCounterValue, resolveNumberPattern, saveNumberPattern, setCounterValue, updateSuggestNumberChipPreview } from './numbering.js';
 import { openOnboarding } from './onboarding.js';
 import { PREVIEW_WIDTH_KEY, previewEnabled, setPreviewEnabled, setPreviewWidth } from './preview.js';
+import { isPrivacyOn, setPrivacy } from './privacy.js';
 import { isSellerConfigured, setSeller } from './seller.js';
 import { applyTheme, closeOverflowMenu } from './shell.js';
 import { BOILERPLATE_KEY, BUYERS_KEY, COUNTER_KEY, DUE_DAYS_KEY, ESTIMATE_COUNTER_KEY, ESTIMATE_FILENAME_KEY, ESTIMATE_NUMBER_PATTERN_KEY, ESTIMATE_TEXTPRESETS_KEY, ESTIMATE_TEXTS_KEY, ESTIMATE_VALID_DAYS_KEY, FOOTNOTES_KEY, state, STORAGE_KEY, TERMS_KEY, TERMS_ON_INVOICES_KEY } from './state.js';
@@ -88,6 +89,7 @@ async function exportData() {
     invoice_lang: store.get(INVOICE_LANG_KEY),
     theme: store.get(THEME_KEY),
     preview_enabled: previewEnabled,
+    privacy_mode: isPrivacyOn(),
     text_presets: state.textPresets,
     selected_presets: state.selectedPreset,
     due_days: storedDueDays(),
@@ -175,6 +177,7 @@ function sanitizeBackupPayload(raw) {
   }
   if (typeof raw.history_enabled === 'boolean') clean.history_enabled = raw.history_enabled;
   if (typeof raw.preview_enabled === 'boolean') clean.preview_enabled = raw.preview_enabled;
+  if (typeof raw.privacy_mode === 'boolean') clean.privacy_mode = raw.privacy_mode;
   if (isFiniteNum(raw.preview_width) && raw.preview_width > 0) clean.preview_width = raw.preview_width;
   if (raw.text_presets !== undefined) {
     const presets = sanitizeTextPresets(raw.text_presets);
@@ -471,6 +474,7 @@ async function applyBackupPayload(payload, issues) {
     if (typeof payload.preview_enabled === 'boolean') {
       await setPreviewEnabled(payload.preview_enabled);
     }
+    if (typeof payload.privacy_mode === 'boolean') setPrivacy(payload.privacy_mode);
     if (payload.preview_width) {
       store.set(PREVIEW_WIDTH_KEY, String(payload.preview_width));
       if (IS_DESKTOP) setPreviewWidth(payload.preview_width);

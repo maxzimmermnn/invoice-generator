@@ -1,3 +1,13 @@
+## [3.3.0] - 2026-12-04
+
+### Added
+
+- **Privacy mode.** The new eye button in the header blurs amounts, so you can work where others can see your screen: on the start page, in History and Statistics, in the dialogs, in the editor's totals and in the live preview. Price and amount fields become readable only while you type in them. It stays on until you switch it off, and is part of the backup.
+
+### Fixed
+
+- Narrow windows no longer show the preview button, which had no preview to switch there.
+
 ## [3.2.1] - 2026-12-04
 
 ### Changed

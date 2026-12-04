@@ -1,0 +1,24 @@
+.privacy-toggle .when-on { display: none; }
+.privacy-toggle[aria-pressed="true"] .when-on { display: block; }
+.privacy-toggle[aria-pressed="true"] .when-off { display: none; }
+.btn-icon.privacy-toggle[aria-pressed="true"] {
+  color: var(--text);
+  border-color: var(--text-faint);
+  background: var(--card);
+}
+
+span.money { display: inline-block; }
+html.privacy .money {
+  filter: blur(0.45em);
+  -webkit-user-select: none;
+  user-select: none;
+}
+html.privacy .preview-frame { filter: blur(10px); }
+html.privacy .stats-chart-tooltip { display: none; }
+html.privacy #items [data-k="price"]:not(:focus),
+html.privacy #est_deposit_value:not(:focus),
+html.privacy #past_total:not(:focus),
+html.privacy .yoy-month-grid input:not(:focus) {
+  color: transparent;
+  text-shadow: 0 0 0.9em var(--text);
+}

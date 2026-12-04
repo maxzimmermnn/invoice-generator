@@ -1,7 +1,7 @@
 import { onDayChange } from './day.js';
 import { storedDueDays } from './details.js';
 import { updateFilenamePreview } from './filename.js';
-import { $, currencySymbol, esc, normalizeVatId, nullishToString, parseInvoiceDate, todayLocalISO } from './helpers.js';
+import { $, currencySymbol, esc, moneyHtml, normalizeVatId, nullishToString, parseInvoiceDate, todayLocalISO } from './helpers.js';
 import { mostRecentExport, onHistoryChange } from './history.js';
 import { effectiveInvoiceLang, t } from './i18n.js';
 import { refreshInlineValidation } from './inline-validation.js';
@@ -254,12 +254,12 @@ export function updateBuyerHistoryHint() {
   } else {
     tpl = t('buyer_history_hint_n_days');
   }
-  const base = tpl
-    .replace('{number}', num)
-    .replace('{days}', String(daysAgo))
-    .replace('{total}', totalStr);
+  const base = esc(tpl)
+    .replace('{number}', () => esc(num))
+    .replace('{days}', () => String(daysAgo))
+    .replace('{total}', () => moneyHtml(totalStr));
   const recv = buyerReceivablesText(name);
-  hint.textContent = recv ? `${base} · ${recv}` : base;
+  hint.innerHTML = recv ? `${base} · ${esc(recv)}` : base;
 }
 
 function buyerReceivablesText(name) {

@@ -110,7 +110,7 @@ function estimateRow(estimate, i, today) {
       <span class="status-pill est-${esc(status)}">${esc(t('est_status_' + status))}</span>
     </div>
     <div class="c-party"><span class="c-buyer">${esc(estimate.buyer?.name || '—')}</span>${project}</div>
-    <div class="c-amount num">${esc(money(totals?.net || 0, estimate.currency))}</div>
+    <div class="c-amount num money">${esc(money(totals?.net || 0, estimate.currency))}</div>
     <div class="c-valid">${validityCell(estimate, status, today)}</div>
     <div class="c-actions">
       <button type="button" class="link-plain" data-action="open" data-id="${id}"
@@ -175,7 +175,7 @@ function historyRow(snap, i) {
       ${ref}
     </div>
     <div class="c-date">${esc(formatDate(snap.date))}</div>
-    <div class="c-amount num">${esc(money(snap.total, snap.currency))}</div>
+    <div class="c-amount num money">${esc(money(snap.total, snap.currency))}</div>
     <div class="c-actions">
       <button type="button" class="link-plain" data-action="load" data-i="${i}"
               data-return-key="${esc(key)}" aria-describedby="histRowNum${i}">${esc(t('home_history_reload'))}</button>

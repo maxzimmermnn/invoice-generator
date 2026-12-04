@@ -1,5 +1,5 @@
 import { downloadBlob } from './desktop.js';
-import { $, currencySymbol, esc, parseInvoiceDate, todayLocalISO } from './helpers.js';
+import { $, currencySymbol, esc, moneyHtml, parseInvoiceDate, todayLocalISO } from './helpers.js';
 import { applyTranslations, formatUIDate, t } from './i18n.js';
 import { closeModal, openModal } from './modals.js';
 import { state } from './state.js';
@@ -144,7 +144,7 @@ function renderStatisticsOverview() {
       const d = yoyDelta(value, prev);
       arrowHTML = `<span class="yoy-arrow yoy-${d.cls}">${esc(d.glyph)}${d.pct ? ` <span class="yoy-pct">${esc(d.pct)}</span>` : ''}</span>`;
     }
-    const shown = value === null ? '—' : `${fmt(value)} ${esc(sym)}`;
+    const shown = value === null ? '—' : moneyHtml(`${fmt(value)} ${sym}`);
     return `<div class="stats-kpi"><div class="stats-kpi-label">${esc(t(labelKey))}</div><div class="stats-kpi-value">${shown}${arrowHTML}</div></div>`;
   };
 
@@ -165,7 +165,7 @@ function renderStatisticsOverview() {
         <ol>
           ${tops.map(b => {
             const pct = kpi.total > 0 ? Math.round((b.total / kpi.total) * 100) : 0;
-            return `<li><button class="stats-buyer-btn" type="button" data-buyer="${esc(b.name)}"><span class="stats-buyer-name">${esc(b.name)}</span><span class="stats-buyer-meta">${fmt(b.total)} ${esc(sym)} · ${pct}%</span></button></li>`;
+            return `<li><button class="stats-buyer-btn" type="button" data-buyer="${esc(b.name)}"><span class="stats-buyer-name">${esc(b.name)}</span><span class="stats-buyer-meta">${moneyHtml(`${fmt(b.total)} ${sym}`)} · ${pct}%</span></button></li>`;
           }).join('')}
         </ol>
       </div>`;
@@ -179,7 +179,7 @@ function renderStatisticsOverview() {
       </div>`;
 
     const refNote = refTotal > 0
-      ? ` · ${esc(t('stats_incl_references', { amount: `${fmt(refTotal)} ${sym}` }))}`
+      ? ` · ${esc(t('stats_incl_references')).replace('{amount}', () => moneyHtml(`${fmt(refTotal)} ${sym}`))}`
       : '';
 
     return `
@@ -239,7 +239,7 @@ function renderStatisticsQuarters() {
     .sort((a, b) => b.list.length - a.list.length);
 
   const cell = (val, sym) => val > 0
-    ? `${fmt(val)} ${esc(sym)}`
+    ? moneyHtml(`${fmt(val)} ${sym}`)
     : `<span class="qb-zero">—</span>`;
 
   const blocks = ordered.map(({ cur, list, breakdown }) => {
@@ -358,15 +358,15 @@ function renderStatisticsBuyer(buyerName) {
       <tr>
         <td>${esc(formatDate(s.date))}</td>
         <td>${esc(s.number || '—')}${s.imported ? ` <span class="qb-zero">(${esc(t('history_imported_marker'))})</span>` : ''}</td>
-        <td class="num">${fmt(Number(s.total) || 0)} ${esc(sym)}</td>
+        <td class="num">${moneyHtml(`${fmt(Number(s.total) || 0)} ${sym}`)}</td>
       </tr>`).join('');
 
     return `
       <div class="stats-block">
         <div class="stats-block-head">${esc(cur)} <span class="stats-block-count">· ${kpi.count} ${esc(t(kpi.count === 1 ? 'stats_invoice' : 'stats_invoices'))}</span></div>
         <div class="stats-kpis">
-          <div class="stats-kpi"><div class="stats-kpi-label">${esc(t('stats_kpi_total'))}</div><div class="stats-kpi-value">${fmt(kpi.total)} ${esc(sym)}</div></div>
-          <div class="stats-kpi"><div class="stats-kpi-label">${esc(t('stats_kpi_avg'))}</div><div class="stats-kpi-value">${fmt(kpi.avg)} ${esc(sym)}</div></div>
+          <div class="stats-kpi"><div class="stats-kpi-label">${esc(t('stats_kpi_total'))}</div><div class="stats-kpi-value">${moneyHtml(`${fmt(kpi.total)} ${sym}`)}</div></div>
+          <div class="stats-kpi"><div class="stats-kpi-label">${esc(t('stats_kpi_avg'))}</div><div class="stats-kpi-value">${moneyHtml(`${fmt(kpi.avg)} ${sym}`)}</div></div>
           <div class="stats-kpi"><div class="stats-kpi-label">${esc(t('stats_buyer_first'))}</div><div class="stats-kpi-value">${esc(formatDate(firstInv && firstInv.date))}</div></div>
           <div class="stats-kpi"><div class="stats-kpi-label">${esc(t('stats_buyer_last'))}</div><div class="stats-kpi-value">${esc(formatDate(lastInv && lastInv.date))}</div></div>
         </div>

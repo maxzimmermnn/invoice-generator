@@ -427,7 +427,7 @@ function renderConvertList(est) {
       + `<input type="checkbox" value="${esc(it.id)}"${it.optional ? '' : ' checked'}>`
       + `<span class="convert-desc">${esc(nullishToString(it.desc).trim() || '—')}</span>`
       + (it.optional ? `<span class="convert-tag">${esc(t('convert_optional_tag'))}</span>` : '')
-      + `<span class="convert-amount">${esc(fmt(net))} ${esc(sym)}</span>`
+      + `<span class="convert-amount money">${esc(fmt(net))} ${esc(sym)}</span>`
       + `</label></li>`;
   }).join('');
 }
